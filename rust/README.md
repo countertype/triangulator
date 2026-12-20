@@ -53,23 +53,26 @@ by vertex count. Times are milliseconds for the whole group, best of 15 runs, on
 rustc 1.92.0. Every library keeps its working memory and output buffers between polygons, and the input
 is laid out beforehand in the form each one takes. Lower is better
 
+The two tile benchmarks run separately. Each total sums the best time for each group. Ratios are calculated
+before rounding the displayed times to two decimal places
+
 ### Rust libraries
 
-| polygons | count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | **triangulator** | vs next best |
+| polygons | count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | **triangulator 0.0.3** | vs next best |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| 3–4 vertices | 39,163 | 1.14 | 10.66 | 8.18 | 13.86 | 11.99 | **0.56** | 2.0x |
-| 5–8 | 32,290 | 3.19 | 15.98 | 14.91 | 20.30 | 14.42 | **2.65** | 1.2x |
-| 9–12 | 17,143 | 4.58 | 13.79 | 15.33 | 18.76 | 11.65 | **3.61** | 1.3x |
-| 13–16 | 8,432 | 4.48 | 9.63 | 11.41 | 13.26 | 8.25 | **2.68** | 1.7x |
-| 17–24 | 7,563 | 6.83 | 12.08 | 14.72 | 17.91 | 10.46 | **3.59** | 1.9x |
-| 25–40 | 4,545 | 8.64 | 11.48 | 14.85 | 17.80 | 9.97 | **3.45** | 2.5x |
-| 41–80 | 1,918 | 9.00 | 8.58 | 11.32 | 13.90 | 7.64 | **2.57** | 3.0x |
-| 81 and more | 485 | 4.10 | 5.05 | 7.15 | 8.60 | 4.56 | **1.70** | 2.4x |
-| with holes, up to 80 | 6,265 | 27.86 | 21.29 | 25.83 | 45.08 | 17.89 | **6.10** | 2.9x |
-| with holes, 81 and more | 1,876 | 151.17 | 74.70 | 104.27 | 179.33 | 62.63 | **21.96** | 2.9x |
-| **all** | 119,680 | 221.00 | 183.25 | 227.97 | 348.80 | 159.44 | **48.88** | 3.3x |
+| 3–4 vertices | 39,163 | 1.07 | 10.55 | 8.22 | 12.99 | 10.75 | **0.53** | 2.03x |
+| 5–8 | 32,290 | 3.06 | 15.72 | 14.77 | 19.77 | 13.71 | **2.63** | 1.16x |
+| 9–12 | 17,143 | 4.38 | 14.05 | 15.54 | 18.87 | 12.04 | **3.64** | 1.20x |
+| 13–16 | 8,432 | 4.28 | 9.49 | 11.04 | 13.24 | 8.14 | **2.55** | 1.68x |
+| 17–24 | 7,563 | 7.02 | 12.53 | 15.23 | 18.23 | 10.79 | **3.23** | 2.17x |
+| 25–40 | 4,545 | 8.51 | 11.47 | 14.48 | 17.87 | 10.13 | **3.33** | 2.56x |
+| 41–80 | 1,918 | 9.16 | 8.47 | 11.22 | 14.08 | 7.71 | **2.62** | 2.95x |
+| 81 and more | 485 | 4.27 | 4.99 | 7.03 | 8.68 | 4.69 | **1.73** | 2.47x |
+| with holes, up to 80 | 6,265 | 27.30 | 21.17 | 26.08 | 46.26 | 18.15 | **6.07** | 2.99x |
+| with holes, 81 and more | 1,876 | 151.70 | 75.84 | 105.27 | 181.10 | 62.62 | **22.13** | 2.83x |
+| **all** | 119,680 | 220.74 | 184.27 | 228.88 | 351.10 | 158.71 | **48.46** | 3.28x |
 
-What is being compared:
+#### Libraries and versions
 
 | library | version | method | input that crosses itself |
 |---|---|---|---|
@@ -78,7 +81,7 @@ What is being compared:
 | [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | sweep, `f32` coordinates | handled |
 | [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | sweep | handled |
 | i_triangle, unchecked | 0.53.0 | the same with its validation off | not handled |
-| triangulator | this crate | sweep | handled |
+| triangulator | 0.0.3 | sweep | handled |
 
 ### Native C++ comparison
 
@@ -86,47 +89,48 @@ What is being compared:
 Delaunay fallback. Separate C++ and Rust binaries process the same polygons. The ratio is
 earstrip time divided by triangulator time
 
-| polygons | earstrip | **triangulator** | ratio |
+| polygons | earstrip | **triangulator 0.0.3** | ratio |
 |---|--:|--:|--:|
-| 3–4 vertices | 0.68 | **0.41** | 1.65x |
-| 5–8 | 2.71 | **2.60** | 1.04x |
-| 9–12 | **3.05** | 3.23 | 0.94x |
-| 13–16 | 2.57 | **2.32** | 1.11x |
-| 17–24 | 3.69 | **3.10** | 1.19x |
-| 25–40 | 3.97 | **3.10** | 1.28x |
-| 41–80 | 3.39 | **2.46** | 1.38x |
-| 81 and more | 2.79 | **1.71** | 1.63x |
-| with holes, up to 80 | 11.75 | **5.85** | 2.01x |
-| with holes, 81 and more | 93.57 | **22.02** | 4.25x |
-| **all** | 128.17 | **46.79** | 2.74x |
+| 3–4 vertices | 0.68 | **0.37** | 1.83x |
+| 5–8 | 2.76 | **2.59** | 1.06x |
+| 9–12 | **3.05** | 3.32 | 0.92x |
+| 13–16 | 2.62 | **2.45** | 1.07x |
+| 17–24 | 3.72 | **3.22** | 1.16x |
+| 25–40 | 3.93 | **3.04** | 1.29x |
+| 41–80 | 3.40 | **2.42** | 1.40x |
+| 81 and more | 2.79 | **1.72** | 1.62x |
+| with holes, up to 80 | 11.96 | **5.74** | 2.08x |
+| with holes, 81 and more | 94.44 | **22.42** | 4.21x |
+| **all** | 129.35 | **47.30** | 2.73x |
 
 ### Input that crosses itself
 
 This benchmark covers regression fixtures and randomly generated contours under both fill rules.
-“Wrong” counts results whose triangle area differs from the reference area
+Times are milliseconds per group, best of 15 runs. “Wrong” counts failed triangulations and results
+whose triangle area differs from the reference area
 
-| polygons | rule | count | libtess | **triangulator** | ratio | libtess wrong | triangulator wrong |
+| polygons | rule | count | libtess | **triangulator 0.0.3** | ratio | libtess wrong | triangulator wrong |
 |---|---|--:|--:|--:|--:|--:|--:|
-| earcut's test fixtures | even-odd | 61 | 5.34 | **2.79** | 1.91x | 0 | 0 |
-| earcut's test fixtures | nonzero | 61 | 5.32 | **2.86** | 1.86x | 0 | 0 |
-| random, up to 12 vertices | even-odd | 27,498 | 47.16 | **31.40** | 1.50x | 0 | 0 |
-| random, up to 12 vertices | nonzero | 27,498 | 47.81 | **31.80** | 1.50x | 0 | 0 |
-| random, 13 and more | even-odd | 2,502 | 262.63 | **234.22** | 1.12x | 7 | 0 |
-| random, 13 and more | nonzero | 2,502 | 270.74 | **232.58** | 1.16x | 6 | 0 |
+| earcut's test fixtures | even-odd | 61 | 5.34 | **2.65** | 2.01x | 0 | 0 |
+| earcut's test fixtures | nonzero | 61 | 5.34 | **2.71** | 1.97x | 0 | 0 |
+| random, up to 12 vertices | even-odd | 27,498 | 47.97 | **23.93** | 2.00x | 0 | 0 |
+| random, up to 12 vertices | nonzero | 27,498 | 47.91 | **24.08** | 1.99x | 0 | 0 |
+| random, 13 and more | even-odd | 2,502 | 263.95 | **165.34** | 1.60x | 7 | 0 |
+| random, 13 and more | nonzero | 2,502 | 266.83 | **165.47** | 1.61x | 6 | 0 |
 
 ### Reproducing
 
 Run these commands from `rust/`. The Node script reads the shared fixtures and JavaScript implementation in this repository
 
 ```sh
-node ../fixtures/export-cases.mjs                       # writes tiles.bin and cases.bin
+node ../fixtures/export-cases.mjs                    # writes tiles.bin and cases.bin
 
-cargo run --release --example bench_lean         # native tile benchmark
-tools/bench-earstrip.sh                           # optional C++ comparison
+cargo run --release --example bench_lean -- 15       # native tile benchmark
+tools/bench-earstrip.sh 15                           # optional C++ comparison
 
 # the other Rust crates, and input that crosses itself
-cargo run --release --manifest-path comparisons/Cargo.toml --example bench
-cargo run --release --manifest-path comparisons/Cargo.toml --example bench_crossing
+cargo run --release --manifest-path comparisons/Cargo.toml --example bench -- 15
+cargo run --release --manifest-path comparisons/Cargo.toml --example bench_crossing -- 15
 ```
 
 Only the optional `comparisons/` crate needs the unpublished libtess crate.
