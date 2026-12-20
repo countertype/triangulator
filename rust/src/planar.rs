@@ -208,6 +208,7 @@ impl<const FIXED: bool> Work<'_, FIXED> {
 
     /// The end slot in chains[lo..hi] is reserved for v. Cut corners back from
     /// that end and write v only once, in the last slot that survives
+    /// Keep straight corners so adjacent triangles share edge endpoints
     // Let the WASM optimizer share this loop across call sites
     #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32) -> (u32, u32) {
@@ -220,13 +221,11 @@ impl<const FIXED: bool> Work<'_, FIXED> {
             let (b, a) = (*at!(self.chains, e - d), *at!(self.chains, e - 2 * d));
             let (pb, pa) = (self.p(b), self.p(a));
             let t = sign * ((pb[0] - pa[0]) * (pv[1] - pb[1]) - (pb[1] - pa[1]) * (pv[0] - pb[0]));
-            if !(t >= 0.0) {
+            if !(t > 0.0) {
                 break;
             }
-            if t > 0.0 {
-                let (first, third) = if right { (a, v) } else { (v, a) };
-                self.put(first, b, third);
-            }
+            let (first, third) = if right { (a, v) } else { (v, a) };
+            self.put(first, b, third);
             e -= d;
             count -= 1;
         }

@@ -74,7 +74,9 @@ Suppose the right end of a chain is `[…, a, b]` and the next vertex is `v`. Th
 
 For the first triangle above, this gives `6 × 2 − 0 × (−4) = 12`. The area is 6
 
-A positive value means the corner at `b` is convex on the side the sweep is filling. The sweep emits the triangle, replaces the two sides through `b` with the diagonal from `a` to `v`, and tests the next corner inward. At zero it can remove the middle vertex without emitting a triangle. A negative value leaves an inward bend, so the chain waits for another vertex. At the left end the sign test is reversed
+A positive value means the corner at `b` is convex on the side the sweep is filling. The sweep emits the triangle, replaces the two sides through `b` with the diagonal from `a` to `v`, and tests the next corner inward. At the left end the sign test is reversed
+
+A negative value at the right end leaves an inward bend. At zero the three vertices are collinear. In both cases the sweep keeps `b` on the chain. Removing it could leave an edge from `a` to `v` facing two shorter edges that meet at `b`. This T-junction preserves the filled area but leaves the neighboring triangles without a shared edge
 
 In [planar-fixed.js](src/planar-fixed.js) this loop is called `push`. Only the end that received a vertex needs attention. The other corners have already been tested
 

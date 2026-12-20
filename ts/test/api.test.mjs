@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkTopology} from '../../fixtures/topology.mjs';
 import test from 'node:test';
 import triangulate, {adaptive, triangulate as named, triangulateOneSweep} from 'triangulator-ts';
 import {filledArea, trianglesArea} from '../../fixtures/areas.mjs';
@@ -85,3 +86,5 @@ test('seeded contours agree with independent filled-area integration', () => {
         }
     }
 });
+
+test('aligned holes share complete edges', () => checkTopology(triangulate))

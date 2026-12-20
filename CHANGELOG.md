@@ -2,12 +2,13 @@
 
 ## Unreleased · Rust and WebAssembly
 
-- Single contours of 7–12 xy pairs can split into two fans before the planar sweep. Both WebAssembly profiles use the same Rust implementation. Triangle order, diagonals and the number of triangles at collinear corners can change
+- Single contours of 7–12 xy pairs can split into two fans before the planar sweep. Both WebAssembly profiles use the same Rust implementation
+- The sweeps keep collinear corners on unfinished chains to prevent T-junctions along aligned boundaries. This can change triangle counts and ordering
 
 ## 0.0.5 · JavaScript and TypeScript
 
 - Single contours with 7–12 vertices can now split into two fans along a shared diagonal. Each candidate is checked against the current coordinates before the sweep can be skipped
-- Some rings use different diagonals and triangle ordering. A ring can also produce more triangles when the sweep previously skipped a collinear corner. The API and fill rules are unchanged
+- The sweeps keep collinear corners on unfinished chains to prevent T-junctions along aligned boundaries. Triangle counts, diagonals and ordering can change. The API and fill rules are unchanged
 
 ## 0.0.1 · WebAssembly
 

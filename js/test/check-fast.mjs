@@ -1,5 +1,6 @@
 // node js/test/check-fast.mjs
 import assert from 'node:assert/strict';
+import {checkTopology} from '../../fixtures/topology.mjs';
 import {readCases, readTilesFixture, randomCases, xy} from '../../fixtures/index.mjs';
 import {trianglesArea, filledArea} from '../../fixtures/areas.mjs';
 import baseline from '../../benchmarks/baseline/index.mjs';
@@ -232,3 +233,5 @@ for (const fn of [fast, standalone]) {
         3, 3.000000000022, 18, 18.00000000001, 8, 8.000000000018];
     assert.deepEqual(fn(thin, [], 2, 'evenodd').triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
 }
+
+for (const run of [fast, standalone, crossing]) checkTopology(run)

@@ -19,7 +19,7 @@ import type {NumericArray, FillRule, Triangulation} from './types.js';
 // Each interval between adjacent active edges has a winding number: the number of edges to its left that
 // run downwards along their contour, minus those that run upwards. The fill rule turns that into inside or
 // outside. A region is a maximal run of inside intervals; it carries a chain, the vertices on its
-// boundary above the sweep line that are not yet triangulated. The chain is kept reflex as seen from
+// boundary above the sweep line that are not yet triangulated. The chain keeps straight and reflex corners as seen from
 // below: when a new vertex makes a convex corner at an end, the corner is cut off as a triangle
 //
 // Crossings are found the Bentley-Ottmann way: whenever two edges become adjacent in the active list,
@@ -206,7 +206,7 @@ function triangle(a: number, b: number, c: number) {
 
 /**
  * Node k was just appended at the right end of a chain. Cut off the corners to its left while they are
- * convex as seen from below, emitting a triangle for each (none for a degenerate one)
+ * strictly convex. Keep straight corners so later triangles share the same edge endpoints
  */
 function cutLeftwards(k: number) {
     const v = cv[k];
@@ -216,8 +216,8 @@ function cutLeftwards(k: number) {
         const a = cp[b];
         if (a < 0) return;
         const t = bends(cv[a], cv[b], v);
-        if (!(t >= 0)) return;
-        if (t > 0) triangle(cv[a], cv[b], v);
+        if (!(t > 0)) return;
+        triangle(cv[a], cv[b], v);
         cn[a] = k; cp[k] = a;
     }
 }
@@ -231,8 +231,8 @@ function cutRightwards(k: number) {
         const c = cn[b];
         if (c < 0) return;
         const t = bends(v, cv[b], cv[c]);
-        if (!(t >= 0)) return;
-        if (t > 0) triangle(v, cv[b], cv[c]);
+        if (!(t > 0)) return;
+        triangle(v, cv[b], cv[c]);
         cn[k] = c; cp[c] = k;
     }
 }

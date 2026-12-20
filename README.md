@@ -42,12 +42,12 @@ The WASM timings below use the current source. The [V8 comparison](benchmarks/RE
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM (unreleased) | 77.756 |
-| Triangulator WASM, compact (unreleased) | 113.639 |
-| Triangulator TS 0.0.5, compiled | 120.657 |
-| Triangulator JS 0.0.5 | 121.279 |
-| Earstrip WASM 0.5.0 | 191.122 |
-| Earcut JS 3.2.5 | 441.019 |
+| Triangulator WASM (unreleased) | 77.418 |
+| Triangulator WASM, compact (unreleased) | 112.556 |
+| Triangulator TS 0.0.5, compiled | 119.886 |
+| Triangulator JS 0.0.5 | 119.927 |
+| Earstrip WASM 0.5.0 | 189.717 |
+| Earcut JS 3.2.5 | 441.216 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 

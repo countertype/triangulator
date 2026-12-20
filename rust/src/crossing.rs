@@ -235,18 +235,16 @@ impl Crossing {
     }
 
     /// Cut corners back from the right end of the chain at chains[lo..hi], where vertex v has just been
-    /// put, as long as they bend away from the region below. Returns where the chain ends then
+    /// put. Leave straight corners in place to preserve shared edge endpoints
     #[inline(always)]
     fn cut_right(&mut self, lo: u32, mut hi: u32, v: i32) -> u32 {
         while hi - lo >= 3 {
             let (a, b) = (*at!(self.chains, hi - 3), *at!(self.chains, hi - 2));
             let t = self.bends(a, b, v);
-            if !(t >= 0.0) {
+            if !(t > 0.0) {
                 break;
             }
-            if t > 0.0 {
-                self.triangle(a, b, v);
-            }
+            self.triangle(a, b, v);
             *at_mut!(self.chains, hi - 2) = v;
             hi -= 1;
         }
@@ -259,12 +257,10 @@ impl Crossing {
         while hi - lo >= 3 {
             let (b, c) = (*at!(self.chains, lo + 1), *at!(self.chains, lo + 2));
             let t = self.bends(v, b, c);
-            if !(t >= 0.0) {
+            if !(t > 0.0) {
                 break;
             }
-            if t > 0.0 {
-                self.triangle(v, b, c);
-            }
+            self.triangle(v, b, c);
             *at_mut!(self.chains, lo + 1) = v;
             lo += 1;
         }

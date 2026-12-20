@@ -121,7 +121,7 @@ Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, 
 
 | | minified | gzipped |
 |---|--:|--:|
-| triangulator 0.0.5 | 26,946 | 11,384 |
+| triangulator 0.0.5 | 26,879 | 11,370 |
 | earcut 3.2.5 | 7,398 | 3,149 |
 | libtess-ts 0.1.0 | 22,870 | 8,941 |
 

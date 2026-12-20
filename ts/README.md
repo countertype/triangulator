@@ -96,11 +96,11 @@ Run `npm run bench:wasm` from the repository root with the Rust `wasm32-unknown-
 
 | Group | Count | JavaScript 0.0.5 | TypeScript 0.0.5 |
 |---|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.068 | 0.068 |
-| Other single rings, 5–80 vertices | 1,000 | 0.579 | 0.579 |
-| With holes, 5–80 vertices | 1,000 | 1.963 | 1.950 |
-| All polygons, 81–512 vertices | 1,000 | 12.100 | 12.206 |
-| Full tile fixture | 119,680 | 121.279 | 120.657 |
+| Strictly convex, 5–80 vertices | 1,000 | 0.070 | 0.069 |
+| Other single rings, 5–80 vertices | 1,000 | 0.579 | 0.578 |
+| With holes, 5–80 vertices | 1,000 | 1.920 | 1.948 |
+| All polygons, 81–512 vertices | 1,000 | 12.436 | 12.199 |
+| Full tile fixture | 119,680 | 119.927 | 119.886 |
 
 The first four groups exclude repeated coordinates. The last row times all map polygons in fixture order. See the [full comparison](https://github.com/countertype/triangulator/blob/main/wasm/README.md#speed) for the WebAssembly builds and other libraries
 

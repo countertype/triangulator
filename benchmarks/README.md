@@ -8,11 +8,11 @@ Times are median milliseconds for a complete pass over each group on Node 25.5.0
 
 | Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM (unreleased) | Triangulator WASM (unreleased) |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.128 | **0.068** | **0.068** | 0.116 | 0.135 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.826 | 0.579 | 0.579 | 0.488 | 0.705 | **0.425** |
-| With holes, 5–80 vertices | 1,000 | 5.235 | 1.963 | 1.950 | 2.842 | 2.294 | **1.417** |
-| All polygons, 81–512 vertices | 1,000 | 30.781 | 12.100 | 12.206 | 14.546 | 10.545 | **6.824** |
-| Full tile fixture | 119,680 | 441.019 | 121.279 | 120.657 | 191.122 | 113.639 | **77.756** |
+| Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
+| With holes, 5–80 vertices | 1,000 | 5.244 | 1.920 | 1.948 | 2.837 | 2.354 | **1.460** |
+| All polygons, 81–512 vertices | 1,000 | 31.064 | 12.436 | 12.199 | 14.919 | 10.438 | **6.855** |
+| Full tile fixture | 119,680 | 441.216 | 119.927 | 119.886 | 189.717 | 112.556 | **77.418** |
 
 The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [JavaScript library comparison](../js/README.md#speed) uses the same samples with different warmup and timing settings. The [native comparisons](../rust/README.md#speed) reuse output buffers and sum per-group minima for the tile totals
 
