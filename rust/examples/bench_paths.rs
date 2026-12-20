@@ -24,9 +24,9 @@ fn figures(min: usize, range: usize, count: usize) -> Vec<Polygon> {
         .collect()
 }
 
-fn regular(n: usize, step: usize, count: usize) -> Vec<Polygon> {
-    (0..count)
-        .map(|i| {
+fn regular(sizes: impl Iterator<Item = usize>, step: usize) -> Vec<Polygon> {
+    sizes.enumerate()
+        .map(|(i, n)| {
             let data = (0..n)
                 .flat_map(|k| {
                     let t = std::f64::consts::TAU * (k * step % n) as f64 / n as f64;
@@ -55,9 +55,10 @@ fn main() {
         ("Figure eights 129–368", figures(129, 240, 700)),
         ("Scaled tiles 129+", scaled),
         ("Original tiles", tiles),
-        ("Convex octagons", regular(8, 1, 45000)),
+        ("Convex rings 9–128", regular((9..=128).cycle().take(5000), 1)),
+        ("Convex octagons", regular(std::iter::repeat_n(8, 45000), 1)),
         ("Single rings 100–300", dense),
-        ("Stars 127, step 61", regular(127, 61, 10)),
+        ("Stars 127, step 61", regular(std::iter::repeat_n(127, 10), 61)),
     ];
     let mut tri = Triangulator::new();
     let (mut out, mut added) = (vec![], vec![]);

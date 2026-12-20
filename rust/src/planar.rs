@@ -36,7 +36,7 @@ const FAN_SIZE: usize = 8;
 
 // A region opens or splits on a pair of outgoing edges. There are at most n/2
 // such pairs, including at shared points. Give each small region a row with
-// n places to prepend, 3n to the right and slack for a 16-entry block copy.
+// n places to prepend, 3n to the right and slack for a block copy.
 // A split adds at most three entries (two ends and the duplicated pivot).
 // A merge transfers entries from a retired region. Cuts only remove entries
 const STRIDE: u32 = 4 * SMALL as u32 + 32;
@@ -143,10 +143,10 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         edge.right_side = right_side;
     }
 
-    /// The place across the box that vertex v is at, of those that `hints` has an edge for
+    /// Hint positions are bounded by the square root of the vertex count and fit in u32
     #[inline(always)]
     fn place(&self, v: u32) -> usize {
-        (((self.p(v)[0] - self.hint_min) * self.hint_scale) as usize).min(self.places - 1)
+        (((self.p(v)[0] - self.hint_min) * self.hint_scale) as u32 as usize).min(self.places - 1)
     }
 
     /// Note that active edge e is near where vertex v is
@@ -206,10 +206,8 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         }
     }
 
-    /// Cut corners back from one end of the chain chains[lo..hi], where vertex v has just been put, as
-    /// long as they bend away from the region below. Returns where the chain starts and ends then. One
-    /// routine for both ends, going along the chain one way or the other, so that which end it is isn't
-    /// something the processor has to guess
+    /// The end slot in chains[lo..hi] is reserved for v. Cut corners back from
+    /// that end and write v only once, in the last slot that survives
     #[inline(always)]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32) -> (u32, u32) {
         let d: isize = if right { 1 } else { -1 };
@@ -230,8 +228,8 @@ impl<const FIXED: bool> Work<'_, FIXED> {
             }
             e -= d;
             count -= 1;
-            *at_mut!(self.chains, e) = v;
         }
+        *at_mut!(self.chains, e) = v;
         if right {
             (lo, e as u32 + 1)
         } else {
@@ -307,14 +305,13 @@ impl<const FIXED: bool> Work<'_, FIXED> {
     }
 
     /// Copy `count` vertices of a chain from one place in `chains` to another that doesn't overlap it.
-    /// Up to sixteen are copied as sixteen, which takes no asking how many: there is room for that past
-    /// both places
+    /// Short copies use a single four-index block. Both ranges have room for the padding
     #[inline(always)]
     fn copy(&mut self, from: u32, to: u32, count: u32) {
         let (from, to) = (from as usize, to as usize);
-        if count <= 16 {
-            let block: [u32; 16] = self.chains[from..from + 16].try_into().unwrap();
-            self.chains[to..to + 16].copy_from_slice(&block);
+        if count <= 4 {
+            let block: [u32; 4] = self.chains[from..from + 4].try_into().unwrap();
+            self.chains[to..to + 4].copy_from_slice(&block);
         } else {
             self.chains.copy_within(from..from + count as usize, to);
         }
@@ -330,9 +327,10 @@ impl<const FIXED: bool> Work<'_, FIXED> {
             let base = r * STRIDE;
             (base, base + SMALL as u32, base + STRIDE)
         } else {
+            // Leave more room on the right, where merges append a neighboring chain
             let size = 32 + suffix;
             let base = self.room(size);
-            (base, base + 16, base + size)
+            (base, base + 8, base + size)
         };
         debug_assert!((end as usize) <= self.chains.len());
         *at_mut!(self.chains, lo) = v;
@@ -351,7 +349,6 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         let (lo, hi) = (region.lo, region.hi);
         let (lo, hi) = if right { (lo, hi + 1) } else { (lo - 1, hi) };
         debug_assert!(lo >= region.base && hi <= region.end);
-        *at_mut!(self.chains, if right { hi - 1 } else { lo }) = v;
         let (lo, hi) = self.cut(lo, hi, right, v);
         let region = at_mut!(self.regions, r);
         (region.lo, region.hi, region.last) = (lo, hi, if right { hi - 1 } else { lo });
@@ -386,7 +383,6 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         let (b_lo, b_hi) = self.cut(start, start + 1 + moved, false, v_right);
         let child = at_mut!(self.regions, b);
         (child.lo, child.hi, child.last) = (b_lo, b_hi, b_lo);
-        *at_mut!(self.chains, last + 1) = v_left;
         let (a_lo, a_hi) = self.cut(lo, last + 2, true, v_left);
         *at_mut!(self.regions, a) = Region { lo: a_lo, hi: a_hi, last: a_hi - 1, base, end };
         b
@@ -410,15 +406,84 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         let moved = b_hi - b_lo - 1;
         if !FIXED && {
             let region = at!(self.regions, a);
-            region.hi + moved.max(16) > region.end
+            region.hi + moved.max(4) > region.end
         } {
-            self.grow(a, 0, moved.max(16));
+            self.grow(a, 0, moved.max(4));
         }
         let region = *at!(self.regions, a);
-        debug_assert!(region.hi + moved.max(16) <= region.end);
+        debug_assert!(region.hi + moved.max(4) <= region.end);
         self.copy(b_lo + 1, region.hi, moved);
         *at_mut!(self.regions, a) = Region { hi: region.hi + moved, last: region.hi - 1, ..region };
     }
+}
+
+#[inline(always)]
+fn turn(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+}
+
+// Reject most nonconvex rings with seven independent sign tests before scanning the ring
+#[inline(always)]
+fn convex_prefix(p: &[[f64; 2]]) -> bool {
+    let negative = |i: usize| turn(p[i], p[i + 1], p[i + 2]).is_sign_negative();
+    let sign = negative(0);
+    (negative(1) == sign) & (negative(2) == sign) & (negative(3) == sign)
+        & (negative(4) == sign) & (negative(5) == sign) & (negative(6) == sign)
+}
+
+// A strictly convex ring has only two active edges. Walk its two sides in sweep
+// order, emitting exactly the triangles the planar sweep cuts from its two ends.
+// Equal turn signs alone would also accept stars, so require strict progress in
+// (y, x) order all the way to the common endpoint
+#[inline(never)]
+fn convex_ring(p: &[[f64; 2]], out: &mut Vec<u32>) -> bool {
+    let before = |a: [f64; 2], b: [f64; 2]| a[1] < b[1] || (a[1] == b[1] && a[0] < b[0]);
+    let n = p.len();
+    let mut first = 0;
+    let (mut a, mut b) = (p[n - 2], p[n - 1]);
+    let sign = turn(a, b, p[0]).signum();
+    for (i, &c) in p.iter().enumerate() {
+        if !(turn(a, b, c) * sign > 0.) {
+            return false;
+        }
+        if before(c, p[first]) {
+            first = i;
+        }
+        (a, b) = (b, c);
+    }
+
+    let prev = |i| if i == 0 { n - 1 } else { i - 1 };
+    let next = |i| if i + 1 == n { 0 } else { i + 1 };
+    let (mut l, mut r) = (first, first);
+    let start = out.len();
+    out.reserve(3 * (n - 2));
+    let mut last = first;
+    for i in 1..n {
+        let u = if sign > 0. { prev(l) } else { next(l) };
+        let v = if sign > 0. { next(r) } else { prev(r) };
+        let left = before(p[u], p[v]);
+        let at = if left { u } else { v };
+        if !before(p[last], p[at]) {
+            out.truncate(start);
+            return false;
+        }
+        if i > 1 {
+            let (a, b, c) = if left { (at, l, r) } else { (l, r, at) };
+            let area = if left { -turn(p[r], p[l], p[at]) } else { turn(p[l], p[r], p[at]) };
+            if !(area > 0.) {
+                out.truncate(start);
+                return false;
+            }
+            out.extend_from_slice(&[a as u32, b as u32, c as u32]);
+        }
+        if left {
+            l = at;
+        } else {
+            r = at;
+        }
+        last = at;
+    }
+    true
 }
 
 impl Planar {
@@ -537,6 +602,13 @@ impl Planar {
             if !numbers {
                 return Err(&[]);
             }
+        }
+        // Each turn subtracts two products bounded by the area of the box
+        if FIXED && n >= 9 && holes.is_empty() && convex_prefix(&self.pts)
+            && (max[0] - min[0]) * (max[1] - min[1]) < f64::MAX / 2.
+            && convex_ring(&self.pts[..n], out)
+        {
+            return Ok(());
         }
         // Choose the narrowest exact representation. All sorters return stable ranks
         if FIXED {
@@ -694,10 +766,8 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         self.edges[n] = Edge { left, right, right_side: true, active: true, ..Edge::default() };
         self.edges[n + 1] = Edge { left, right, active: true, ..Edge::default() };
         if !FIXED {
+            // Every hint starts at the fence. Only edges activated by this sweep can be reached
             self.hints[..self.places].fill(left);
-            for edge in self.edges[..n].iter_mut() {
-                edge.active = false;
-            }
         }
 
         let mut k = 0;
@@ -813,11 +883,7 @@ impl<const FIXED: bool> Work<'_, FIXED> {
                     // one edge ends and the other goes on in its place
                     let (up, down) = if kind == 1 { (p, v) } else { (v, p) };
                     let Edge { left: l, right: r, region, right_side, .. } = *at!(self.edges, up);
-                    {
-                        let edge = at_mut!(self.edges, down);
-                        (edge.left, edge.right, edge.region, edge.right_side) = (l, r, region, right_side);
-                        edge.active = true;
-                    }
+                    *at_mut!(self.edges, down) = *at!(self.edges, up);
                     at_mut!(self.edges, l).right = down;
                     at_mut!(self.edges, r).left = down;
                     if !FIXED {
@@ -825,10 +891,10 @@ impl<const FIXED: bool> Work<'_, FIXED> {
                         (edge.active, edge.left) = (false, down);
                         self.hint(v, down);
                     }
-                    self.push(region, right_side, v);
                     if !self.between(v, l, r) {
                         return false;
                     }
+                    self.push(region, right_side, v);
                 }
             }
         }

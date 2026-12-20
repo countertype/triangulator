@@ -37,3 +37,32 @@ fn fixed_and_growing_chains_agree() {
         }
     }
 }
+
+#[test]
+fn convex_walk_matches_general_sweep() {
+    let mut sweep = Planar::default();
+    for n in 9..=SMALL {
+        for scale in [1., -1., 0.0001] {
+            let p: Vec<_> = (0..n).map(|i| {
+                let angle = std::f64::consts::TAU * ((i + 3) % n) as f64 / n as f64;
+                [angle.cos(), scale * angle.sin()]
+            }).collect();
+            let (mut fast, mut reference) = (vec![], vec![]);
+            assert!(super::convex_ring(&p, &mut fast));
+            assert!(sweep.sweep::<false>(p.as_flattened(), &[], 2, n, true, &mut reference).is_ok());
+            assert_eq!(fast, reference);
+        }
+    }
+}
+
+#[test]
+fn convex_walk_rejects_multiple_turns_and_rolls_back() {
+    let mut triangles = vec![0, 1, 2];
+    let star: Vec<_> = (0..11).map(|i| {
+        let angle = std::f64::consts::TAU * (i * 2 % 11) as f64 / 11.;
+        [angle.cos(), angle.sin()]
+    }).collect();
+    assert!(super::convex_prefix(&star));
+    assert!(!super::convex_ring(&star, &mut triangles));
+    assert_eq!(triangles, [0, 1, 2]);
+}
