@@ -31,7 +31,7 @@ const SAME: u32 = 1 << 31;
 /// Vertex limit for linear searches and fixed chain rows
 pub(crate) const SMALL: usize = 128;
 
-/// Larger contours in the small sweep are rarely fans on the tile fixture
+/// Limit for the single-fan test outside the packed xy path in `short_ring`
 const FAN_SIZE: usize = 8;
 
 // A region opens or splits on a pair of outgoing edges. There are at most n/2

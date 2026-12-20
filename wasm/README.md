@@ -82,7 +82,7 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
+Sizes and timings below use the unreleased build from this repository. Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
 
 | File | Raw | Gzip |
 |---|---:|---:|

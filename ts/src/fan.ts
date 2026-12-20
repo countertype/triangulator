@@ -22,7 +22,7 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
     if (n === 3) {
         const x = data[0], y = data[1];
         const t = (data[dim] - x) * (data[2 * dim + 1] - y) - (data[dim + 1] - y) * (data[2 * dim] - x);
-        return t !== 0 && t - t === 0 ? [0, 1, 2] : null; // t - t is NaN for a coordinate that is not finite
+        return t !== 0 && t - t === 0 ? [0, 1, 2] : null; // t - t is zero only for finite t
     }
     // n = 4: decided from the four turn signs alone. All equal is convex (four vertices cannot wind
     // twice). Three against one is a simple quad with one reflex vertex, fanned from that vertex. Two
@@ -64,8 +64,8 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
         ax = bx; ay = by; bx = cx; by = cy;
         k = k + 1 < n ? k + 1 : 0;
     }
-    if (!(area !== 0)) return null; // also rejects NaN
-    // `against` is the number of reflex vertices; v is the fan apex
+    if (!(area !== 0)) return null;
+    // A single reflex vertex must be the fan center
     const against = area > 0 ? right : left;
     if (against > 1) return null;
     const v = against === 0 ? 0 : area > 0 ? lastRight : lastLeft;
@@ -107,7 +107,8 @@ function shortRing(data: NumericArray, n: number, dim: number) {
         const j = i + span < n ? i + span : i + span - n;
         const a = Math.min(i, j), b = Math.max(i, j);
 
-        // Only the endpoints can change turns. Allow one inward corner per open arc
+        // Only the endpoints can change turns. On each open arc, clearing the
+        // lowest set bit must leave no other inward corner
         const inner = reflex & ((1 << b) - (2 << a));
         const outer = reflex & ~((2 << b) - (1 << a));
         if ((inner & (inner - 1)) | (outer & (outer - 1))) continue;
@@ -135,7 +136,8 @@ function arc(data: NumericArray, dim: number, n: number, a: number, b: number, i
         if (j === v) return true;
         const qx = data[j * dim] - x, qy = data[j * dim + 1] - y;
         const sq = qx * qx + qy * qy;
-        // Reject thin triangles and a second revolution around the fan center
+        // Twice the area and squared spoke lengths scale together. The second
+        // test rejects a fan that wraps around its center
         const round = (fx * qy - fy * qx) * sign;
         if (!((px * qy - py * qx) * sign > (prevSq + sq) / 128) || (pastHalf & +(round >= 0))) return false;
         pastHalf |= +(round <= 0);

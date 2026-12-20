@@ -1,18 +1,18 @@
-//! Verify a single fan or two fans sharing a diagonal before falling back to a sweep
+//! A fan connects one vertex to each nonadjacent edge. Its triangles have
+//! disjoint interiors if every turn has the same sign and the rays from
+//! the center sweep less than one revolution. Their boundary is then the ring
 //!
-//! A fan from vertex v is right when its triangles (v, a, b), over the edges a-b that v isn't on, all turn
-//! the same way and together turn less than a full circle around v: then they don't overlap, so the contour
-//! is their outline. With one vertex that turns against the contour's orientation, a simple contour is such a
-//! fan from that vertex, and the triangles are the answer. With none, it is such a fan from any vertex,
-//! which shows it to be convex; then every second vertex is cut off as an ear, and again from what is
-//! left, which gives rounder triangles than the fan does
+//! A simple ring with one reflex vertex admits a fan from that vertex.
+//! For a convex ring, use the fan to verify simplicity, then cut alternate
+//! ears to avoid long, thin triangles. Short rings with more reflex vertices
+//! may still admit two fans on opposite sides of a diagonal
 
 #[inline(always)]
 pub(crate) fn cross(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
     ax * by - ay * bx
 }
 
-/// How a contour turns: counted over its vertices one at a time, each with the one before it
+/// Turn counts and signed area accumulated in contour order
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Turns {
     left: u32,
@@ -28,7 +28,6 @@ impl Turns {
     #[inline(always)]
     pub(crate) fn corner(&mut self, k: usize, (ax, ay): (f64, f64), (bx, by): (f64, f64), (cx, cy): (f64, f64)) {
         let turn = cross(bx - ax, by - ay, cx - bx, cy - by);
-        // (written without branches: which way a corner turns can't be guessed)
         let (is_left, is_right) = (turn > 0.0, turn < 0.0);
         self.left += is_left as u32;
         self.right += is_right as u32;
@@ -38,8 +37,7 @@ impl Turns {
         self.area += bx * cy - cx * by;
     }
 
-    /// The vertex to fan from and how many vertices turn against the contour's orientation (0 or 1), if it
-    /// can be a fan at all
+    /// Return the candidate center, reflex count and twice the signed area
     #[inline(always)]
     pub(crate) fn apex(&self) -> Option<(usize, u32, f64)> {
         if self.straight != 0 || self.area == 0.0 || !self.area.is_finite() {
@@ -54,8 +52,7 @@ impl Turns {
     }
 }
 
-/// Triangulate the contour of at least 3 vertices in `data` into `out`, which is added to only if the answer
-/// is yes
+/// Append a triangulation of one ring with at least three vertices. A failed test leaves `out` intact
 pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>) -> bool {
     let n = data.len() / dim;
     let at = |i: usize| (data[i * dim], data[i * dim + 1]);
@@ -193,6 +190,8 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
     if area < 0. {
         bits ^= (1 << n) - 1;
     }
+    // At most four reflex vertices can participate in this split, one on
+    // each open arc and two at the endpoints of the diagonal
     match bits.count_ones() {
         0 => return finish(&at, n, 0, 0, area, out),
         1 => return finish(&at, n, bits.trailing_zeros() as usize, 1, area, out),
@@ -213,6 +212,7 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
         // inward corner on each open arc, which becomes its fan center
         let inner = bits & ((1 << b) - (2 << a));
         let outer = bits & !((2 << b) - (1 << a));
+        // Clearing the lowest set bit must leave each mask empty
         if (inner & inner.wrapping_sub(1)) | (outer & outer.wrapping_sub(1)) != 0 {
             continue;
         }
@@ -251,8 +251,9 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
                 let (qx, qy) = (at(j).0 - x, at(j).1 - y);
                 let sq = qx * qx + qy * qy;
                 let round = cross(fx, fy, qx, qy) * sign;
-                // Reject thin triangles and a second revolution. Discard
-                // both fans before trying the next diagonal
+                // Compare twice the area with the squared spoke lengths so the
+                // cutoff is independent of scale. If either fan is too thin or
+                // wraps around its center, discard both before the next diagonal
                 if !(cross(px, py, qx, qy) * sign > (prev_sq + sq) / 128.) || (past_half && round >= 0.) {
                     out.truncate(len);
                     continue 'diagonals;

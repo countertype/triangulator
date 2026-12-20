@@ -9,10 +9,10 @@ npm install triangulator
 ```js
 import triangulate from 'triangulator';
 
-// a square with a square hole: flat x, y coordinates, and the vertex index where the hole starts
+// The inner square starts at vertex 4 and winds in the opposite direction
 const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 8, 8, 8, 8, 2], [4]);
 
-// triangles: [i, j, k, i, j, k, ...], three indices into `vertices` per triangle
+// Each triple in triangles indexes vertices
 ```
 
 ## API
@@ -21,24 +21,24 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 triangulate(data, holeIndices, dim = 2, rule = 'nonzero')
 ```
 
-| argument | |
+| Argument | Meaning |
 |---|---|
 | `data` | flat array of vertex coordinates, `dim` numbers per vertex, x and y first |
-| `holeIndices` | vertex index at which each contour after the first starts; `null` or omitted for one contour |
-| `dim` | numbers per vertex in `data` |
+| `holeIndices` | vertex index at which each contour after the first starts. Omit it or pass `null` for one contour |
+| `dim` | number of coordinates per vertex, at least 2 |
 | `rule` | `'nonzero'` (default) or `'evenodd'` |
 
-Returns `{triangles, vertices}`, or `null` for fewer than three vertices or a coordinate that is not a finite number
+Each contour closes automatically. Supply complete vertices with finite x and y coordinates. The function returns `{triangles, vertices}` on success or `null` on failure
 
 - `triangles` is a plain array of vertex indices, three per triangle
-- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Always index the returned `vertices`
+- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Extra coordinates of new points are zero. Always index the returned `vertices`
 
 ```js
 const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 // Both triangles use vertex 4, the intersection at (2, 2)
 ```
 
-Calls share working memory, so a call must finish before the next one starts. That is always true in ordinary synchronous use
+Calls share working memory. Let each call finish before starting another
 
 ## Batches in Node.js
 
@@ -108,10 +108,10 @@ This separate benchmark uses 20,000 random polygons, most of which cross themsel
 
 | Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.5 |
 |---|---|--:|--:|--:|
-| Up to 12 | even-odd | 18,347 | 88.4 | **43.0** |
-| Up to 12 | nonzero | 18,347 | 89.5 | **43.1** |
-| 13 or more | even-odd | 1,653 | 755.9 | **267.1** |
-| 13 or more | nonzero | 1,653 | 822.0 | **257.4** |
+| Up to 12 | even-odd | 18,347 | 87.0 | **42.3** |
+| Up to 12 | nonzero | 18,347 | 88.9 | **42.5** |
+| 13 or more | even-odd | 1,653 | 750.1 | **265.6** |
+| 13 or more | nonzero | 1,653 | 818.9 | **256.2** |
 
 Triangulator passed all area checks under both fill rules. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 

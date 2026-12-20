@@ -34,7 +34,7 @@ triangulate(data, holeIndices?, dim = 2, rule = 'nonzero')
 - `data` is a flat numeric array, readonly array or typed array. Each vertex starts with x and y
 - `holeIndices` gives the vertex index where each subsequent contour starts. Omit it or pass
   `null` for one contour. The last vertex of each contour connects back to its first
-- `dim` is the number of coordinates per vertex. Only x and y determine the geometry
+- `dim` is the number of coordinates per vertex, at least 2. Only x and y determine the geometry
 - `rule` accepts `'nonzero'` (default) or `'evenodd'`
 
 The default and named `triangulate` exports are the same function. The result type is

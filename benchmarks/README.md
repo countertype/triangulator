@@ -24,10 +24,10 @@ Run `npm run bench:batch -- 8` for the JS 0.0.5 worker comparison. These are med
 
 | Input | Count | Serial JS | 8 workers | Speedup |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 127.42 | 33.11 | 3.85x |
-| Random contours | 20,000 | 319.70 | 71.23 | 4.49x |
+| Map polygons | 119,680 | 125.26 | 30.98 | 4.04x |
+| Random contours | 20,000 | 318.17 | 71.96 | 4.42x |
 
-The first tile batch took 108.91 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
+The first tile batch took 205.98 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
 
 ## Sweep order
 
@@ -41,10 +41,10 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 
 | Workload | Count | JS | Native Rust |
 |---|---:|---:|---:|
-| Figure eights, 16–128 vertices | 3,000 | 21.67 | 11.050 |
-| Figure eights, 129–368 vertices | 700 | 16.42 | 5.533 |
-| Scaled tiles, 129+ vertices | 1,247 | 55.08 | 23.436 |
-| Original tiles | 119,680 | 114.55 | 47.842 |
+| Figure eights, 16–128 vertices | 3,000 | 22.03 | 11.050 |
+| Figure eights, 129–368 vertices | 700 | 16.19 | 5.533 |
+| Scaled tiles, 129+ vertices | 1,247 | 55.88 | 23.436 |
+| Original tiles | 119,680 | 113.91 | 47.842 |
 | Convex rings, 9–128 vertices | 5,000 | — | 2.898 |
 | Convex octagons | 45,000 | — | 1.408 |
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
@@ -83,8 +83,8 @@ These are median milliseconds over seven passes on Node 25.5.0 after four warmup
 
 | Input | Count | Five stages | Fan and crossing | JS 0.0.5 |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 139.927 | 225.988 | 116.978 |
-| Bow ties | 1,000 | 4.427 | 3.331 | 3.800 |
+| Map polygons | 119,680 | 141.708 | 222.625 | 114.985 |
+| Bow ties | 1,000 | 4.378 | 3.319 | 3.821 |
 
 ## Skia
 
@@ -92,7 +92,7 @@ The [native Skia comparison](skia.md) measures CPU triangulation with and withou
 
 ## Triangle quality
 
-Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows highlight the input sizes affected by diagonal selection. The last row includes all sizes
+Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows cover quadrilaterals and polygons with at least 129 vertices. The last row includes all sizes
 
 ## Command line
 

@@ -1,8 +1,6 @@
 # How Triangulator works
 
-Imagine drawing a horizontal line through a polygon. Along the line, some intervals lie inside the polygon. As the line moves, an interval can appear, split in two, join another interval or disappear
-
-Triangulator follows those changes. For each filled interval it keeps the part of the boundary above the line that still needs work. As a new vertex comes into view, the sweep can often finish a triangle and shorten that boundary
+The sweep maintains a boundary chain for each filled interval on the scanline. At a vertex, an interval can open, split, merge or close. Each change gives the sweep a chance to cut triangles from the ends of the chain
 
 ## A polygon with a notch
 
@@ -132,7 +130,7 @@ A ring with more than one inward corner may still divide into two fans. For 7 th
 The search pairs each vertex with the one halfway around the ring, rounding down when the vertex count is odd. An octagon has four such diagonals. A heptagon has seven, each dividing the outline into arcs of three and four edges. Each candidate has to pass two geometric checks
 
 1. The vertices along one side of the ring must lie strictly on one side of the line through the diagonal. Those on the other side must lie strictly across it. This keeps the interiors of the two fans separate
-2. Each fan must pass the same orientation and rotation checks as a single fan. To avoid very thin triangles the code also skips a candidate if twice the area of a triangle is at most 1/128 of the sum of its two squared spoke lengths
+2. The rays of each fan must advance in contour order without completing a revolution. The test also rejects a triangle if twice its area is at most 1/128 of the sum of its two squared spoke lengths. Both quantities scale with the square of the coordinates, so the cutoff is independent of the units
 
 If a candidate passes, its two sets of triangles meet along the diagonal and together follow the original outline. If none passes, the planar sweep takes over, as in the notch example
 
