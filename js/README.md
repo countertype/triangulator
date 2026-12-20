@@ -57,12 +57,12 @@ The benchmark samples 4,000 polygons from a fixture of 119,680 map tile polygons
 
 Each cell shows milliseconds for 1,000 polygons. Lower is better. The benchmark used Node 25.5.0 (V8 14.1) and recorded the best of 15 passes after two warmups
 
-| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator |
+| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.3 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.59 | 1.80 | 9.10 | 1.21 | **0.11** |
-| Other single contours, 5–80 vertices | 1,000 | 0.89 | 4.20 | 5.65 | 43.09 | — | **0.66** |
-| Polygons with holes, 5–80 vertices | 1,000 | 5.25 | 11.53 | 17.11 | 150.75 | — | **2.19** |
-| All polygons, 81–512 vertices | 1,000 | 30.23 | 56.10 | 83.68 | 932.61 | — | **11.39** |
+| Strictly convex contours, 5–80 vertices | 1,000 | 0.15 | 1.63 | 1.86 | 8.99 | 1.25 | **0.07** |
+| Other single contours, 5–80 vertices | 1,000 | 0.83 | 4.10 | 5.68 | 42.78 | — | **0.69** |
+| Polygons with holes, 5–80 vertices | 1,000 | 5.25 | 11.60 | 16.80 | 150.43 | — | **2.12** |
+| All polygons, 81–512 vertices | 1,000 | 30.22 | 55.82 | 83.50 | 936.01 | — | **11.52** |
 
 After excluding polygons with repeated coordinates, the benchmark selects 1,000 evenly spaced entries per group in fixture order. Before timing, it checks that all indices are in bounds and the total triangle area matches the polygon area minus its holes
 
@@ -75,12 +75,14 @@ After excluding polygons with repeated coordinates, the benchmark selects 1,000 
 
 This separate benchmark uses 20,000 random polygons, most of which cross themselves. Times are milliseconds per group, best of 15 passes on Node 25.5.0. Every pass includes all inputs, including calls that throw
 
-| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator |
+| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.3 |
 |---|---|---:|---:|---:|
-| Up to 12 | even-odd | 18,347 | 87.0 | **58.5** |
-| Up to 12 | nonzero | 18,347 | 91.2 | **58.9** |
-| 13 or more | even-odd | 1,653 | 771.1 | **459.8** |
-| 13 or more | nonzero | 1,653 | 788.2 | **440.8** |
+| Up to 12 | even-odd | 18,347 | 86.2 | **45.6** |
+| Up to 12 | nonzero | 18,347 | 88.1 | **45.2** |
+| 13 or more | even-odd | 1,653 | 757.5 | **331.4** |
+| 13 or more | nonzero | 1,653 | 827.8 | **319.3** |
+
+Triangulator passed all area checks under both fill rules. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 
 ### Size
 
