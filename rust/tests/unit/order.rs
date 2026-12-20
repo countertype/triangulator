@@ -1,0 +1,58 @@
+use crate::{order, planar::SMALL};
+
+/// Check each sorter against an independent stable permutation. Exercise
+/// partial SIMD blocks, nonadjacent duplicates and runs filling the whole row
+#[test]
+fn packed_ranks() {
+    let mut seed = 1u32;
+    let mut random = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        seed
+    };
+    let (mut keys, mut spare) = (vec![], vec![]);
+    for n in (1..=SMALL).chain([129, 257, 1024, 3]) {
+        for range in [1, 2, 17, 32767] {
+            let pts: Vec<_> = (0..n).map(|_| [(random() % range) as f64, (random() % range) as f64]).collect();
+            let mut indices: Vec<_> = (0..n).collect();
+            indices.sort_by_key(|&v| (pts[v][1] as i32, pts[v][0] as i32));
+            let mut want = vec![0; n];
+            for (i, &v) in indices.iter().enumerate() {
+                let same = i + 1 < n && pts[v] == pts[indices[i + 1]];
+                want[v] = 2 * i as u32 + same as u32;
+            }
+            let mut rank = vec![u32::MAX; n];
+            let mut perm = vec![0; n];
+            order::by_comparing(&pts, n, &mut perm, &mut rank);
+            assert_eq!(rank, want);
+            rank.fill(u32::MAX);
+            let extent = (range - 1) as f64;
+            assert!(order::by_bytes(&pts, n, [0.; 2], extent, extent, &mut keys, &mut spare, &mut rank));
+            assert_eq!(rank, want);
+            if n > SMALL {
+                continue;
+            }
+
+            let mut packed = vec![i32::MAX; n + 16];
+            let mut xs = vec![f32::INFINITY; n + 8];
+            let mut ys = xs.clone();
+            for (v, &[x, y]) in pts.iter().enumerate() {
+                packed[v] = ((y as i32) << 16) | x as i32;
+                xs[v] = x as f32 * 0.5;
+                ys[v] = y as f32 * 0.5;
+            }
+            rank.fill(u32::MAX);
+            order::by_counting_keys(&packed, n, &mut rank);
+            assert_eq!(rank, want);
+            rank.fill(u32::MAX);
+            order::by_counting_rows(&xs, &ys, n, &mut rank);
+            assert_eq!(rank, want);
+            rank.fill(u32::MAX);
+            if n <= order::POINTS {
+                order::by_counting_points(&pts, n, &mut rank);
+            } else {
+                order::by_insertion(&pts, n, &mut perm, &mut rank);
+            }
+            assert_eq!(rank, want);
+        }
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "triangulator-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["js", "ts"],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test --workspaces && npm run test:parity",
+    "test:parity": "node fixtures/check-parity.mjs",
+    "fixtures": "node fixtures/export-cases.mjs",
+    "test:rust": "npm run fixtures && cd rust && cargo test && cargo run --example check && cargo run --example check_ring",
+    "test:all": "npm test && npm run test:rust",
+    "bench:browser": "node benchmarks/browser/build.mjs",
+    "bench": "node benchmarks/bench-js.mjs",
+    "bench:crossing": "node benchmarks/bench-vs-others.mjs",
+    "bench:rust": "npm run fixtures && cd rust && cargo run --release --example bench_lean"
+  },
+  "devDependencies": {
+    "cdt2d": "1.0.0",
+    "delaunator": "5.0.1",
+    "libtess-ts": "0.1.0",
+    "poly2tri": "1.5.0"
+  }
+}

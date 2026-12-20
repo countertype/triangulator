@@ -1,0 +1,193 @@
+//! Putting the vertices of a polygon in sweep order: by y, then by x. Several ways, for how many there
+//! are and what their coordinates are like; the sweep picks one
+//!
+//! Each path returns the same packed ranks in input order. The upper bits are
+//! the position in stable (y, x) order. Bit zero says the next position has
+//! the same coordinates. Comparing packed ranks still gives the correct order
+
+/// Each unequal pair contributes one to the sum of the ranks. Equal pairs
+/// contribute zero, so equality with n choose 2 proves every rank is unique
+#[inline(always)]
+fn finish_counts(sum: u32, rank: &mut [u32]) {
+    let n = rank.len() as u32;
+    debug_assert!((1..=crate::planar::SMALL).contains(&rank.len()));
+    if sum * 2 != n * (n - 1) {
+        resolve_ties(rank);
+    }
+}
+
+/// Place tied vertices into consecutive slots in input order. Each rank is the start of
+/// a disjoint run, so no comparisons or sorting are needed here
+#[inline(never)]
+fn resolve_ties(rank: &mut [u32]) {
+    const { assert!(crate::planar::SMALL <= u8::MAX as usize) };
+    let mut last = [u8::MAX; crate::planar::SMALL];
+    for v in 0..rank.len() {
+        let slot = &mut last[(rank[v] >> 1) as usize];
+        if *slot != u8::MAX {
+            let prev = *slot as usize;
+            rank[v] = rank[prev] + 2;
+            rank[prev] |= 1;
+        }
+        *slot = v as u8;
+    }
+}
+
+/// By counting over a row of one number for each vertex, the less the earlier the vertex comes. The row is
+/// filled up after the n vertices, to a whole number of sixteens, with numbers greater than any
+#[inline(always)]
+pub(crate) fn by_counting_keys(keys: &[i32], n: usize, rank: &mut [u32]) {
+    let m = (n + 15) & !15;
+    let keys = &keys[..m];
+    let mut sum = 0;
+    for v in 0..n {
+        let key = keys[v];
+        let mut before = 0u32;
+        for &u in keys {
+            before += (u < key) as u32;
+        }
+        sum += before;
+        rank[v] = before << 1;
+    }
+    finish_counts(sum, &mut rank[..n]);
+}
+
+/// By counting over a row of x and a row of y as 32-bit floats, filled up after the n vertices, to a whole
+/// number of eights, with infinity
+#[inline(always)]
+pub(crate) fn by_counting_rows(xs: &[f32], ys: &[f32], n: usize, rank: &mut [u32]) {
+    let m = (n + 7) & !7;
+    count_rows(&xs[..m], &ys[..m], &mut rank[..n]);
+}
+
+#[inline(always)]
+fn count_rows<T: Copy + PartialOrd>(xs: &[T], ys: &[T], rank: &mut [u32]) {
+    let n = rank.len();
+    let mut sum = 0;
+    for v in 0..n {
+        let (x, y) = (xs[v], ys[v]);
+        let mut before = 0u32;
+        for (&ux, &uy) in xs.iter().zip(ys) {
+            before += ((uy < y) | ((uy == y) & (ux < x))) as u32;
+        }
+        sum += before;
+        rank[v] = before << 1;
+    }
+    finish_counts(sum, rank);
+}
+
+/// The most vertices that `by_counting_points` takes
+pub(crate) const POINTS: usize = 16;
+
+/// By counting over the coordinates as they are, for up to `POINTS` vertices
+#[inline(always)]
+pub(crate) fn by_counting_points(pts: &[[f64; 2]], n: usize, rank: &mut [u32]) {
+    // (from the x and the y as a row each, which is what lets several be compared at once)
+    let (mut xs, mut ys) = ([0.0f64; POINTS], [0.0f64; POINTS]);
+    for v in 0..n {
+        [xs[v], ys[v]] = pts[v];
+    }
+    count_rows(&xs[..n], &ys[..n], &mut rank[..n]);
+}
+
+/// By insertion: for not very many vertices, any coordinates, and vertices at the same point, which end
+/// up next to each other
+pub(crate) fn by_insertion(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mut [u32]) {
+    for v in 0..n {
+        let [x, y] = pts[v];
+        let mut i = v;
+        while i > 0 {
+            let u = order[i - 1];
+            let [ux, uy] = pts[u as usize];
+            if uy < y || (uy == y && ux <= x) {
+                break;
+            }
+            order[i] = u;
+            i -= 1;
+        }
+        order[i] = v as u32;
+    }
+    finish(pts, n, order, rank)
+}
+
+/// By counting, a byte at a time, for many vertices whose coordinates are whole numbers that fit in 32 bits
+/// for y and x together when counted from the corner `min` of the box around them; `wide` and `high` are
+/// the size of the box. Returns false, having done nothing, if they don't fit. `keys` and `spare` are room
+/// to work in
+pub(crate) fn by_bytes(
+    pts: &[[f64; 2]],
+    n: usize,
+    min: [f64; 2],
+    wide: f64,
+    high: f64,
+    keys: &mut Vec<u64>,
+    spare: &mut Vec<u64>,
+    rank: &mut [u32],
+) -> bool {
+    // how many bits it takes to tell the x of the vertices apart, and the y
+    let bits = |extent: f64| 64 - (extent as u64).leading_zeros();
+    if !(wide < 4294967296.0 && high < 4294967296.0 && bits(wide) + bits(high) <= 32) {
+        return false;
+    }
+    // A number is made for each vertex of its y above its x, above the vertex itself. Each pass leaves
+    // them in order of the bytes so far, from the lowest. A polygon that is small on the page takes few
+    // passes
+    let shift = bits(wide);
+    let passes = ((shift + bits(high) + 7) / 8) as usize;
+    if keys.len() < n {
+        keys.resize(n, 0);
+        spare.resize(n, 0);
+    }
+    let mut src = &mut keys[..n];
+    let mut dst = &mut spare[..n];
+    // Build all four byte histograms while packing the keys. Only the
+    // significant bytes need a scatter pass, and every pass fills dst
+    let mut counts = [[0u32; 256]; 4];
+    for (v, (&[x, y], slot)) in pts[..n].iter().zip(&mut *src).enumerate() {
+        let key = (((y - min[1]) as u64) << shift) | (x - min[0]) as u64;
+        *slot = (key << 32) | v as u64;
+        counts[0][key as u8 as usize] += 1;
+        counts[1][(key >> 8) as u8 as usize] += 1;
+        counts[2][(key >> 16) as u8 as usize] += 1;
+        counts[3][(key >> 24) as u8 as usize] += 1;
+    }
+    for (pass, count) in counts[..passes].iter_mut().enumerate() {
+        let mut at = 0;
+        for c in count.iter_mut() {
+            (*c, at) = (at, at + *c);
+        }
+        for &key in src.iter() {
+            let slot = &mut count[(key >> (32 + 8 * pass)) as u8 as usize];
+            dst[*slot as usize] = key;
+            *slot += 1;
+        }
+        std::mem::swap(&mut src, &mut dst);
+    }
+    for k in 0..n {
+        let v = src[k] as u32;
+        let tied = k + 1 < n && src[k] >> 32 == src[k + 1] >> 32;
+        rank[v as usize] = (k as u32) << 1 | tied as u32;
+    }
+    true
+}
+
+/// By comparing: for many vertices with any coordinates
+pub(crate) fn by_comparing(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mut [u32]) {
+    for (v, slot) in order[..n].iter_mut().enumerate() {
+        *slot = v as u32;
+    }
+    order[..n].sort_unstable_by(|&a, &b| {
+        let (pa, pb) = (pts[a as usize], pts[b as usize]);
+        pa[1].partial_cmp(&pb[1]).unwrap().then(pa[0].partial_cmp(&pb[0]).unwrap()).then(a.cmp(&b))
+    });
+    finish(pts, n, order, rank);
+}
+
+/// Convert a stable permutation to the same ranks as counting and radix sort
+fn finish(pts: &[[f64; 2]], n: usize, order: &[u32], rank: &mut [u32]) {
+    for k in 0..n {
+        let v = order[k] as usize;
+        let tied = k + 1 < n && pts[v] == pts[order[k + 1] as usize];
+        rank[v] = (k as u32) << 1 | tied as u32;
+    }
+}

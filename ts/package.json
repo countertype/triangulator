@@ -1,0 +1,42 @@
+{
+  "name": "triangulator-ts",
+  "version": "0.0.1",
+  "description": "Triangulate polygon contours with holes, overlaps and self-intersections in TypeScript",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p test/tsconfig.json && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "triangulation",
+    "tessellation",
+    "polygon",
+    "typescript",
+    "self-intersection"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/countertype/triangulator.git",
+    "directory": "ts"
+  }
+}

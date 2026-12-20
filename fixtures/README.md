@@ -1,0 +1,17 @@
+# Shared test data
+
+`index.mjs` loads 61 named cases and 119,680 polygons decoded from vector tiles. It also
+generates reproducible random contours. The seed and draw order are shared by the checks,
+benchmarks and exporter
+
+The [Earcut](https://github.com/mapbox/earcut) snapshot in `earcut/` includes the published
+3.2.5 JavaScript implementation, tile data and decoder, fixture names and polygon files.
+It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENSE)
+
+- `npm test` compares JS and compiled TS indices and coordinates exactly under each fill rule
+- `npm run fixtures` writes `rust/tiles.bin` and `rust/cases.bin` for the native examples.
+  These files are generated locally and ignored by Git
+- Rust checks the filled area, allowing different valid triangulations. Tile areas come from
+  the outline minus its holes. For regression and random cases, `areas.mjs` integrates filled
+  widths between successive event heights. Above 3,000 vertices the exporter uses the JS
+  result as a practical reference

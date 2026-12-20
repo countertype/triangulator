@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangulator vs Earcut · Browser benchmark</title>
+<!-- licenses -->
+<style>
+:root{--ink:#192e32;--muted:#52666a;--line:#d6dfdd;--paper:#f4f6f3;--tri:#007b71;--ear:#bd5325}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;padding:30px 28px 52px;margin:auto}
+header,.row,nav,.legend,.brand{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #abbab7}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.6px;gap:8px}
+small,.meta,footer{font-size:13px;color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,5vw,56px);letter-spacing:-.06em;line-height:1.12;margin:30px 0 9px}
+h1 span{color:#748682;font-weight:400;font-size:.78em}
+h2{font-size:22px;letter-spacing:-.8px}
+h3{font-size:16px;display:flex;align-items:center;gap:8px}
+p{color:var(--muted)}
+.panel,article{border:1px solid var(--line);background:white;border-radius:15px;overflow:hidden}
+.panel{margin:24px 0 34px}
+.controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap;padding:20px}
+label{font-size:13px;font-weight:600;color:var(--muted);display:grid;gap:6px}
+label:first-child{flex:1}
+select,button{font:inherit;color:var(--ink);background:#fff;border:1px solid #bdcbca;border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+select{font-size:14px;font-weight:500;max-width:100%;min-width:0}
+button{font-weight:600;font-size:14px}
+button:hover,select:hover{background:#f1f6f4}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #6bbcb0;outline-offset:2px}
+#run{background:var(--ink);color:white;border:0;padding:0 22px;min-width:166px}
+#run:hover{background:var(--tri)}
+#run.running{background:#934322}
+#run svg{margin-right:9px;vertical-align:-1px}
+.status{position:relative;background:#ecf1ee;min-height:38px;padding:9px 20px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#progress{position:absolute;bottom:0;left:0;height:3px;background:var(--tri)}
+.legend{gap:5px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--tri);display:inline-block;flex-shrink:0}
+.ear{background:var(--ear)}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px}
+td,th{padding:12px 15px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-size:12px;font-weight:600}
+td:first-child,th:first-child{text-align:left;padding-left:20px}
+th:nth-child(3),th:nth-child(4){width:20%}
+th:last-child,td:last-child{padding-right:20px}
+td:last-child{font-weight:600}
+th .dot{margin-right:5px}
+tr:last-child td{border:0}
+td span{display:block;font-size:12px;color:var(--muted)}
+.bar{height:5px;background:var(--tri);border-radius:3px;display:block;margin:5px 0 0 auto}
+.bar.ear{background:var(--ear)}
+.method{border-top:1px solid var(--line);padding:13px 20px;font-size:13px;color:var(--muted)}
+summary{cursor:pointer}
+.method p{margin-top:8px;max-width:86ch}
+nav{gap:6px;max-width:100%}
+nav button{width:40px;padding:0;font-size:19px}
+.options{margin-top:14px;justify-content:flex-start}
+.rule{display:flex;border:1px solid #bdcbca;border-radius:9px;background:white;padding:3px;gap:3px}
+.rule label{display:block;position:relative;cursor:pointer}
+.rule input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.rule span{display:block;border-radius:6px;padding:6px 12px;white-space:nowrap}
+.rule input:checked+span{color:white;background:var(--ink)}
+.rule input:focus-visible+span{outline:3px solid #6bbcb0}
+.rule input:disabled+span{opacity:.55;cursor:default}
+.toggle{display:flex;align-items:center;gap:5px;cursor:pointer}
+.toggle input{accent-color:var(--tri);height:16px;width:16px}
+.reference{display:flex;align-items:center;gap:9px;margin-left:auto}
+.reference[hidden]{display:none}
+.reference svg{width:54px;height:54px;fill:var(--ink)}
+.meshes.glyph .plot{aspect-ratio:5/4}
+.shape{fill:currentColor;fill-opacity:.18}
+.solid .shape{fill-opacity:1}
+.solid .mesh-only{display:none}
+.solid .plot{background-image:none}
+.input-contour{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+/* The editing overlay lives in plot coordinates, outside the clipped mesh */
+.input-points{fill:#fff;stroke:#142c34;stroke-width:1.45}
+.anchor-points{fill:#065bdb;stroke:white;stroke-width:1.4}
+.control-lines{fill:none;stroke:#8529af;stroke-width:1.25}
+.control-points{fill:white;stroke:#8529af;stroke-width:1.8}
+.meshes.hide-points .input-points,.meshes.hide-anchors .anchor-points,
+.meshes.hide-handles .control-lines,.meshes.hide-handles .control-points{display:none}
+.marker-key{justify-content:flex-start;gap:16px;margin-top:10px;flex-wrap:wrap}
+.marker-key [hidden]{display:none}
+.marker-key label{flex:none}
+.marker-key i{width:9px;height:9px;background:white;border:2px solid #142c34;border-radius:50%}
+.marker-key .anchor{background:#065bdb;border:0;border-radius:1px}
+.marker-key .handle{border-color:#8529af}
+.meshes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+article .row{padding:14px 18px;gap:4px}
+.plot{display:block;width:100%;aspect-ratio:2/1;
+background-image:radial-gradient(#dbe3e2 .7px,transparent .9px);background-size:14px 14px}
+article .bottom{font-size:13px;border-top:1px solid var(--line);color:var(--muted);padding:11px 18px}
+.good{color:var(--tri)}
+.warn{color:#a83b16}
+#note{margin-top:6px;font-size:13px}
+footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:700px){
+main{padding:18px 12px 30px}
+.controls{padding:14px;gap:10px}
+label:first-child{flex-basis:100%}
+#run{flex:1;min-width:120px;padding:0 8px}
+.meshes{grid-template-columns:1fr}
+th,td,td:first-child,th:first-child,th:last-child,td:last-child{font-size:12px;padding:10px 6px}
+th:nth-child(2),td:nth-child(2){display:none}
+th:nth-child(3),th:nth-child(4){width:24%}
+td span{font-size:11px}
+th .dot{display:none}
+nav{width:100%}
+nav select{flex:1}
+.status{padding:9px 14px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+    <div class="brand"><svg width="28" height="26" viewBox="0 0 32 30" aria-hidden="true"><path d="M1 28 15 2 12 21Z" fill="#007b71"/><path d="M17 2 31 28 14 21Z" fill="#192e32"/><path d="M2 30 13 23 30 30Z" fill="#d56431"/></svg>triangulator</div>
+    <small>JavaScript · Browser benchmark</small>
+</header>
+<h1>Triangulator <span>vs</span> Earcut</h1>
+<p>Compare triangulation speed on real map polygons in this browser. Lower times are faster.</p>
+<section class="panel" aria-label="Benchmark">
+    <div class="controls">
+        <label>Workload<select id="workload">
+            <option value="sample">README sample · 4,000 polygons</option>
+            <option value="rings">Other single rings · 5–80 vertices</option>
+            <option value="all">Full tile fixture · 119,680 polygons</option>
+        </select></label>
+        <label>Measured passes<select id="passes"><option>5</option><option selected>15</option><option>31</option></select></label>
+        <button id="run" disabled><svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 10 6 0 12Z" fill="currentColor"/></svg>Run benchmark</button>
+    </div>
+    <div class="status"><div id="status" role="status">Loading map polygons…</div><div id="progress"></div></div>
+    <table aria-label="Median milliseconds per group">
+        <thead><tr><th>Polygon group</th><th>Count</th><th><i class="dot"></i>Triangulator</th><th><i class="dot ear"></i>Earcut</th><th>Time ratio</th></tr></thead>
+        <tbody id="results"></tbody>
+    </table>
+    <details class="method">
+        <summary>How the test works</summary>
+        <p>Both libraries receive the same flat coordinates and hole indices. The sample uses the README’s four groups. Other single rings excludes strictly convex rings and repeated coordinates. Full fixture preserves the original order, including triangles and quads.</p>
+        <p>Two warmups precede each group. The benchmark alternates the order of the libraries, batches short runs, and reports median milliseconds for one pass over the group. Bars compare times within each row. The time ratio is Earcut time divided by Triangulator time. The README reports the best pass, so its numbers can differ.</p>
+        <p>Before timing, every polygon is checked for valid indices and matching triangle area against outline area minus holes. A failed check replaces the time with a failure count. This checks area, not topology. Keep this tab visible during a run.</p>
+    </details>
+</section>
+<section id="comparison" aria-label="Mesh comparison">
+    <div class="row"><h2>Mesh comparison</h2>
+    <nav aria-label="Choose example">
+        <select id="example" aria-label="Polygon">
+            <option value="demo:0">Self-intersecting e</option>
+            <option value="demo:1">Two holes</option><option value="demo:2">Bow tie</option><option value="demo:3">Three crossing edges</option>
+            <option value="convex">Strictly convex rings</option><option value="other">Other single rings</option>
+            <option value="holes">Polygons with holes</option><option value="large">Large polygons</option>
+        </select>
+        <button id="prev" aria-label="Previous polygon">←</button><button id="next" aria-label="Next polygon">→</button>
+    </nav></div>
+    <div class="row options">
+        <span class="meta" id="ruleLabel">Fill rule</span>
+        <div class="rule" role="radiogroup" aria-labelledby="ruleLabel">
+            <label><input type="radio" name="rule" value="nonzero" checked><span>Nonzero</span></label>
+            <label><input type="radio" name="rule" value="evenodd"><span>Even-odd</span></label>
+        </div>
+        <label class="toggle"><input id="wire" type="checkbox" checked>Show mesh</label>
+        <div class="reference" id="reference">
+            <small>SVG fill</small>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 546" role="img" aria-label="Original SVG fill">
+                <path id="glyph" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z"/>
+            </svg>
+        </div>
+    </div>
+    <div class="row marker-key mesh-only" role="group" aria-label="Input geometry">
+        <label class="toggle" id="pointsLabel" hidden><input id="points" type="checkbox" checked><i></i>Input points</label>
+        <label class="toggle" id="anchorLabel"><input id="anchors" type="checkbox" checked><i class="anchor"></i>SVG anchors</label>
+        <label class="toggle" id="handleLabel"><input id="handles" type="checkbox" checked><i class="handle"></i>Bézier handles</label>
+    </div>
+    <div class="meshes glyph" id="meshes">
+        <article><div class="row"><h3><i class="dot"></i>Triangulator</h3><small id="stats0"></small></div>
+        <svg class="plot" id="plot0" viewBox="0 0 500 250" role="img" aria-label="Triangulator mesh"></svg>
+        <div class="row bottom"><span id="extra0"></span><span id="check0"></span></div></article>
+        <article><div class="row"><h3><i class="dot ear"></i>Earcut</h3><small id="stats1"></small></div>
+        <svg class="plot" id="plot1" viewBox="0 0 500 250" role="img" aria-label="Earcut mesh"></svg>
+        <div class="row bottom"><span id="extra1"></span><span id="check1"></span></div></article>
+    </div>
+    <div class="row"><span class="meta" id="info"></span><span class="meta mesh-only" id="geometry"></span></div>
+    <p id="note"></p>
+</section>
+<footer>Triangulator JS · Earcut 3.2.5 · <span id="engine"></span></footer>
+</main>
+<!-- licenses -->
+<!-- fixture -->
+<script type="module">
+const $ = id => document.getElementById(id);
+const labels = {
+    convex: ['Strictly convex', '5–80 vertices'], other: ['Other single rings', '5–80 vertices'],
+    holes: ['With holes', '5–80 vertices'], large: ['Large polygons', '81–512 vertices'],
+    rings: ['Other single rings', '5–80 vertices'], all: ['Full tile fixture', 'All sizes']
+};
+// This glyph has one absolute move followed by relative v, l, c and s
+// segments. Keep the authored endpoints and handles separate from samples
+function flattenGlyph(path) {
+    const [move, ...segments] = path.getAttribute('d').match(/[Mvlcs][^MvlcsZ]*/g);
+    const numbers = segment => segment.match(/-?\d+/g).map(Number);
+    let [x, y] = numbers(move);
+    const vertices = [x, y], anchors = [[x, y]], handles = [];
+    const probe = document.createElementNS(path.namespaceURI, 'path');
+    probe.setAttribute('visibility', 'hidden');
+    path.parentNode.append(probe);
+    let prefix = move, start = 0, lastControl = null;
+    for (const segment of segments) {
+        prefix += segment;
+        probe.setAttribute('d', prefix);
+        const end = probe.getTotalLength();
+        const op = segment[0], args = numbers(segment);
+        const nextX = op === 'v' ? x : x + args.at(-2);
+        const nextY = y + args.at(-1);
+        if (op === 'c' || op === 's') {
+            // An SVG smooth cubic reflects the preceding control point
+            const first = op === 'c' ? [x + args[0], y + args[1]] :
+                lastControl ? [2*x - lastControl[0], 2*y - lastControl[1]] : [x, y];
+            lastControl = [x + args.at(-4), y + args.at(-3)];
+            handles.push([[x, y], first], [[nextX, nextY], lastControl]);
+            const steps = Math.ceil((end - start) / 12);
+            for (let i = 1; i < steps; i++) {
+                const pt = probe.getPointAtLength(start + (end - start) * i / steps);
+                vertices.push(pt.x, pt.y);
+            }
+        } else {
+            lastControl = null;
+        }
+        x = nextX; y = nextY;
+        vertices.push(x, y);
+        anchors.push([x, y]);
+        start = end;
+    }
+    probe.remove();
+    return {vertices, anchors, handles};
+}
+const glyph = flattenGlyph($('glyph'));
+const rule = () => document.querySelector('input[name="rule"]:checked').value;
+const runLabel = $('run').innerHTML;
+const number = n => n.toLocaleString('en-US');
+const sampleKeys = ['convex', 'other', 'holes', 'large'];
+const keys = () => $('workload').value === 'sample' ? sampleKeys : [$('workload').value];
+let worker, counts, running = false, ready = false, completed = 0, failed = 0, group = 'demo', index = 0;
+$('engine').textContent = navigator.userAgent;
+function rows() {
+    $('results').replaceChildren();
+    for (const key of keys()) {
+        const tr = $('results').insertRow();
+        tr.id = key;
+        tr.insertCell().append(labels[key][0]);
+        const detail = document.createElement('span');
+        detail.textContent = labels[key][1];
+        tr.cells[0].append(detail);
+        tr.insertCell().textContent = counts ? number(counts[key]) : '…';
+        for (let i = 0; i < 3; i++) tr.insertCell().textContent = '—';
+    }
+    $('progress').style.width = '0';
+    if (ready) $('status').textContent = 'Ready · Median time in milliseconds';
+}
+function controls() {
+    $('run').disabled = !ready;
+    for (const input of document.querySelectorAll('input[name="rule"]')) input.disabled = running || !ready;
+    for (const id of ['workload', 'passes', 'prev', 'next', 'example']) $(id).disabled = running || !ready;
+    $('run').classList.toggle('running', running);
+    if (running) $('run').textContent = 'Stop';
+    else $('run').innerHTML = runLabel;
+}
+function result({name, medians, failures}) {
+    const cells = $(name).cells;
+    const [a, b] = medians;
+    for (let i = 0; i < 2; i++) {
+        const cell = cells[i + 2];
+        if (failures[i]) {
+            failed += failures[i];
+            cell.textContent = number(failures[i]) + ' failed';
+            cell.className = 'warn';
+            continue;
+        }
+        cell.textContent = medians[i].toFixed(3) + ' ms';
+        const bar = document.createElement('i');
+        bar.className = i ? 'bar ear' : 'bar';
+        bar.style.width = 100 * medians[i] / Math.max(a, b) + '%';
+        cell.append(bar);
+    }
+    if (a > 0 && b > 0) cells[4].textContent = (b / a).toFixed(2) + '×';
+    completed++;
+}
+
+function mesh(data) {
+    group = data.group; index = data.index;
+    const c = data.vertices, n = c.length / 2;
+    // Use the original SVG curve for the glyph, and one closed subpath per
+    // input contour otherwise. No part of this layer depends on mesh indices
+    let path = '', minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let k = 0, first = 0; k <= data.holes.length; k++) {
+        const end = data.holes[k] ?? n;
+        for (let j = first; j < end; j++) {
+            const x = c[2 * j], y = c[2 * j + 1];
+            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            path += (j === first ? 'M' : 'L') + x + ',' + y;
+        }
+        path += 'Z';
+        first = end;
+    }
+    if (data.glyph) {
+        path = $('glyph').getAttribute('d');
+        const box = $('glyph').ownerSVGElement.viewBox.baseVal;
+        minX = box.x; maxX = box.x + box.width;
+        minY = box.y; maxY = box.y + box.height;
+    }
+    $('meshes').classList.toggle('glyph', !!data.glyph);
+    $('reference').hidden = !data.glyph;
+    $('pointsLabel').hidden = !!data.glyph;
+    $('anchorLabel').hidden = $('handleLabel').hidden = !data.glyph;
+    $('geometry').textContent = data.glyph
+        ? glyph.anchors.length + ' anchors · ' + glyph.handles.length + ' handles' : '';
+    $('glyph').setAttribute('fill-rule', data.rule);
+    const height = data.glyph ? 400 : 250;
+    const scale = Math.min(450 / (maxX - minX), (height - 44) / (maxY - minY));
+    const tx = 250 - (minX + maxX) * scale / 2;
+    const ty = height / 2 - (minY + maxY) * scale / 2;
+    const transform = 'translate(' + tx + ' ' + ty + ') scale(' + scale + ')';
+
+    // Draw the same input geometry above both outputs. These sizes are in
+    // viewBox units, independent of the scale of the original coordinates
+    const screen = ([x, y]) => [tx + scale*x, ty + scale*y];
+    const circle = ([x, y], radius) => `<circle cx="${x}" cy="${y}" r="${radius}"/>`;
+    let points = '', anchors = '', lines = '', handles = '';
+    if (data.glyph) {
+        for (const [anchor, control] of glyph.handles) {
+            const end = screen(control);
+            lines += 'M' + screen(anchor) + 'L' + end;
+            handles += circle(end, 3.6);
+        }
+        for (const anchor of glyph.anchors) {
+            const [x, y] = screen(anchor);
+            anchors += `<rect x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx=".8"/>`;
+        }
+    } else {
+        // Only polygon inputs have authored vertices at every sample
+        for (let j = 0; j < n; j++) {
+            points += circle(screen([c[2*j], c[2*j+1]]), n > 80 ? 2.55 : 3.3);
+        }
+    }
+    const overlay = `<path class="control-lines" d="${lines}"/>
+        <g class="input-points">${points}</g>
+        <g class="control-points">${handles}</g>
+        <g class="anchor-points">${anchors}</g>`;
+    for (const [i, r] of data.results.entries()) {
+        const plot = $('plot' + i);
+        plot.setAttribute('viewBox', '0 0 500 ' + height);
+        plot.style.color = i ? '#bd5325' : '#007b71';
+        const vertices = r.vertices || c, t = r.triangles || [];
+        const point = j => vertices[2 * j] + ',' + vertices[2 * j + 1];
+        const seen = new Set(), size = vertices.length / 2;
+        let edges = '';
+        for (let j = 0; j < t.length; j += 3) {
+            for (let k = 0; k < 3; k++) {
+                const a = t[j + k], b = t[j + (k + 1) % 3];
+                const key = Math.min(a, b) * size + Math.max(a, b);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                edges += 'M' + point(a) + 'L' + point(b);
+            }
+        }
+        // Fill the exact contour once, clip only the wireframe, and stroke
+        // the entire input above it, including segments inside the fill
+        const clip = 'fill-region-' + i;
+        plot.innerHTML = `<g transform="${transform}">
+            <defs><clipPath id="${clip}" clipPathUnits="userSpaceOnUse">
+                <path d="${path}" clip-rule="${data.rule}"/>
+            </clipPath></defs>
+            <path class="shape" d="${path}" fill-rule="${data.rule}"/>
+            <g class="edges mesh-only" clip-path="url(#${clip})">
+                <path d="${edges}" fill="none" stroke="currentColor" stroke-width=".8" vector-effect="non-scaling-stroke"/>
+            </g>
+            <path class="input-contour mesh-only" d="${path}" vector-effect="non-scaling-stroke"/>
+        </g><g class="mesh-only">${overlay}</g>`;
+        $('stats' + i).textContent = t.length / 3 + ' triangles';
+        const added = size - n;
+        $('extra' + i).textContent = added + ' added ' + (added === 1 ? 'vertex' : 'vertices');
+        $('check' + i).textContent = r.error || 'Area matches';
+        $('check' + i).className = r.error ? 'warn' : 'good';
+    }
+    $('example').value = group === 'demo' ? 'demo:' + index : group;
+    $('info').textContent = (group === 'demo' ? 'Example ' + (index + 1) : 'Sample ' + (index + 1) + ' / ' + number(counts[group])) +
+        ' · ' + n + ' vertices · ' + data.holes.length + ' holes';
+    $('note').textContent = 'Both panels clip mesh lines to the selected SVG fill. Area checks use the original triangles.';
+}
+
+// The offline build substitutes a local runner for this HTTP-only worker
+const createClient = () => new Worker('./worker.mjs', {type: 'module'});
+
+function localRunner(offline) {
+    let timer, runner, stopped = false;
+    function schedule(fn) {
+        timer = setTimeout(() => {
+            if (stopped) return;
+            try { fn(); } catch (error) { client.onerror(error); }
+        }, 0);
+    }
+    const client = {
+        terminate() {
+            stopped = true;
+            clearTimeout(timer);
+        },
+        postMessage(data) {
+            const steps = runner.steps(data);
+            function advance() {
+                for (let step = steps.next(); !step.done; step = steps.next()) {
+                    client.onmessage({data: step.value});
+                    if (step.value.type === 'progress') {
+                        schedule(advance);
+                        return;
+                    }
+                }
+            }
+            schedule(advance);
+        }
+    };
+    schedule(() => {
+        runner = offline();
+        client.onmessage({data: {type: 'ready', counts: runner.counts}});
+    });
+    return client;
+}
+
+function start() {
+    ready = running = false;
+    controls(); rows();
+    if (location.protocol === 'file:' && !$('tiles')) {
+        $('status').innerHTML = 'This is the source template. <a href="../earcut-vs-triangulator.html">Open the offline benchmark</a>';
+        return;
+    }
+    try {
+        worker = createClient();
+    } catch (error) {
+        $('status').textContent = 'Open earcut-vs-triangulator.html or serve this folder over HTTP. ' + error.message;
+        return;
+    }
+    const current = worker;
+    worker.onerror = event => {
+        if (current !== worker) return;
+        $('status').textContent = event.message || 'Open earcut-vs-triangulator.html or serve this folder over HTTP.';
+        ready = running = false;
+        controls();
+    };
+    worker.onmessage = ({data}) => {
+        if (current !== worker) return;
+        if (data.type === 'ready') {
+            counts = data.counts;
+            ready = true; controls(); rows();
+            worker.postMessage({type:'preview', group, index, rule:rule(), glyph:glyph.vertices});
+        } else if (data.type === 'mesh') mesh(data);
+        else if (data.type === 'row') result(data);
+        else if (data.type === 'progress') {
+            const pass = data.pass, total = +$('passes').value;
+            $('progress').style.width = 100 * (completed + Math.max(0, pass) / total) / keys().length + '%';
+            $('status').textContent = labels[data.name][0] + ' · ' + (pass < 1 ? 'Checking and warming up…' : 'Pass ' + pass + ' of ' + total);
+        } else if (data.type === 'done') {
+            running = false; controls();
+            $('status').textContent = failed ? number(failed) + ' failed checks · Incomplete timings withheld' : 'Complete · All area and index checks passed';
+        }
+    };
+}
+
+$('run').onclick = () => {
+    if (running) {
+        worker.terminate();
+        $('status').textContent = 'Stopped · Reloading fixture…';
+        start();
+        return;
+    }
+    completed = failed = 0;
+    rows(); running = true; controls();
+    $('status').textContent = 'Checking polygons…';
+    worker.postMessage({keys:keys(), passes:+$('passes').value});
+};
+$('workload').onchange = $('passes').onchange = rows;
+function preview(key, i) { worker.postMessage({type:'preview', group:key, index:i, rule:rule()}); }
+for (const input of document.querySelectorAll('input[name="rule"]')) {
+    input.onchange = () => preview(group, index);
+}
+for (const name of ['points', 'anchors', 'handles']) {
+    $(name).onchange = () => $('meshes').classList.toggle('hide-' + name, !$(name).checked);
+}
+$('wire').onchange = () => $('comparison').classList.toggle('solid', !$('wire').checked);
+$('wire').onchange();
+$('example').onchange = () => {
+    const [key, i] = $('example').value.split(':');
+    preview(key, Number(i || 0));
+};
+$('prev').onclick = () => preview(group, index - 1);
+$('next').onclick = () => preview(group, index + 1);
+start();
+</script>
+</body>
+</html>

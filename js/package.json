@@ -1,0 +1,33 @@
+{
+  "name": "triangulator",
+  "version": "0.0.1",
+  "description": "Triangulate polygons with holes that may touch, overlap or cross themselves, by a sweep",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "sideEffects": false,
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md",
+    "SPEED.md"
+  ],
+  "keywords": [
+    "triangulation",
+    "tessellation",
+    "polygon",
+    "sweep line",
+    "fill rule",
+    "self-intersection"
+  ],
+  "scripts": {
+    "build": "node scripts/build-single.mjs",
+    "test": "node test/check-fast.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/countertype/triangulator.git",
+    "directory": "js"
+  }
+}

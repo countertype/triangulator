@@ -1,0 +1,19 @@
+[package]
+name = "comparisons"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Benchmarks of triangulator against other crates, kept apart so the main crate has no dependency on them"
+
+[dev-dependencies]
+triangulator = { path = ".." }
+earcut = "0.4"
+i_triangle = "0.53.0"
+lyon_tessellation = "1.0.23"
+# the GLU tessellator in Rust (not published: expected next to this repository's parent folder)
+libtess = { path = "../../../libtess-ts/libtess-rs" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
