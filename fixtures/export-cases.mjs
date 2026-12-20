@@ -8,7 +8,11 @@ import {triangulate} from '../js/src/index.js';
 import {trianglesArea, filledArea} from './areas.mjs';
 import {readCases, readTilesFixture, randomCases, xy} from './index.mjs';
 
-const rust = new URL('../rust/', import.meta.url);
+// SkPath stores float coordinates. Compute the reference after that conversion
+// and keep the original double-precision fixtures intact
+const f32 = process.argv.includes('--f32');
+const rust = new URL(f32 ? '../rust/target/skia/' : '../rust/', import.meta.url);
+if (f32) fs.mkdirSync(rust, {recursive: true});
 
 function write(path, polygons) {
     let size = 0;
@@ -27,8 +31,9 @@ function write(path, polygons) {
 }
 
 // the area by an independent method where that is quick enough, else what the JavaScript version gives
-function areas(vertices, holes) {
-    const out = {};
+function withAreas(vertices, holes) {
+    if (f32) vertices = vertices.map(Math.fround);
+    const out = {vertices, holes};
     for (const rule of ['evenodd', 'nonzero']) {
         if (vertices.length / 2 <= 3000) out[rule] = filledArea(vertices, holes, rule);
         else { const r = triangulate(vertices, holes, 2, rule); out[rule] = r ? trianglesArea(r) : NaN; }
@@ -39,18 +44,19 @@ function areas(vertices, holes) {
 const cases = [];
 for (const d of readCases()) {
     const vertices = xy(d);
-    cases.push({vertices, holes: d.holes, ...areas(vertices, d.holes)});
+    cases.push(withAreas(vertices, d.holes));
 }
 for (const {vertices, holes} of randomCases(+process.argv[2] || 30000)) {
-    cases.push({vertices, holes, ...areas(vertices, holes)});
+    cases.push(withAreas(vertices, holes));
 }
 write('cases.bin', cases);
 
 // tiles: valid input, so the area is that of the outline less the holes under either rule
 const ringArea = (c, from, to) => { let s = 0; for (let i = from, j = to - 1; i < to; j = i++) s += (c[2 * j] - c[2 * i]) * (c[2 * i + 1] + c[2 * j + 1]); return Math.abs(s) / 2; };
 write('tiles.bin', readTilesFixture().map((d) => {
-    const n = d.vertices.length / 2;
-    let area = ringArea(d.vertices, 0, d.holes.length ? d.holes[0] : n);
-    for (let h = 0; h < d.holes.length; h++) area -= ringArea(d.vertices, d.holes[h], h + 1 < d.holes.length ? d.holes[h + 1] : n);
-    return {vertices: d.vertices, holes: d.holes, evenodd: area, nonzero: area};
+    const vertices = f32 ? d.vertices.map(Math.fround) : d.vertices;
+    const n = vertices.length / 2;
+    let area = ringArea(vertices, 0, d.holes.length ? d.holes[0] : n);
+    for (let h = 0; h < d.holes.length; h++) area -= ringArea(vertices, d.holes[h], h + 1 < d.holes.length ? d.holes[h + 1] : n);
+    return {vertices, holes: d.holes, evenodd: area, nonzero: area};
 }));

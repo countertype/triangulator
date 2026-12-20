@@ -131,6 +131,17 @@ earstrip time divided by triangulator time
 | with holes, 81 and more | 93.58 | **20.80** | 4.50x |
 | **all** | 128.14 | **45.45** | 2.82x |
 
+### Skia
+
+On 119,680 map polygons, Triangulator processed about **5.1× as many polygons per second** as Skia m124’s `GrTriangulator::PathToTriangles` with both outputs expanded to single-precision xy coordinates. This measures CPU triangulation of prepared linear paths, excluding rendering and geometry caches
+
+| Fill rule | Skia | Triangulator expanded | Triangulator indexed |
+|---|---:|---:|---:|
+| Even-odd | 272.53 ms | 52.91 ms | 47.30 ms |
+| Nonzero | 273.12 ms | 53.25 ms | 47.08 ms |
+
+These are medians of 15 passes over the full fixture. The [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/skia.md) includes self-intersections, area checks, triangle angles and output memory
+
 ### Input that crosses itself
 
 This benchmark covers regression fixtures and randomly generated contours under both fill rules.
@@ -168,6 +179,7 @@ node ../fixtures/export-cases.mjs                    # writes tiles.bin and case
 cargo run --release --example bench_lean -- 15       # native tile benchmark
 cargo run --release --example bench_paths            # convex rings and crossings
 cargo run --release --example bench_batch            # median by thread count
+tools/bench-skia.sh 15                             # Skia m124 on Apple Silicon macOS
 tools/bench-earstrip.sh 15                           # optional C++ comparison
 
 # the other Rust crates, and input that crosses itself

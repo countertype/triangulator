@@ -1,4 +1,4 @@
-// Build single/triangulator.js: the whole library as one ES module with no imports, for pasting into a
+// Build dist/triangulator.js: the whole library as one ES module with no imports, for pasting into a
 // gist or dropping into a project. Each source file becomes a section in its own scope, comments intact,
 // followed by the dispatcher from index.js
 //
@@ -61,6 +61,6 @@ const baseline = index.indexOf('/**\n * Benchmark baseline');
 if (baseline >= 0) index = index.slice(0, baseline);
 
 const output = [header, ...modules.map(section), index.trim() + '\n'].join('\n');
-fs.mkdirSync(new URL('single/', here), {recursive: true});
-fs.writeFileSync(new URL('single/triangulator.js', here), output);
-console.log(`single/triangulator.js: ${output.split('\n').length - 1} lines, ${output.length} bytes`);
+fs.mkdirSync(new URL('dist/', here), {recursive: true});
+fs.writeFileSync(new URL('dist/triangulator.js', here), output);
+console.log(`dist/triangulator.js: ${output.split('\n').length - 1} lines, ${output.length} bytes`);

@@ -16,6 +16,7 @@
     "bench": "node benchmarks/bench-js.mjs",
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",
     "bench:batch": "node benchmarks/bench-batch.mjs",
+    "bench:skia": "sh rust/tools/bench-skia.sh",
     "bench:rust": "npm run fixtures && cd rust && cargo run --release --example bench_lean"
   },
   "devDependencies": {

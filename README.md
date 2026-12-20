@@ -28,7 +28,7 @@ For a square inside another square, both rules leave a hole when the squares win
 2. Planar sweep: process points in coordinate order. Each filled interval between active edges carries a chain of pending vertices. As a vertex extends a chain, the sweep cuts off newly convex corners. It also checks edge order and handles coincident vertices together
 3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. Edges meeting at the same point share a vertex. The sweep reuses an existing input vertex when available
 
-For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. See the [implementation notes](js/SPEED.md) for details
+For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
 ## Performance
 
@@ -43,7 +43,7 @@ The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per po
 | Earstrip WASM 0.5.0 | 191.588 |
 | Earcut JS 3.2.5 | 445.298 |
 
-[Native Rust and C++](rust/README.md#speed) use preallocated buffers. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 
@@ -59,7 +59,7 @@ npm run test:wasm   # build both profiles, verify the geometry and test the npm 
 npm run test:all    # all suites
 ```
 
-JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/single/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
+JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/dist/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
 [Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours across implementations. See [benchmarks](benchmarks/README.md) for the measurements and commands
 
