@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.0.3 · JavaScript and TypeScript
+## 0.0.3 · JavaScript, TypeScript and Rust
+
+### Rust
+
+- The crossing sweep reuses split edges and stores each new intersection once, reducing memory use on paths with many crossings
+- Queued crossings use the active edges’ positions to skip a search when nearby edges clearly bracket the crossing
+- Convex fans compute triangle indices directly without a temporary vertex buffer
+
+### JavaScript and TypeScript
 
 - Convex rings with 5–128 vertices reuse triangle patterns by vertex count. Each call returns its own copy of the indices
 - Self-intersecting contours triangulate faster by reusing the event queue and checking neighboring edges directly

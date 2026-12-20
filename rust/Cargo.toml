@@ -1,6 +1,6 @@
 [package]
 name = "triangulator"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 description = "Triangulate polygons with holes that may touch, overlap or cross themselves (self-intersect)"
 license = "MIT"
