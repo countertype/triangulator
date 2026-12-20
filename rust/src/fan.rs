@@ -56,8 +56,8 @@ impl Turns {
 }
 
 /// Triangulate the contour of at least 3 vertices in `data` into `out`, which is added to only if the answer
-/// is yes. `scratch` is working room
-pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>, scratch: &mut Vec<u32>) -> bool {
+/// is yes
+pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>) -> bool {
     let n = data.len() / dim;
     let at = |i: usize| (data[i * dim], data[i * dim + 1]);
 
@@ -111,7 +111,7 @@ pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>, scratch: &mut Ve
         k = if k + 1 < n { k + 1 } else { 0 };
     }
     match turns.apex() {
-        Some((v, against, area)) => finish(&at, n, v, against, area, out, scratch),
+        Some((v, against, area)) => finish(&at, n, v, against, area, out),
         None => false,
     }
 }
@@ -120,7 +120,7 @@ pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>, scratch: &mut Ve
 /// triangles to `out`: the fan itself if `against` is 1, or ears cut off all around if it is 0 and the
 /// contour is convex
 #[inline(always)]
-pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, against: u32, area: f64, out: &mut Vec<u32>, scratch: &mut Vec<u32>) -> bool {
+pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, against: u32, area: f64, out: &mut Vec<u32>) -> bool {
     // around the contour from the vertex after v to the one before it
     let (vx, vy) = at(v);
     let mut i = if v + 1 < n { v + 1 } else { 0 };
@@ -153,21 +153,17 @@ pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, agai
         }
         return true;
     }
-    scratch.clear();
-    scratch.extend(0..n as u32);
-    let mut length = n;
-    while length > 2 {
-        let mut kept = 0;
-        let mut k = 0;
-        while k < length {
-            if k + 1 < length {
-                out.extend_from_slice(&[scratch[k], scratch[k + 1], scratch[if k + 2 < length { k + 2 } else { 0 }]]);
-            }
-            scratch[kept] = scratch[k];
-            kept += 1;
-            k += 2;
+    // Each round removes every second vertex. The survivors are exactly the
+    // multiples of the next stride, so their indices need no scratch buffer
+    let mut step = 1;
+    while 2 * step < n {
+        let mut a = 0;
+        while a + step < n {
+            let b = a + 2 * step;
+            out.extend_from_slice(&[a as u32, (a + step) as u32, if b < n { b as u32 } else { 0 }]);
+            a = b;
         }
-        length = kept;
+        step *= 2;
     }
     true
 }

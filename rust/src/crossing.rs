@@ -14,10 +14,10 @@
 
 #[derive(Clone, Copy, Default)]
 struct Edge {
-    up: i32,     // upper and lower vertex
-    lo: i32,
-    top: i32,    // the input vertices whose line the edge lies on: a piece of an edge cut at a crossing
-    bot: i32,    // keeps the line of the whole edge, so that tests give the same answer for every piece
+    up: i32,     // start of the remaining piece, advanced at each split
+    lo: i32,     // original lower endpoint
+    top: i32,    // original upper endpoint, used with lo for all line tests
+    generation: u32, // splits since this edge entered the sweep
     pos: i32,    // where it is among the active edges
     wind_of: i32, // winding number of the gap to its right
     region: i32, // region of that gap, or -1 if it's outside
@@ -28,7 +28,6 @@ struct Edge {
 struct Vertex {
     e0: i32, // its two edges
     e1: i32,
-    out: u32, // its index in the result
 }
 
 /// A region's chain is a run of vertices, chains[lo..hi], from the one on its left side to the one on its
@@ -54,6 +53,7 @@ struct Event {
     y: f64,
     e: i32,
     f: i32,
+    generations: [u32; 2], // discard the event if either edge has since been split
 }
 
 /// (ax, ay) comes before (bx, by) in sweep order
@@ -73,8 +73,8 @@ fn put(list: &mut Vec<i32>, k: usize, value: i32) {
 
 #[derive(Default)]
 pub(crate) struct Crossing {
-    cap: usize, // slots for vertices and for edges
-    pts: Vec<[f64; 2]>,
+    cap: usize, // input vertices and edges
+    pts: Vec<[f64; 2]>, // input vertices followed by crossings, in output order
     verts: Vec<Vertex>,
     edges: Vec<Edge>,
     order: Vec<i32>, // input vertices in sweep order
@@ -85,8 +85,6 @@ pub(crate) struct Crossing {
     regions: Vec<Region>,
     chains: Vec<i32>,
     chains_used: usize,
-    num_vertices: usize,
-    num_edges: usize,
     na: i32,
     nonzero: bool,
     out: Vec<u32>,
@@ -101,10 +99,9 @@ pub(crate) struct Crossing {
 }
 
 impl Crossing {
-    /// make room for `size` vertices and as many edges, keeping what's there
+    /// Only input vertices need incident edges, sort keys and slots in the active list
     fn alloc(&mut self, size: usize) {
         self.cap = size;
-        self.pts.resize(size, [0.0; 2]);
         self.verts.resize(size, Vertex::default());
         self.edges.resize(size, Edge::default());
         self.order.resize(size, 0);
@@ -124,7 +121,7 @@ impl Crossing {
     fn side(&self, e: i32, px: f64, py: f64) -> f64 {
         let edge = at!(self.edges, e);
         let a = self.p(edge.top);
-        let b = self.p(edge.bot);
+        let b = self.p(edge.lo);
         (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])
     }
 
@@ -134,7 +131,7 @@ impl Crossing {
         let line = |e: i32| {
             let edge = at!(self.edges, e);
             let p = self.p(edge.top);
-            let q = self.p(edge.bot);
+            let q = self.p(edge.lo);
             let a = q[1] - p[1];
             let b = p[0] - q[0];
             (a, b, a * p[0] + b * p[1])
@@ -149,7 +146,7 @@ impl Crossing {
     fn same_line(&self, e: i32, f: i32) -> bool {
         let edge = at!(self.edges, f);
         let a = self.p(edge.top);
-        let b = self.p(edge.bot);
+        let b = self.p(edge.lo);
         self.side(e, a[0], a[1]) == 0.0 && self.side(e, b[0], b[1]) == 0.0
     }
 
@@ -166,6 +163,28 @@ impl Crossing {
             }
         }
         lo
+    }
+
+    /// The hint is useful only when both neighbors clearly bracket the crossing
+    /// Cancellation here just sends us to the ordinary search. All incidence
+    /// and winding tests still use the original predicates
+    #[inline]
+    fn clear_side(&self, e: i32, x: f64, y: f64, sign: f64) -> bool {
+        let edge = &self.edges[e as usize];
+        let [ax, ay] = self.p(edge.top);
+        let [bx, by] = self.p(edge.lo);
+        let u = (bx - ax) * (y - ay);
+        let v = (by - ay) * (x - ax);
+        (u - v) * sign > (u.abs() + v.abs()) * f64::EPSILON.sqrt()
+    }
+
+    /// All consecutive edges through the point, starting at the first candidate
+    #[inline]
+    fn incident_end(&self, mut hi: i32, x: f64, y: f64) -> i32 {
+        while hi < self.na && self.side(self.act[hi as usize], x, y) == 0.0 {
+            hi += 1;
+        }
+        hi
     }
 
     /// A stretch for a chain of `len` vertices with `room` to grow at either end. Returns where it starts
@@ -212,8 +231,7 @@ impl Crossing {
 
     #[inline(always)]
     fn triangle(&mut self, a: i32, b: i32, c: i32) {
-        let (a, b, c) = (at!(self.verts, a).out, at!(self.verts, b).out, at!(self.verts, c).out);
-        self.out.extend_from_slice(&[a, b, c]);
+        self.out.extend_from_slice(&[a as u32, b as u32, c as u32]);
     }
 
     /// Cut corners back from the right end of the chain at chains[lo..hi], where vertex v has just been
@@ -282,7 +300,8 @@ impl Crossing {
     }
 
     fn push_crossing(&mut self, x: f64, y: f64, e: i32, f: i32) {
-        let item = Event { x, y, e, f };
+        let generations = [self.edges[e as usize].generation, self.edges[f as usize].generation];
+        let item = Event { x, y, e, f, generations };
         let mut i = self.heap.len();
         self.heap.push(item);
         while i > 0 {
@@ -339,7 +358,7 @@ impl Crossing {
         // kept short, as nearly every pair stops here: the rest is in its own function
         let e_first = pa[1] < pb[1] || (pa[1] == pb[1] && pa[0] < pb[0]);
         let other = at!(self.edges, if e_first { f } else { e });
-        let (t, u) = (self.p(other.top), self.p(other.bot));
+        let (t, u) = (self.p(other.top), self.p(other.lo));
         let s = if e_first {
             (u[1] - t[1]) * (pa[0] - t[0]) - (u[0] - t[0]) * (pa[1] - t[1])
         } else {
@@ -363,7 +382,7 @@ impl Crossing {
 
         // where the lines of the two edges meet
         let (ee, ef) = (*at!(self.edges, e), *at!(self.edges, f));
-        let (pa, pb, pc, pd) = (self.p(ee.top), self.p(ee.bot), self.p(ef.top), self.p(ef.bot));
+        let (pa, pb, pc, pd) = (self.p(ee.top), self.p(ee.lo), self.p(ef.top), self.p(ef.lo));
         let o3 = (pd[0] - pc[0]) * (pa[1] - pc[1]) - (pd[1] - pc[1]) * (pa[0] - pc[0]);
         let o4 = (pd[0] - pc[0]) * (pb[1] - pc[1]) - (pd[1] - pc[1]) * (pb[0] - pc[0]);
         let t = o3 / (o3 - o4);
@@ -390,7 +409,7 @@ impl Crossing {
     #[inline]
     fn leaves_left(&self, a: i32, b: i32) -> bool {
         let (ea, eb) = (at!(self.edges, a), at!(self.edges, b));
-        let (a1, a2, b1, b2) = (self.p(ea.top), self.p(ea.bot), self.p(eb.top), self.p(eb.bot));
+        let (a1, a2, b1, b2) = (self.p(ea.top), self.p(ea.lo), self.p(eb.top), self.p(eb.lo));
         (a2[0] - a1[0]) * (b2[1] - b1[1]) - (a2[1] - a1[1]) * (b2[0] - b1[0]) < 0.0
     }
 
@@ -618,7 +637,7 @@ impl Crossing {
     /// goes on in its place; or both start, and a region opens or splits; or both end, and a region closes
     /// or two become one. Returns false if the point is something else
     fn handle_vertex(&mut self, px: f64, py: f64, v: i32, lo: i32, hi: i32) -> bool {
-        let Vertex { e0, e1, .. } = *at!(self.verts, v);
+        let Vertex { e0, e1 } = *at!(self.verts, v);
         let starts0 = at!(self.edges, e0).up == v;
         let starts1 = at!(self.edges, e1).up == v;
         let left_edge = if lo > 0 { *at!(self.act, lo - 1) } else { -1 };
@@ -735,7 +754,7 @@ impl Crossing {
         let mut k = 0usize;
         for i in 0..count {
             let v = self.here[i];
-            let Vertex { e0, e1, .. } = self.verts[v as usize];
+            let Vertex { e0, e1 } = self.verts[v as usize];
             for e in [e0, e1] {
                 if self.edges[e as usize].up == v {
                     put(&mut self.leaving, k, e);
@@ -767,23 +786,12 @@ impl Crossing {
             if pw[0] == px && pw[1] == py {
                 continue; // ends here
             }
-            if self.num_vertices == self.cap || self.num_edges == self.cap {
-                self.alloc(2 * self.cap);
-            }
-            let (q, f) = (self.num_vertices as i32, self.num_edges as i32);
-            self.num_vertices += 1;
-            self.num_edges += 1;
-            self.pts[q as usize] = [px, py];
-            self.verts[q as usize].out = self.verts[rep as usize].out;
-            let old = self.edges[e as usize];
-            self.edges[f as usize] = Edge { up: q, lo: w, top: old.top, bot: old.bot, wind: old.wind, ..Edge::default() };
-            let vertex = &mut self.verts[w as usize];
-            if vertex.e0 == e {
-                vertex.e0 = f;
-            } else {
-                vertex.e1 = f;
-            }
-            put(&mut self.leaving, k, f);
+            // Only the remaining piece can be active again. Keep the edge slot
+            // and the original line, and invalidate queued pairs involving the old piece
+            let edge = &mut self.edges[e as usize];
+            edge.up = rep;
+            edge.generation += 1;
+            put(&mut self.leaving, k, e);
             k += 1;
         }
         // in order of direction (insertion sort: there are few)
@@ -947,13 +955,17 @@ impl Crossing {
             self.reason = "fewer than 3 vertices";
             return false;
         }
-        if 2 * n + 64 > self.cap {
-            self.alloc(2 * n + 64);
+        if n > i32::MAX as usize {
+            self.reason = "too many input vertices";
+            return false;
         }
+        if n > self.cap {
+            self.alloc(n.next_power_of_two());
+        }
+        self.pts.resize(n, [0.; 2]);
 
         // contours, without points that repeat the one before; every vertex left gets its two edges
         let mut m = 0usize;
-        self.num_edges = n;
         for h in 0..=holes.len() {
             let from = if h == 0 { 0 } else { holes[h - 1] as usize };
             let to = if h == holes.len() { n } else { holes[h] as usize };
@@ -970,7 +982,6 @@ impl Crossing {
                     return false;
                 }
                 self.pts[i] = [x, y];
-                self.verts[i].out = i as u32;
                 if last == usize::MAX {
                     first = i;
                 } else if x == last_x && y == last_y {
@@ -1036,10 +1047,9 @@ impl Crossing {
             let j_upper = (self.order2[j as usize] - k as i32) >> 31; // all ones if j comes first, else zero
             let up = (j & j_upper) | (i & !j_upper);
             let lo = (i & j_upper) | (j & !j_upper);
-            self.edges[i as usize] = Edge { up, lo, top: up, bot: lo, wind: 1 + 2 * j_upper, ..Edge::default() };
+            self.edges[i as usize] = Edge { up, lo, top: up, wind: 1 + 2 * j_upper, ..Edge::default() };
         }
 
-        self.num_vertices = n;
         self.na = 0;
         self.regions.clear();
         self.chains_used = 0;
@@ -1060,7 +1070,7 @@ impl Crossing {
                     None => true,
                 };
                 if before_crossings && (k + 1 == m || self.p(*at!(self.order, k + 1)) != [vx, vy]) {
-                    let Vertex { e0, e1, .. } = *at!(self.verts, v);
+                    let Vertex { e0, e1 } = *at!(self.verts, v);
                     let starts0 = at!(self.edges, e0).up == v;
                     if starts0 != (at!(self.edges, e1).up == v) {
                         let (up, down) = if starts0 { (e1, e0) } else { (e0, e1) };
@@ -1136,10 +1146,10 @@ impl Crossing {
             // The edges at the point are found from one that ends at a vertex here, whose place among the
             // active ones is kept; with none, by where the point is among the edges
             let (mut lo, mut any) = (-1, count > 0);
-            let mut hi;
+            let mut hi = 0;
             if any {
                 let v = self.here[0];
-                let Vertex { e0, e1, .. } = self.verts[v as usize];
+                let Vertex { e0, e1 } = self.verts[v as usize];
                 let mut e = e0;
                 if self.edges[e as usize].up == v {
                     e = e1;
@@ -1179,33 +1189,44 @@ impl Crossing {
                         continue;
                     }
                 }
-            }
-            if lo >= 0 {
-                hi = lo + 1;
-                while lo > 0 && self.side(self.act[lo as usize - 1], px, py) == 0.0 {
-                    lo -= 1;
+                if lo < 0 {
+                    lo = self.find_pos(px, py);
+                    hi = lo;
+                } else {
+                    hi = lo + 1;
+                    while lo > 0 && self.side(self.act[lo as usize - 1], px, py) == 0.0 {
+                        lo -= 1;
+                    }
                 }
-            } else {
-                lo = self.find_pos(px, py);
-                hi = lo;
-            }
-            while hi < self.na && self.side(self.act[hi as usize], px, py) == 0.0 {
-                hi += 1;
+                hi = self.incident_end(hi, px, py);
             }
             let mut crossing = false;
             while crossing_here(&self.heap) {
-                let Event { e, f, .. } = self.heap[0];
+                let Event { e, f, generations, .. } = self.heap[0];
                 self.pop_crossing();
                 crossing = true;
-                // the two edges, if they're still there and still neighbors
-                // (an edge that has been taken out since was cut where it was, and isn't at its place any more)
-                let i = self.edges[e as usize].pos;
-                if !(i + 1 < self.na && self.act[i as usize] == e && self.act[i as usize + 1] == f) {
+                let left = &self.edges[e as usize];
+                let i = left.pos;
+                if generations != [left.generation, self.edges[f as usize].generation]
+                    || i + 1 >= self.na || self.act[i as usize] != e || self.act[i as usize + 1] != f
+                {
                     continue;
                 }
-                if !any && hi == lo {
+                if !any {
+                    // Use the first live pair as the starting interval. Search
+                    // when either outside edge might also pass through the point
                     lo = i;
                     hi = i + 2;
+                    if (lo > 0 && !self.clear_side(self.act[lo as usize - 1], px, py, -1.0))
+                        || (hi < self.na && !self.clear_side(self.act[hi as usize], px, py, 1.0))
+                    {
+                        let first = self.find_pos(px, py);
+                        let end = self.incident_end(first, px, py);
+                        if first < end {
+                            lo = lo.min(first);
+                            hi = hi.max(end);
+                        }
+                    }
                 } else {
                     lo = lo.min(i);
                     hi = hi.max(i + 2);
@@ -1248,13 +1269,12 @@ impl Crossing {
                     self.reason = "more crossings than the edges can have";
                     return false;
                 }
-                if self.num_vertices == self.cap {
-                    self.alloc(2 * self.cap);
+                if self.pts.len() >= i32::MAX as usize {
+                    self.reason = "too many crossing vertices";
+                    return false;
                 }
-                rep = self.num_vertices as i32;
-                self.num_vertices += 1;
-                self.pts[rep as usize] = [px, py];
-                self.verts[rep as usize].out = (n + self.added.len() / 2) as u32;
+                rep = self.pts.len() as i32;
+                self.pts.push([px, py]);
                 self.added.push(px);
                 self.added.push(py);
             }

@@ -481,7 +481,6 @@ impl Planar {
         dim: usize,
         nonzero: bool,
         out: &mut Vec<u32>,
-        scratch: &mut Vec<u32>,
     ) -> Result<(), &[u32]> {
         let n = if dim == 2 { data.len() / 2 } else { data.len() / dim };
         // Chain offsets fit in u32. Even the largest individual relocation
@@ -500,7 +499,7 @@ impl Planar {
                 (a, b) = (b, c);
             }
             if let Some((v, against, area)) = turns.apex() {
-                if fan::finish(&at, n, v, against, area, out, scratch) {
+                if fan::finish(&at, n, v, against, area, out) {
                     return Ok(());
                 }
             }

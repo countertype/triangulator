@@ -73,7 +73,6 @@ pub enum Rule {
 pub struct Triangulator {
     planar: planar::Planar,
     crossing: crossing::Crossing,
-    scratch: Vec<u32>,
 }
 
 impl Triangulator {
@@ -111,12 +110,12 @@ impl Triangulator {
         }
         // Triangles and quads have direct tests. The small sweep checks fans
         // for itself. A large fan is worth catching before sorting
-        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > planar::SMALL) && fan::fan(data, dim, triangles, &mut self.scratch) {
+        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > planar::SMALL) && fan::fan(data, dim, triangles) {
             return true;
         }
         let nonzero = rule == Rule::NonZero;
         let ranks = if n > 4 {
-            match self.planar.run(data, hole_indices, dim, nonzero, triangles, &mut self.scratch) {
+            match self.planar.run(data, hole_indices, dim, nonzero, triangles) {
                 Ok(()) => return true,
                 Err(ranks) => ranks,
             }
@@ -155,10 +154,10 @@ impl Triangulator {
         }
         let n = data.len() / dim;
         if n <= 4 || n > planar::SMALL {
-            fan::fan(data, dim, triangles, &mut self.scratch)
+            fan::fan(data, dim, triangles)
         } else {
             // The planar sweep also accepts shared vertices, which violate simplicity
-            let done = self.planar.run(data, &[], dim, false, triangles, &mut self.scratch).is_ok() && !self.planar.shared;
+            let done = self.planar.run(data, &[], dim, false, triangles).is_ok() && !self.planar.shared;
             if !done {
                 triangles.clear();
             }
@@ -170,7 +169,7 @@ impl Triangulator {
     #[doc(hidden)]
     pub fn planar_only(&mut self, data: &[f64], hole_indices: &[u32], dim: usize, rule: Rule, triangles: &mut Vec<u32>) -> bool {
         triangles.clear();
-        dim >= 2 && data.len() % dim == 0 && self.planar.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, &mut self.scratch).is_ok()
+        dim >= 2 && data.len() % dim == 0 && self.planar.run(data, hole_indices, dim, rule == Rule::NonZero, triangles).is_ok()
     }
 
     /// Compatibility entry point for benchmarks restricted to 5 through 128 vertices
