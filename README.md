@@ -24,9 +24,13 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-1. Fan: a direct test can triangulate a simple contour with at most one reflex vertex
-2. Planar sweep: process points in coordinate order. Each filled interval between active edges carries a chain of pending vertices. As a vertex extends a chain, the sweep cuts off newly convex corners. It also checks edge order and handles coincident vertices together
-3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. Edges meeting at the same point share a vertex. The sweep reuses an existing input vertex when available
+Some polygons can be triangulated just by walking around the outline. For others, Triangulator tracks filled intervals along a scanline and emits triangles as it sweeps
+
+For a single contour, Triangulator first checks whether it can form a _fan_ from one vertex. This works for simple contours with at most one inward corner, also called a reflex vertex
+
+The _planar sweep_ visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
+
+If the edges cross or the fill requires tracking winding numbers, the _crossing sweep_ takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
