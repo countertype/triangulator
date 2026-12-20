@@ -105,7 +105,7 @@ The Rust and C++ comparisons run separately. Each total sums the best time for e
 | library | version | method | input that crosses itself |
 |---|---|---|---|
 | [earcut](https://crates.io/crates/earcut) | 0.4.12 | ear clipping | not handled |
-| libtess | a Rust port of the GLU tessellator, not published | sweep | handled |
+| [libtess](https://crates.io/crates/libtess) | 0.1.0 | GLU sweep | handled |
 | [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | sweep, `f32` coordinates | handled |
 | [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | sweep | handled |
 | i_triangle, unchecked | 0.53.0 | the same with its validation off | not handled |
@@ -187,9 +187,7 @@ cargo run --release --manifest-path comparisons/Cargo.toml --example bench -- 15
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_crossing -- 15
 ```
 
-Only the optional `comparisons/` crate needs the unpublished libtess crate.
-It expects a sibling checkout of `libtess-ts` next to the monorepo, with the Rust crate in
-`libtess-rs/`. The library, correctness checks and lean benchmark build independently
+The optional `comparisons/` crate uses [libtess 0.1.0](https://crates.io/crates/libtess/0.1.0) from crates.io. The library, correctness checks and lean benchmark build independently
 
 ## Correctness checks
 

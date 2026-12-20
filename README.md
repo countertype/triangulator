@@ -99,6 +99,7 @@ The planar sweep checks the order of neighboring edges. The crossing sweep queue
 Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how Triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
 
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
+- [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
 ## License
 
