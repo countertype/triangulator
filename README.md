@@ -5,7 +5,7 @@ Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. Triangula
 | Implementation | Package | Documentation |
 | --- | --- | --- |
 | JavaScript | [`triangulator`](https://www.npmjs.com/package/triangulator) [![triangulator on npm](https://img.shields.io/npm/v/triangulator.svg?label=npm)](https://www.npmjs.com/package/triangulator) | [API and JS benchmarks](js/README.md) |
-| TypeScript | [`triangulator-ts`](https://www.npmjs.com/package/triangulator-ts) [![triangulator-ts on npm](https://img.shields.io/npm/v/triangulator-ts.svg?label=npm)](https://www.npmjs.com/package/triangulator-ts) | [Typed API and declarations](ts/README.md) |
+| TypeScript | [`triangulator-ts`](https://www.npmjs.com/package/triangulator-ts) [![triangulator-ts on npm](https://img.shields.io/npm/v/triangulator-ts.svg?label=npm)](https://www.npmjs.com/package/triangulator-ts) | [Typed API and benchmarks](ts/README.md) |
 | WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [Speed and compact builds](wasm/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [API and native benchmarks](rust/README.md) |
 
@@ -28,7 +28,22 @@ For a square inside another square, both rules leave a hole when the squares win
 2. Planar sweep: process points in coordinate order. Each filled interval between active edges carries a chain of pending vertices. As a vertex extends a chain, the sweep cuts off newly convex corners. It also checks edge order and handles coincident vertices together
 3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. Edges meeting at the same point share a vertex. The sweep reuses an existing input vertex when available
 
-For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS and TS return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. See the [implementation notes](js/SPEED.md) for details
+For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. See the [implementation notes](js/SPEED.md) for details
+
+## Performance
+
+The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
+
+| Implementation | Milliseconds |
+|---|---:|
+| Triangulator WASM 0.0.1 | 80.965 |
+| Triangulator WASM 0.0.1, compact | 117.398 |
+| Triangulator JS 0.0.4 | 124.192 |
+| Triangulator TS 0.0.4, compiled | 124.222 |
+| Earstrip WASM 0.5.0 | 191.588 |
+| Earcut JS 3.2.5 | 445.298 |
+
+[Native Rust and C++](rust/README.md#speed) use preallocated buffers. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 
@@ -40,15 +55,13 @@ npm run build       # optional standalone JS module and compiled TypeScript
 npm test            # JS and TS tests, then exact mesh comparisons
 npm run test:rust   # export fixtures, run Cargo tests and the geometry checks
 rustup target add wasm32-unknown-unknown
-npm run test:wasm  # build both profiles, verify the geometry and test the npm tarball
-npm run test:all   # all suites
+npm run test:wasm   # build both profiles, verify the geometry and test the npm tarball
+npm run test:all    # all suites
 ```
 
 JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/single/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
-[Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours to all three implementations. [Benchmarks](benchmarks/README.md) describe the workloads and commands
-
-Run `npm run bench:browser` to build the [offline browser benchmark](benchmarks/README.md#browser) with side-by-side meshes
+[Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours across implementations. See [benchmarks](benchmarks/README.md) for the measurements and commands
 
 ## Packaging
 

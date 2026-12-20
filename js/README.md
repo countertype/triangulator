@@ -84,14 +84,14 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 The benchmark samples 4,000 polygons from a fixture of 119,680 map tile polygons. Each library starts with the same flat coordinates and hole indices. Timings include converting the input to the library’s format and collecting flat triangle indices
 
-Each cell shows milliseconds for 1,000 polygons. Lower is better. The benchmark used Node 25.5.0 (V8 14.1) and recorded the best of 15 passes after two warmups
+Times are milliseconds per 1,000 polygons. Lower is better. We ran `npm run bench` in three fresh Node 25.5.0 processes (V8 14.1). Each process recorded the best of 15 passes after two warmups. Each cell shows the median of those three results
 
-| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.3 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Strictly convex contours, 5–80 vertices | 1,000 | 0.15 | 1.63 | 1.86 | 8.99 | 1.25 | **0.07** |
-| Other single contours, 5–80 vertices | 1,000 | 0.83 | 4.10 | 5.68 | 42.78 | — | **0.69** |
-| Polygons with holes, 5–80 vertices | 1,000 | 5.25 | 11.60 | 16.80 | 150.43 | — | **2.12** |
-| All polygons, 81–512 vertices | 1,000 | 30.22 | 55.82 | 83.50 | 936.01 | — | **11.52** |
+| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.4 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.76 | 9.23 | 1.21 | **0.07** |
+| Other single contours, 5–80 vertices | 1,000 | 0.83 | 4.17 | 5.60 | 43.02 | — | **0.80** |
+| Polygons with holes, 5–80 vertices | 1,000 | 5.24 | 11.53 | 16.75 | 150.11 | — | **1.96** |
+| All polygons, 81–512 vertices | 1,000 | 30.18 | 56.03 | 83.83 | 938.28 | — | **11.47** |
 
 After excluding polygons with repeated coordinates, the benchmark selects 1,000 evenly spaced entries per group in fixture order. Before timing, it checks that all indices are in bounds and the total triangle area matches the polygon area minus its holes
 
@@ -104,12 +104,12 @@ After excluding polygons with repeated coordinates, the benchmark selects 1,000 
 
 This separate benchmark uses 20,000 random polygons, most of which cross themselves. Times are milliseconds per group, best of 15 passes on Node 25.5.0. Every pass includes all inputs, including calls that throw
 
-| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.3 |
-|---|---|---:|---:|---:|
-| Up to 12 | even-odd | 18,347 | 86.2 | **45.6** |
-| Up to 12 | nonzero | 18,347 | 88.1 | **45.2** |
-| 13 or more | even-odd | 1,653 | 757.5 | **331.4** |
-| 13 or more | nonzero | 1,653 | 827.8 | **319.3** |
+| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.4 |
+|---|---|--:|--:|--:|
+| Up to 12 | even-odd | 18,347 | 86.9 | **42.1** |
+| Up to 12 | nonzero | 18,347 | 91.4 | **43.1** |
+| 13 or more | even-odd | 1,653 | 769.8 | **268.7** |
+| 13 or more | nonzero | 1,653 | 826.0 | **254.7** |
 
 Triangulator passed all area checks under both fill rules. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 
@@ -131,11 +131,12 @@ Run these commands from the monorepo root. Importing the JavaScript package requ
 npm ci
 npm test -w js                       # rebuild the standalone module and check both fill rules
 npm run build -w js                  # generate js/single/triangulator.js locally
-npm run bench                        # JavaScript sample
+npm run bench                        # one JavaScript sample run
 npm run bench:crossing               # self-intersections against libtess-ts
+npm run bench:batch -- 8             # serial calls and eight workers
 ```
 
-Both benchmarks print the installed libtess-ts version. Use `npm run bench -- 5`
+The sample and crossing benchmarks print the installed libtess-ts version. Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes
 
 ## License

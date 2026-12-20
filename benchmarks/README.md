@@ -1,40 +1,58 @@
 # Benchmarks
 
+## V8 comparison
+
+Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packages with both WebAssembly profiles, Earcut and Earstrip. Install the Rust target with `rustup target add wasm32-unknown-unknown` first
+
+Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All Triangulator variants use even-odd fill
+
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.4 | Triangulator TS 0.0.4 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Strictly convex, 5–80 vertices | 1,000 | 0.126 | **0.065** | 0.066 | 0.115 | 0.136 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.845 | 0.647 | 0.643 | 0.513 | 0.761 | **0.473** |
+| With holes, 5–80 vertices | 1,000 | 5.293 | 1.968 | 1.977 | 2.856 | 2.305 | **1.411** |
+| All polygons, 81–512 vertices | 1,000 | 30.943 | 12.575 | 12.261 | 14.972 | 10.581 | **7.105** |
+| Full tile fixture | 119,680 | 445.298 | 124.192 | 124.222 | 191.588 | 117.398 | **80.965** |
+
+The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [JavaScript library comparison](../js/README.md#speed) uses the same samples with different warmup and timing settings. The [native comparisons](../rust/README.md#speed) reuse output buffers and sum per-group minima for the tile totals
+
+For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.89, 0.80 and 0.78 ms and Earcut recorded 0.83, 0.84 and 0.83 ms
+
+## Node worker batches
+
+Run `npm run bench:batch -- 8` for the JS 0.0.4 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
+
+| Input | Count | Serial JS | 8 workers | Speedup |
+|---|--:|--:|--:|--:|
+| Map polygons | 119,680 | 134.54 | 34.25 | 3.93x |
+| Random contours | 20,000 | 310.37 | 65.98 | 4.70x |
+
+The first tile batch took 182.80 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
+
 ## Sweep order
 
 Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The figure eights have one crossing and exercise the transition from the planar sweep to the crossing sweep
 
 Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
 
-For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the same four workloads with a reusable triangulator and output buffers
+For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the same four workloads with a reusable triangulator and output buffers, plus regular convex rings, octagons, single rings of 100–300 vertices and stars
+
+The first four rows below use the same workloads in JS 0.0.4 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
+
+| Workload | Count | JS | Native Rust |
+|---|---:|---:|---:|
+| Figure eights, 16–128 vertices | 3,000 | 22.09 | 11.050 |
+| Figure eights, 129–368 vertices | 700 | 16.51 | 5.533 |
+| Scaled tiles, 129+ vertices | 1,247 | 55.11 | 23.436 |
+| Original tiles | 119,680 | 120.09 | 47.842 |
+| Convex rings, 9–128 vertices | 5,000 | — | 2.898 |
+| Convex octagons | 45,000 | — | 1.408 |
+| Single rings, 100–300 vertices | 35 | — | 25.665 |
+| Stars, 127 vertices with step 61 | 10 | — | 11.641 |
 
 ## Triangle quality
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows highlight the input sizes affected by diagonal selection. The last row includes all sizes
-
-## Browser
-
-Run `npm run bench:browser` from the repository root and open
-`benchmarks/earcut-vs-triangulator.html` in a browser. The generated file includes both implementations,
-their licenses and the map fixture. You can copy it to another computer and run it offline.
-The offline page runs locally without starting a worker or requesting any files. It yields to
-the browser between batches. Rebuild after editing either library. Git ignores the generated file
-
-Choose the README sample, all eligible single rings in the “other” group, or the full tile fixture.
-The browser alternates execution order, batches short runs and reports the median time per group.
-The ratio is Earcut time divided by Triangulator time.
-Area and index checks run before timing. The mesh viewer includes crossing examples outside the timed sets
-
-The first example tessellates a sampled SVG letter **e**. Blue squares mark its original
-anchors and purple circles and lines show its Bézier handles. Intermediate curve samples
-and computed intersections appear only as part of the mesh lines. For polygon examples,
-**Input points** toggles the original vertices. **Nonzero** and **Even-odd** control the native
-SVG fill and clip the mesh lines to the filled region. Clear **Show mesh** for the solid fill alone.
-Re-enable it to restore the outline, triangle edges and selected point layers.
-Area checks use the unclipped triangles. The timed runs use Triangulator’s default nonzero rule
-
-For development, serve the repository root over HTTP and open `/benchmarks/browser/` to load the
-source modules directly. This HTTP version runs the same benchmark steps in a module worker
 
 ## Command line
 
@@ -46,8 +64,8 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `npm run bench:crossing` | JS and libtess-ts on 20,000 random contours under each rule |
 | `node benchmarks/bench-vs-earcut.mjs` | JS and Earcut on the full tile fixture |
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
+| `npm run bench:wasm` | JS, compiled TS, WASM, Earcut and Earstrip on four samples and the full fixture |
+| `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |
 | `npm run bench:rust` | Rust and the earcut crate on the full tile fixture |
 
-For measurements and additional native comparisons, see the [JS](../js/README.md#speed)
-and [Rust](../rust/README.md#speed) documentation. The TypeScript package uses the same
-algorithm as JS. Compare their outputs with `npm test` before comparing speed
+The [Rust README](../rust/README.md#reproducing) lists commands for native Rust, C++, batch and self-intersection comparisons. Run `npm test` to compare the JS and compiled TS meshes under both fill rules

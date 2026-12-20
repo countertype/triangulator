@@ -78,29 +78,27 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-Measured on 119,680 polygons taken from map vector tiles (buildings, land use, water and so on), grouped
-by vertex count. Times are milliseconds for the whole group, best of 15 runs, on an Apple M2 Max with
-rustc 1.92.0. Every library keeps its working memory and output buffers between polygons, and the input
-is laid out beforehand in the form each one takes. Lower is better
+Measurements use [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) (commit `78bc368`) on an Apple M2 Max with rustc 1.92.0
 
-The two tile benchmarks run separately. Each total sums the best time for each group. Ratios are calculated
-before rounding the displayed times to two decimal places
+The tile comparisons group 119,680 map polygons by vertex count and presence of holes. Each library reuses working memory and output buffers and receives inputs in its own format. Times are milliseconds per group, best of 15 runs. Lower is better
+
+The Rust and C++ comparisons run separately. Each total sums the best time for each group. Ratios use the times before rounding to two decimal places
 
 ### Rust libraries
 
-| polygons | count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | **triangulator 0.0.3** | vs next best |
+| Polygons | Count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | triangulator 0.0.4 | vs next best |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| 3–4 vertices | 39,163 | 1.07 | 10.55 | 8.22 | 12.99 | 10.75 | **0.53** | 2.03x |
-| 5–8 | 32,290 | 3.06 | 15.72 | 14.77 | 19.77 | 13.71 | **2.63** | 1.16x |
-| 9–12 | 17,143 | 4.38 | 14.05 | 15.54 | 18.87 | 12.04 | **3.64** | 1.20x |
-| 13–16 | 8,432 | 4.28 | 9.49 | 11.04 | 13.24 | 8.14 | **2.55** | 1.68x |
-| 17–24 | 7,563 | 7.02 | 12.53 | 15.23 | 18.23 | 10.79 | **3.23** | 2.17x |
-| 25–40 | 4,545 | 8.51 | 11.47 | 14.48 | 17.87 | 10.13 | **3.33** | 2.56x |
-| 41–80 | 1,918 | 9.16 | 8.47 | 11.22 | 14.08 | 7.71 | **2.62** | 2.95x |
-| 81 and more | 485 | 4.27 | 4.99 | 7.03 | 8.68 | 4.69 | **1.73** | 2.47x |
-| with holes, up to 80 | 6,265 | 27.30 | 21.17 | 26.08 | 46.26 | 18.15 | **6.07** | 2.99x |
-| with holes, 81 and more | 1,876 | 151.70 | 75.84 | 105.27 | 181.10 | 62.62 | **22.13** | 2.83x |
-| **all** | 119,680 | 220.74 | 184.27 | 228.88 | 351.10 | 158.71 | **48.46** | 3.28x |
+| 3–4 vertices | 39,163 | 1.14 | 10.75 | 8.43 | 13.20 | 10.89 | **0.58** | 1.97x |
+| 5–8 | 32,290 | 3.08 | 15.77 | 14.98 | 19.98 | 14.19 | **2.72** | 1.13x |
+| 9–12 | 17,143 | 4.43 | 13.72 | 15.20 | 18.31 | 11.45 | **3.60** | 1.23x |
+| 13–16 | 8,432 | 4.44 | 9.62 | 11.37 | 13.18 | 8.10 | **2.45** | 1.82x |
+| 17–24 | 7,563 | 6.84 | 12.23 | 14.93 | 18.05 | 10.54 | **3.44** | 1.99x |
+| 25–40 | 4,545 | 8.43 | 11.71 | 15.07 | 18.02 | 10.03 | **3.29** | 2.56x |
+| 41–80 | 1,918 | 9.17 | 8.78 | 11.47 | 14.44 | 7.73 | **2.46** | 3.14x |
+| 81 and more | 485 | 4.19 | 5.10 | 7.26 | 8.69 | 4.63 | **1.67** | 2.51x |
+| with holes, up to 80 | 6,265 | 27.46 | 21.10 | 26.45 | 45.32 | 18.40 | **5.83** | 3.15x |
+| with holes, 81 and more | 1,876 | 152.95 | 74.09 | 104.69 | 180.39 | 63.40 | **20.75** | 3.06x |
+| **all** | 119,680 | 222.13 | 182.86 | 229.84 | 349.57 | 159.36 | **46.79** | 3.41x |
 
 #### Libraries and versions
 
@@ -111,7 +109,7 @@ before rounding the displayed times to two decimal places
 | [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | sweep, `f32` coordinates | handled |
 | [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | sweep | handled |
 | i_triangle, unchecked | 0.53.0 | the same with its validation off | not handled |
-| triangulator | 0.0.3 | sweep | handled |
+| triangulator | 0.0.4 | sweep | handled |
 
 ### Native C++ comparison
 
@@ -119,19 +117,19 @@ before rounding the displayed times to two decimal places
 Delaunay fallback. Separate C++ and Rust binaries process the same polygons. The ratio is
 earstrip time divided by triangulator time
 
-| polygons | earstrip | **triangulator 0.0.3** | ratio |
+| Polygons | Earstrip | triangulator 0.0.4 | Ratio |
 |---|--:|--:|--:|
-| 3–4 vertices | 0.68 | **0.37** | 1.83x |
-| 5–8 | 2.76 | **2.59** | 1.06x |
-| 9–12 | **3.05** | 3.32 | 0.92x |
-| 13–16 | 2.62 | **2.45** | 1.07x |
-| 17–24 | 3.72 | **3.22** | 1.16x |
-| 25–40 | 3.93 | **3.04** | 1.29x |
-| 41–80 | 3.40 | **2.42** | 1.40x |
-| 81 and more | 2.79 | **1.72** | 1.62x |
-| with holes, up to 80 | 11.96 | **5.74** | 2.08x |
-| with holes, 81 and more | 94.44 | **22.42** | 4.21x |
-| **all** | 129.35 | **47.30** | 2.73x |
+| 3–4 vertices | 0.69 | **0.38** | 1.85x |
+| 5–8 | 2.75 | **2.56** | 1.08x |
+| 9–12 | **3.07** | 3.53 | 0.87x |
+| 13–16 | 2.53 | **2.36** | 1.07x |
+| 17–24 | 3.72 | **3.19** | 1.16x |
+| 25–40 | 3.92 | **3.16** | 1.24x |
+| 41–80 | 3.39 | **2.37** | 1.43x |
+| 81 and more | 2.76 | **1.62** | 1.70x |
+| with holes, up to 80 | 11.72 | **5.49** | 2.14x |
+| with holes, 81 and more | 93.58 | **20.80** | 4.50x |
+| **all** | 128.14 | **45.45** | 2.82x |
 
 ### Input that crosses itself
 
@@ -139,14 +137,26 @@ This benchmark covers regression fixtures and randomly generated contours under 
 Times are milliseconds per group, best of 15 runs. “Wrong” counts failed triangulations and results
 whose triangle area differs from the reference area
 
-| polygons | rule | count | libtess | **triangulator 0.0.3** | ratio | libtess wrong | triangulator wrong |
+| Polygons | Rule | Count | libtess | triangulator 0.0.4 | Ratio | libtess wrong | triangulator wrong |
 |---|---|--:|--:|--:|--:|--:|--:|
-| earcut's test fixtures | even-odd | 61 | 5.34 | **2.65** | 2.01x | 0 | 0 |
-| earcut's test fixtures | nonzero | 61 | 5.34 | **2.71** | 1.97x | 0 | 0 |
-| random, up to 12 vertices | even-odd | 27,498 | 47.97 | **23.93** | 2.00x | 0 | 0 |
-| random, up to 12 vertices | nonzero | 27,498 | 47.91 | **24.08** | 1.99x | 0 | 0 |
-| random, 13 and more | even-odd | 2,502 | 263.95 | **165.34** | 1.60x | 7 | 0 |
-| random, 13 and more | nonzero | 2,502 | 266.83 | **165.47** | 1.61x | 6 | 0 |
+| earcut's test fixtures | even-odd | 61 | 5.33 | **2.64** | 2.02x | 0 | 0 |
+| earcut's test fixtures | nonzero | 61 | 5.33 | **2.63** | 2.02x | 0 | 0 |
+| random, up to 12 vertices | even-odd | 27,498 | 47.22 | **24.10** | 1.96x | 0 | 0 |
+| random, up to 12 vertices | nonzero | 27,498 | 47.59 | **24.04** | 1.98x | 0 | 0 |
+| random, 13 and more | even-odd | 2,502 | 258.21 | **163.03** | 1.58x | 7 | 0 |
+| random, 13 and more | nonzero | 2,502 | 269.36 | **165.73** | 1.63x | 6 | 0 |
+
+### Parallel batches
+
+`BatchTriangulator` processes independent polygons with nonzero fill. Times are median milliseconds over nine calls after checking each batch against serial output. Each call includes thread startup and joining, with input slices prepared and output allocations reused. The thread count includes the caller
+
+| Threads | 119,680 tile polygons | 30,061 regression and random cases |
+|---|--:|--:|
+| 1 | 46.405 | 196.753 |
+| 2 | 23.157 | 98.605 |
+| 4 | 11.803 | 49.744 |
+| 8 | 6.980 | 26.058 |
+| 12 | 5.103 | 20.821 |
 
 ### Reproducing
 

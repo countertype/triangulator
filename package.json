@@ -7,15 +7,15 @@
     "build": "npm run build -w js -w ts",
     "build:wasm": "npm run build -w wasm",
     "test:wasm": "npm test -w wasm",
-    "bench:wasm": "npm run build:wasm && node benchmarks/bench-wasm.mjs",
+    "bench:wasm": "npm run build -w ts && npm run build:wasm && node benchmarks/bench-wasm.mjs",
     "test": "npm test -w js -w ts && npm run test:parity && node --test fixtures/check-batch.mjs",
     "test:parity": "node fixtures/check-parity.mjs",
     "fixtures": "node fixtures/export-cases.mjs",
     "test:rust": "npm run fixtures && cd rust && cargo test && cargo run --example check && cargo run --example check_ring",
     "test:all": "npm test && npm run test:rust && npm run test:wasm",
-    "bench:browser": "node benchmarks/browser/build.mjs",
     "bench": "node benchmarks/bench-js.mjs",
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",
+    "bench:batch": "node benchmarks/bench-batch.mjs",
     "bench:rust": "npm run fixtures && cd rust && cargo run --release --example bench_lean"
   },
   "devDependencies": {

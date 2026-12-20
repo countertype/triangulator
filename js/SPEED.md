@@ -26,6 +26,15 @@ The crossing sweep advances an edge in its original slot and keeps the original 
 
 `node benchmarks/bench-batch.mjs 8` compares serial calls with eight persistent Node workers. The first tile batch includes worker startup. The warm comparison reports medians of nine passes after two warmups, including a fresh copy of the inputs into shared buffers. It checks the meshes against serial results outside the timer. The batch timer ends when all workers return, before iteration creates individual typed-array views
 
+Median milliseconds on Node 25.5.0 (V8 14.1) with triangulator 0.0.4 and nonzero fill
+
+| Input | Count | Serial JS | 8 workers | Speedup |
+|---|--:|--:|--:|--:|
+| Map polygons | 119,680 | 134.54 | 34.25 | 3.93x |
+| Random contours | 20,000 | 310.37 | 65.98 | 4.70x |
+
+The first map batch took 182.80 ms including worker startup. Reuse the pool for subsequent batches
+
 The worker module is shared by the two packages. The TypeScript build copies the adapter and its declarations alongside the compiled triangulator. Each worker loads its package’s own implementation. The synchronous entry points and standalone file never import worker code
 
 ## Maintaining the planar sweeps
@@ -62,3 +71,10 @@ From the root, run `node benchmarks/evaluate-fast.mjs` to benchmark before testi
 The benchmark reports median milliseconds per pass after four warmups, rotating method order. Pass an odd number of rounds to change the default of seven. The tiles row measures the entire fixture in its original order. The crossing row measures synthetic bow ties separately. Timings use even-odd fill
 
 `benchmarks/baseline/index.mjs` preserves the previous five-stage dispatcher for comparisons. Its ring, bounded and planar modules are outside the main import path. The first table counts which stage finishes each input in that baseline and how often the new dispatcher needs the crossing sweep. The second compares the baseline, two versions omitting one stage, the old unbounded planar sweep with fan and crossing, fan with crossing only, and the new dispatcher (fast)
+
+Median milliseconds for the default seven measured passes on Node 25.5.0. The baseline shares the current fan and crossing implementations
+
+| Input | Count | Five stages | Fan and crossing | Current dispatcher |
+|---|--:|--:|--:|--:|
+| Map polygons | 119,680 | 142.584 | 238.650 | 117.108 |
+| Bow ties | 1,000 | 4.418 | 3.325 | 3.800 |
