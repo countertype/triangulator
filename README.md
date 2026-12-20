@@ -24,13 +24,15 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-Some polygons can be triangulated just by walking around the outline. For others, Triangulator tracks filled intervals along a scanline and emits triangles as it sweeps
+Some polygons can be triangulated just by walking around the outline. For others, Triangulator tracks filled intervals along a scanline and emits triangles as it sweeps. Triangulator chooses a method based on the number of vertices and how the contour turns
 
-For a single contour, Triangulator first checks whether it can form a _fan_ from one vertex. This works for simple contours with at most one inward corner, also called a reflex vertex
+A simple contour with one inward corner, also called a reflex vertex, can be triangulated as a fan from that corner
 
-The _planar sweep_ visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
+For a single contour with 7–12 vertices and several inward corners, the JavaScript and TypeScript implementations also try [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). They check that the diagonal separates the two sides of the contour and that each fan covers its side without folding over itself
 
-If the edges cross or the fill requires tracking winding numbers, the _crossing sweep_ takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
+The planar sweep visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
+
+If the edges cross or the fill requires tracking winding numbers, the crossing sweep takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
@@ -40,12 +42,12 @@ The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per po
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM 0.0.1 | 80.965 |
-| Triangulator WASM 0.0.1, compact | 117.398 |
-| Triangulator JS 0.0.4 | 124.192 |
-| Triangulator TS 0.0.4, compiled | 124.222 |
-| Earstrip WASM 0.5.0 | 191.588 |
-| Earcut JS 3.2.5 | 445.298 |
+| Triangulator WASM 0.0.1 | 80.261 |
+| Triangulator WASM 0.0.1, compact | 115.946 |
+| Triangulator TS 0.0.5, compiled | 123.008 |
+| Triangulator JS 0.0.5 | 123.639 |
+| Earstrip WASM 0.5.0 | 190.623 |
+| Earcut JS 3.2.5 | 443.636 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 

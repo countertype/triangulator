@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.5 · JavaScript and TypeScript
+
+- Single contours with 7–12 vertices can now split into two fans along a shared diagonal. Each candidate is checked against the current coordinates before the sweep can be skipped
+- Some rings use different diagonals and triangle ordering. A ring can also produce more triangles when the sweep previously skipped a collinear corner. The API and fill rules are unchanged
+
 ## 0.0.1 · WebAssembly
 
 - Initial `triangulator-wasm` package with synchronous default and compact ES modules, TypeScript declarations and a separate loader for both raw binaries

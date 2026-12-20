@@ -97,13 +97,13 @@ The benchmark compares one call per polygon, including input copies and returnin
 
 Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All Triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for Triangulator include copying coordinates into the module and returning an independent index array
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.4 | Triangulator TS 0.0.4 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.126 | **0.065** | 0.066 | 0.115 | 0.136 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.845 | 0.647 | 0.643 | 0.513 | 0.761 | **0.473** |
-| With holes, 5–80 vertices | 1,000 | 5.293 | 1.968 | 1.977 | 2.856 | 2.305 | **1.411** |
-| All polygons, 81–512 vertices | 1,000 | 30.943 | 12.575 | 12.261 | 14.972 | 10.581 | **7.105** |
-| Full tile fixture | 119,680 | 445.298 | 124.192 | 124.222 | 191.588 | 117.398 | **80.965** |
+| Strictly convex, 5–80 vertices | 1,000 | 0.124 | **0.069** | **0.069** | 0.114 | 0.133 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.809 | 0.589 | 0.592 | 0.481 | 0.741 | **0.457** |
+| With holes, 5–80 vertices | 1,000 | 5.193 | 1.925 | 1.914 | 2.796 | 2.310 | **1.405** |
+| All polygons, 81–512 vertices | 1,000 | 31.370 | 12.173 | 12.212 | 15.046 | 10.825 | **7.028** |
+| Full tile fixture | 119,680 | 443.636 | 123.639 | 123.008 | 190.623 | 115.946 | **80.261** |
 
 ## Development
 

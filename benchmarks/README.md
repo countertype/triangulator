@@ -6,28 +6,28 @@ Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packa
 
 Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All Triangulator variants use even-odd fill
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.4 | Triangulator TS 0.0.4 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.126 | **0.065** | 0.066 | 0.115 | 0.136 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.845 | 0.647 | 0.643 | 0.513 | 0.761 | **0.473** |
-| With holes, 5–80 vertices | 1,000 | 5.293 | 1.968 | 1.977 | 2.856 | 2.305 | **1.411** |
-| All polygons, 81–512 vertices | 1,000 | 30.943 | 12.575 | 12.261 | 14.972 | 10.581 | **7.105** |
-| Full tile fixture | 119,680 | 445.298 | 124.192 | 124.222 | 191.588 | 117.398 | **80.965** |
+| Strictly convex, 5–80 vertices | 1,000 | 0.124 | **0.069** | **0.069** | 0.114 | 0.133 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.809 | 0.589 | 0.592 | 0.481 | 0.741 | **0.457** |
+| With holes, 5–80 vertices | 1,000 | 5.193 | 1.925 | 1.914 | 2.796 | 2.310 | **1.405** |
+| All polygons, 81–512 vertices | 1,000 | 31.370 | 12.173 | 12.212 | 15.046 | 10.825 | **7.028** |
+| Full tile fixture | 119,680 | 443.636 | 123.639 | 123.008 | 190.623 | 115.946 | **80.261** |
 
 The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [JavaScript library comparison](../js/README.md#speed) uses the same samples with different warmup and timing settings. The [native comparisons](../rust/README.md#speed) reuse output buffers and sum per-group minima for the tile totals
 
-For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.89, 0.80 and 0.78 ms and Earcut recorded 0.83, 0.84 and 0.83 ms
+For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.71, 0.70 and 0.76 ms and Earcut recorded 0.81, 0.84 and 0.83 ms
 
 ## Node worker batches
 
-Run `npm run bench:batch -- 8` for the JS 0.0.4 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
+Run `npm run bench:batch -- 8` for the JS 0.0.5 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
 
 | Input | Count | Serial JS | 8 workers | Speedup |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 134.54 | 34.25 | 3.93x |
-| Random contours | 20,000 | 310.37 | 65.98 | 4.70x |
+| Map polygons | 119,680 | 127.42 | 33.11 | 3.85x |
+| Random contours | 20,000 | 319.70 | 71.23 | 4.49x |
 
-The first tile batch took 182.80 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
+The first tile batch took 108.91 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
 
 ## Sweep order
 
@@ -37,14 +37,14 @@ Pass a previous module as the last argument to compare two versions, for example
 
 For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the same four workloads with a reusable triangulator and output buffers, plus regular convex rings, octagons, single rings of 100–300 vertices and stars
 
-The first four rows below use the same workloads in JS 0.0.4 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
+The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
 
 | Workload | Count | JS | Native Rust |
 |---|---:|---:|---:|
-| Figure eights, 16–128 vertices | 3,000 | 22.09 | 11.050 |
-| Figure eights, 129–368 vertices | 700 | 16.51 | 5.533 |
-| Scaled tiles, 129+ vertices | 1,247 | 55.11 | 23.436 |
-| Original tiles | 119,680 | 120.09 | 47.842 |
+| Figure eights, 16–128 vertices | 3,000 | 21.67 | 11.050 |
+| Figure eights, 129–368 vertices | 700 | 16.42 | 5.533 |
+| Scaled tiles, 129+ vertices | 1,247 | 55.08 | 23.436 |
+| Original tiles | 119,680 | 114.55 | 47.842 |
 | Convex rings, 9–128 vertices | 5,000 | — | 2.898 |
 | Convex octagons | 45,000 | — | 1.408 |
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
@@ -54,9 +54,9 @@ The first four rows below use the same workloads in JS 0.0.4 and Rust 0.0.4. Bot
 
 Run `node benchmarks/bench-small.mjs` to measure every single ring in the tile fixture through 16 vertices. An optional path to an earlier `js/src/index.js` adds a column for that version. The `direct` column counts rings that finish in `fan.js`. Each method returns an index array and its triangle area is checked before timing
 
-The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to current JS time within any one process
+The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to Triangulator 0.0.5 time within any one process
 
-| Vertices | Rings | Direct | Earcut 3.2.5 | Triangulator 0.0.4 | Current JS | Minimum ratio |
+| Vertices | Rings | Direct | Earcut 3.2.5 | Triangulator 0.0.4 | Triangulator 0.0.5 | Minimum ratio |
 |---|---:|---:|---:|---:|---:|---:|
 | 3–4 | 39,163 | 39,153 | 86.5 | 42.2 | 41.8 | 1.97× |
 | 5–8 | 32,290 | 28,944 | 216.4 | 214.5 | 171.6 | 1.14× |
@@ -81,10 +81,10 @@ The first table counts how often each stage accepts a polygon. The second times 
 
 These are median milliseconds over seven passes on Node 25.5.0 after four warmups, with even-odd fill and rotating method order. Pass an odd number of rounds to change the default of seven
 
-| Input | Count | Five stages | Fan and crossing | Current dispatcher |
+| Input | Count | Five stages | Fan and crossing | JS 0.0.5 |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 142.584 | 238.650 | 117.108 |
-| Bow ties | 1,000 | 4.418 | 3.325 | 3.800 |
+| Map polygons | 119,680 | 139.927 | 225.988 | 116.978 |
+| Bow ties | 1,000 | 4.427 | 3.331 | 3.800 |
 
 ## Skia
 
@@ -103,6 +103,7 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `npm run bench` | JavaScript libraries on four groups of 1,000 polygons |
 | `npm run bench:crossing` | JS and libtess-ts on 20,000 random contours under each rule |
 | `node benchmarks/bench-vs-earcut.mjs` | JS and Earcut on the full tile fixture |
+| `node benchmarks/bench-small.mjs` | Single rings with 3–16 vertices, grouped and by individual size |
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
 | `npm run bench:wasm` | JS, compiled TS, WASM, Earcut and Earstrip on four samples and the full fixture |
 | `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |
