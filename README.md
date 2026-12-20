@@ -1,14 +1,17 @@
 # triangulator
 
-Polygon tessellation for JavaScript, TypeScript and Rust. Triangulator handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
+Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. Triangulator handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
 | JavaScript | [`triangulator`](https://www.npmjs.com/package/triangulator) [![triangulator on npm](https://img.shields.io/npm/v/triangulator.svg?label=npm)](https://www.npmjs.com/package/triangulator) | [API and JS benchmarks](js/README.md) |
 | TypeScript | [`triangulator-ts`](https://www.npmjs.com/package/triangulator-ts) [![triangulator-ts on npm](https://img.shields.io/npm/v/triangulator-ts.svg?label=npm)](https://www.npmjs.com/package/triangulator-ts) | [Typed API and declarations](ts/README.md) |
+| WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [Speed and compact builds](wasm/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [API and native benchmarks](rust/README.md) |
 
-Each package has its own version and release process. All three have zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
+Each package has its own release cycle and zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
+
+The [WebAssembly build](wasm/README.md) runs the Rust triangulator in browsers and Node.js. Choose a standalone ES module or load the binary separately
 
 ## Fill rules
 
@@ -36,10 +39,12 @@ npm ci
 npm run build       # optional standalone JS module and compiled TypeScript
 npm test            # JS and TS tests, then exact mesh comparisons
 npm run test:rust   # export fixtures, run Cargo tests and the geometry checks
-npm run test:all    # both suites
+rustup target add wasm32-unknown-unknown
+npm run test:wasm  # build both profiles, verify the geometry and test the npm tarball
+npm run test:all   # all suites
 ```
 
-JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/single/` and `ts/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
+JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/single/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
 [Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours to all three implementations. [Benchmarks](benchmarks/README.md) describe the workloads and commands
 
@@ -50,10 +55,11 @@ Run `npm run bench:browser` to build the [offline browser benchmark](benchmarks/
 ```sh
 npm pack -w js
 npm pack -w ts
+npm pack -w wasm
 cargo package --manifest-path rust/Cargo.toml
 ```
 
-The root is private. Each command builds one distribution without publishing it
+The root is private. Each command builds one distribution without publishing it. Select the intended npm workspace for each release, for example `npm publish -w wasm --access public`
 
 ## Sources
 

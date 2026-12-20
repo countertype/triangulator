@@ -1,0 +1,125 @@
+# triangulator-wasm
+
+Polygon triangulation for browsers and Node.js, compiled from [Triangulator’s Rust implementation](https://github.com/countertype/triangulator/tree/main/rust). Supports holes, shared vertices, overlaps and self-intersections. Both builds use WebAssembly SIMD and have zero runtime dependencies
+
+```sh
+npm install triangulator-wasm
+```
+
+```js
+import triangulate from 'triangulator-wasm';
+
+const mesh = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
+if (mesh) {
+    console.log(mesh.triangles); // two triangles sharing vertex 4
+    console.log(mesh.vertices.slice(8)); // Float64Array [2, 2]
+}
+```
+
+## Choose a build
+
+The default entry point favors speed. For a smaller download, change just the import
+
+```js
+import triangulate from 'triangulator-wasm/compact';
+```
+
+Each entry point embeds one binary and initializes it synchronously on import. No fetch, worker or Rust installation is needed. The runtime must allow WebAssembly compilation and support SIMD. In a browser with a Content Security Policy, check that the policy allows WebAssembly compilation
+
+## API
+
+```js
+triangulate(data, holeIndices, dim = 2, rule = 'nonzero')
+```
+
+| Argument | Meaning |
+|---|---|
+| `data` | Flat numeric array or typed array with x and y first |
+| `holeIndices` | Starting vertex index of each additional contour. Omit it or pass `null` for a single contour |
+| `dim` | Number of coordinates per vertex, at least 2 |
+| `rule` | `'nonzero'` fills where winding is nonzero. `'evenodd'` fills where winding is odd |
+
+Each contour closes automatically. For a hole under nonzero fill, wind its contour in the opposite direction from the outer contour
+
+```js
+const outer = [0, 0, 10, 0, 10, 10, 0, 10];
+const inner = [2, 2, 8, 2, 8, 8, 2, 8];
+// Both contours wind the same way. Even-odd leaves a hole
+const mesh = triangulate([...outer, ...inner], [4], 2, 'evenodd');
+```
+
+Returns `{triangles, vertices}` or `null` on failure. Each consecutive triple in `triangles` indexes `vertices`
+
+- `triangles` is a plain JavaScript array owned by the caller
+- `vertices` is the original input by reference unless intersections add points. In that case a new `Float64Array` contains the input followed by the new points, with zeroes in extra coordinate fields
+
+Calls reuse WASM memory. Later calls leave earlier results intact. The JavaScript and Rust implementations can choose different valid diagonals
+
+TypeScript declarations are included. Both builds export the default function, the named `triangulate` function and the types `FillRule`, `NumericArray`, `Triangulation` and `Triangulator`
+
+## Load a binary separately
+
+Import `triangulator-wasm/loader` to avoid loading either embedded binary. The package exports `triangulator-wasm/triangulator.wasm` and `triangulator-wasm/triangulator.compact.wasm` as assets. The loader accepts bytes or a compiled `WebAssembly.Module`. Create a separate instance for each independent workspace
+
+In Node.js, resolve the asset from the installed package
+
+```js
+import {readFileSync} from 'node:fs';
+import {createTriangulator} from 'triangulator-wasm/loader';
+
+const url = new URL(import.meta.resolve('triangulator-wasm/triangulator.wasm'));
+const triangulate = createTriangulator(readFileSync(url));
+```
+
+In a browser, serve the selected binary at your own URL with the `application/wasm` MIME type
+
+```js
+import {createTriangulator} from 'triangulator-wasm/loader';
+
+const module = await WebAssembly.compileStreaming(fetch('/assets/triangulator.wasm'));
+const triangulate = createTriangulator(module);
+```
+
+## Size
+
+Bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
+
+| File | Raw | Gzip |
+|---|---:|---:|
+| `triangulator.wasm` | 105,969 | 39,344 |
+| `triangulator.compact.wasm` | 81,579 | 30,876 |
+| `triangulator.js` | 144,107 | 54,387 |
+| `triangulator.compact.js` | 111,587 | 43,272 |
+
+## Speed
+
+The benchmark compares one call per polygon, including input copies and returning owned triangle lists. It checks indices and filled area before timing. It excludes module initialization, strip output and batching
+
+Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. Both Triangulator builds use even-odd fill for these map polygons
+
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS | Earstrip WASM 0.5.0 | Triangulator compact | Triangulator WASM |
+|---|---:|---:|---:|---:|---:|---:|
+| Strictly convex, 5–80 vertices | 1,000 | 0.126 | **0.065** | 0.115 | 0.137 | 0.095 |
+| Other single rings, 5–80 vertices | 1,000 | 0.834 | 0.639 | 0.493 | 0.754 | **0.475** |
+| With holes, 5–80 vertices | 1,000 | 5.225 | 1.980 | 2.828 | 2.331 | **1.392** |
+| All polygons, 81–512 vertices | 1,000 | 31.929 | 12.534 | 15.071 | 10.780 | **7.258** |
+| Full tile fixture | 119,680 | 443.473 | 124.319 | 189.897 | 115.587 | **79.779** |
+
+## Development
+
+From the [repository root](https://github.com/countertype/triangulator), use a recent stable Rust toolchain and Node.js 22 or newer
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run build:wasm
+npm run test:wasm
+npm run bench:wasm
+npm pack -w wasm
+```
+
+The build writes the two ES modules and two binaries to `wasm/dist/`. Tests compare both profiles and install the packed tarball into a temporary project to check imports and TypeScript declarations
+
+## License
+
+MIT. See [LICENSE](https://github.com/countertype/triangulator/blob/main/LICENSE)

@@ -2,14 +2,17 @@
   "name": "triangulator-monorepo",
   "private": true,
   "type": "module",
-  "workspaces": ["js", "ts"],
+  "workspaces": ["js", "ts", "wasm"],
   "scripts": {
-    "build": "npm run build --workspaces",
-    "test": "npm test --workspaces && npm run test:parity && node --test fixtures/check-batch.mjs",
+    "build": "npm run build -w js -w ts",
+    "build:wasm": "npm run build -w wasm",
+    "test:wasm": "npm test -w wasm",
+    "bench:wasm": "npm run build:wasm && node benchmarks/bench-wasm.mjs",
+    "test": "npm test -w js -w ts && npm run test:parity && node --test fixtures/check-batch.mjs",
     "test:parity": "node fixtures/check-parity.mjs",
     "fixtures": "node fixtures/export-cases.mjs",
     "test:rust": "npm run fixtures && cd rust && cargo test && cargo run --example check && cargo run --example check_ring",
-    "test:all": "npm test && npm run test:rust",
+    "test:all": "npm test && npm run test:rust && npm run test:wasm",
     "bench:browser": "node benchmarks/browser/build.mjs",
     "bench": "node benchmarks/bench-js.mjs",
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",
@@ -18,6 +21,7 @@
   "devDependencies": {
     "cdt2d": "1.0.0",
     "delaunator": "5.0.1",
+    "earstrip": "0.5.0",
     "libtess-ts": "0.1.0",
     "poly2tri": "1.5.0"
   }
