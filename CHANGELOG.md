@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.1 · WebAssembly
+
+- Initial `triangulator-wasm` package with synchronous default and compact ES modules, TypeScript declarations and a separate loader for both raw binaries
+
 ## 0.0.4 · JavaScript and TypeScript
 
 - The crossing sweep reuses split edges to reduce runtime and memory use on self-intersecting contours
