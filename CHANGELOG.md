@@ -4,7 +4,15 @@
 
 - Initial `triangulator-wasm` package with synchronous default and compact ES modules, TypeScript declarations and a separate loader for both raw binaries
 
-## 0.0.4 · JavaScript and TypeScript
+## 0.0.4 · JavaScript, TypeScript and Rust
+
+### Rust
+
+- `BatchTriangulator` processes independent polygons in parallel and returns meshes in input order. A failed polygon yields `None` in its own slot
+- Strictly convex rings with 9–128 vertices skip sorting by walking both sides in sweep order
+- The planar sweep copies fewer chain entries and writes each incoming vertex once at its final position
+
+### JavaScript and TypeScript
 
 - The crossing sweep reuses split edges to reduce runtime and memory use on self-intersecting contours
 - The optional `triangulator/batch` and `triangulator-ts/batch` entry points process independent polygons in parallel on Node.js. Each batch returns meshes in input order
