@@ -52,6 +52,35 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 
 Scratch storage is reused across calls. Calls must finish before the next starts
 
+## Batches in Node.js
+
+For large sets of independent polygons, reuse a worker pool from the optional `triangulator-ts/batch` entry point. Keep all contours of a polygon in one job
+
+```ts
+import {BatchTriangulator} from 'triangulator-ts/batch';
+
+const pool = new BatchTriangulator(4);
+try {
+    const results = await pool.triangulate([
+        {vertices: [0, 0, 4, 4, 0, 4, 4, 0], rule: 'evenodd'},
+        {vertices: [0, 0, 8, 0, 8, 8, 0, 8, 2, 2, 6, 2, 6, 6, 2, 6], holes: [4]}
+    ]);
+    for (const mesh of results) {
+        if (mesh) console.log(mesh.triangles.length / 3);
+    }
+} finally {
+    await pool.close();
+}
+```
+
+Each job takes `vertices` and optional `holes`, `dim` and `rule` with the same defaults as the synchronous API.
+`results.get(i)` returns the mesh for input `i`, or `null` if it failed. Results iterate in input order.
+Each mesh has `Uint32Array` indices and `Float64Array` vertices. These views can share storage within a batch.
+Later batches leave earlier results intact. Copy a view with `.slice()` to retain just that array
+
+The default worker count is the available parallelism capped at eight. Await each batch before starting another.
+The first call starts workers. Small or one-off jobs can be faster with the synchronous API
+
 ## Fill rules
 
 - `'nonzero'` (default) fills regions where the total winding is nonzero. Opposite windings cancel

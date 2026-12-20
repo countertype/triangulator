@@ -20,7 +20,13 @@ The example crosses at (1, 1). The crossing sweep appends that point to the retu
 
 After the convexity and simplicity checks, rings with 5 through 128 vertices reuse a triangle pattern keyed by vertex count. Each call returns its own copy. Larger convex rings use the same doubling stride without retaining the result
 
-The crossing sweep keeps four parallel heap arrays and resets their logical size between calls. A queued pair can become stale when another event splits or separates the edges. The sweep looks up the first edge in `POS` and verifies both neighbors in the active list before accepting the pair
+The crossing sweep advances an edge in its original slot and keeps the original line for geometric tests. Each queued pair records the split counter. If either edge has split since then, the event is stale even if the pair is adjacent again. A live pair supplies its position directly when the outer neighbors clearly bracket it. Near a tie, the sweep searches the active list and collects coincident edges as before
+
+## Node batches
+
+`node benchmarks/bench-batch.mjs 8` compares serial calls with eight persistent Node workers. The first tile batch includes worker startup. The warm comparison reports medians of nine passes after two warmups, including a fresh copy of the inputs into shared buffers. It checks the meshes against serial results outside the timer. The batch timer ends when all workers return, before iteration creates individual typed-array views
+
+The worker module is shared by the two packages. The TypeScript build copies the adapter and its declarations alongside the compiled triangulator. Each worker loads its package’s own implementation. The synchronous entry points and standalone file never import worker code
 
 ## Maintaining the planar sweeps
 

@@ -5,7 +5,13 @@
   "license": "MIT",
   "type": "module",
   "main": "src/index.js",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./batch": {
+      "types": "./src/batch.d.ts",
+      "import": "./src/batch.js"
+    }
+  },
   "sideEffects": false,
   "files": [
     "src",

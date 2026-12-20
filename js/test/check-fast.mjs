@@ -189,3 +189,17 @@ for (const n of [128, 129, 513, 180, 64]) {
         }
     }
 }
+
+// A single original edge can be split many times before reaching its lower endpoint
+for (const fn of [fast, standalone]) {
+    const star = ring(127, 61);
+    for (const rule of ['nonzero', 'evenodd']) {
+        const result = fn(star, [], 2, rule);
+        assert.equal(result.vertices.length, star.length + 2 * 7620);
+        assert.ok(Math.abs(trianglesArea(result) - filledArea(star, [], rule)) < 1e-8);
+    }
+    // A nearly collinear crossing needs the full search when the pair is ambiguous
+    const thin = [9, 9.000000000014, 20, 20.000000000021, 10, 10.000000000022,
+        3, 3.000000000022, 18, 18.00000000001, 8, 8.000000000018];
+    assert.deepEqual(fn(thin, [], 2, 'evenodd').triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
+}

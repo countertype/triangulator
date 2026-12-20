@@ -20,3 +20,14 @@ triangulate(points).triangles;
 triangulate(points, [], 2, 'odd');
 // @ts-expect-error Only numeric coordinates are accepted
 triangulate(['0', '1']);
+
+import {BatchTriangulator, type Polygon, type Mesh} from 'triangulator-ts/batch';
+const batchInput: Polygon = {vertices: points, rule: 'evenodd'};
+const pool = new BatchTriangulator(2);
+const results = await pool.triangulate([batchInput]);
+const mesh: Mesh | null = results.get(0);
+if (mesh) {
+    const indices: Uint32Array = mesh.triangles;
+    const vertices: Float64Array = mesh.vertices;
+}
+await pool.close();
