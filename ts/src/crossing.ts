@@ -82,7 +82,8 @@ const here: number[] = []; // input vertices located at it
 
 // Pending crossing events: a binary min-heap ordered by (y, x), stored as four parallel arrays. Entry i
 // says that active edges heapA[i] and heapB[i], adjacent when it was pushed, meet at (heapX[i], heapY[i]).
-// An entry may be stale by the time it is popped; the consumer re-checks adjacency
+// Only the first heapSize entries are live. Keep the storage across pops and calls
+let heapSize = 0;
 const heapX: number[] = [];
 const heapY: number[] = [];
 const heapA: number[] = [];
@@ -227,8 +228,7 @@ function prependLeft(r: number, v: number) {
 
 /** Queue an event at (x, y) for adjacent active edges a and b (heap insert, sift up) */
 function pushCrossing(x: number, y: number, a: number, b: number) {
-    let i = heapX.length;
-    heapX.push(x); heapY.push(y); heapA.push(a); heapB.push(b);
+    let i = heapSize++;
     while (i > 0) {
         const parent = (i - 1) >> 1;
         if (!above(x, y, heapX[parent], heapY[parent])) break;
@@ -240,9 +240,8 @@ function pushCrossing(x: number, y: number, a: number, b: number) {
 
 /** Remove the earliest queued event (heap extract-min, sift down). The caller reads it first */
 function popCrossing() {
-    const last = heapX.length - 1;
+    const last = --heapSize;
     const x = heapX[last], y = heapY[last], a = heapA[last], b = heapB[last];
-    heapX.length = heapY.length = heapA.length = heapB.length = last;
     let i = 0;
     for (;;) {
         let child = 2 * i + 1;
@@ -768,15 +767,15 @@ export default function crossing<T extends NumericArray>(
     out = zeros.slice(0, expected);
     filled = 0;
     added = [];
-    if (heapX.length > 0) heapX.length = heapY.length = heapA.length = heapB.length = 0;
+    heapSize = 0;
 
     let k = 0, lastX = NaN, lastY = NaN, lastRep = -1;
-    while (k < m || heapX.length > 0) {
+    while (k < m || heapSize > 0) {
         // Most points by far are one vertex where an edge ends and the next one of its contour goes on, with
         // no crossing or touch noted there, and the edge where it was put: that is done right here
         if (k < m) {
             const v = ORDER[k], vx = X[v], vy = Y[v];
-            if ((heapX.length === 0 || above(vx, vy, heapX[0], heapY[0])) && (k + 1 === m || X[ORDER[k + 1]] !== vx || Y[ORDER[k + 1]] !== vy)) {
+            if ((heapSize === 0 || above(vx, vy, heapX[0], heapY[0])) && (k + 1 === m || X[ORDER[k + 1]] !== vx || Y[ORDER[k + 1]] !== vy)) {
                 const e0 = VE0[v], e1 = VE1[v], starts0 = UP[e0] === v;
                 if (starts0 !== (UP[e1] === v)) {
                     const up = starts0 ? e1 : e0, at = POS[up];
@@ -820,7 +819,7 @@ export default function crossing<T extends NumericArray>(
 
         // the next point: of a vertex or a crossing, whichever comes first
         let px = 0, py = 0;
-        if (heapX.length > 0 && (k >= m || above(heapX[0], heapY[0], X[ORDER[k]], Y[ORDER[k]]))) { px = heapX[0]; py = heapY[0]; } else { px = X[ORDER[k]]; py = Y[ORDER[k]]; }
+        if (heapSize > 0 && (k >= m || above(heapX[0], heapY[0], X[ORDER[k]], Y[ORDER[k]]))) { px = heapX[0]; py = heapY[0]; } else { px = X[ORDER[k]]; py = Y[ORDER[k]]; }
 
         // everything at it: vertices, edges that pass through it, and pairs of edges that cross at it
         let count = 0;
@@ -839,7 +838,7 @@ export default function crossing<T extends NumericArray>(
             // A single vertex with no crossing or touch noted at its point has only its own edges there:
             // an edge through it would have been a neighbor of one that ends at it, and noted when it became
             // one. Only where both edges start does the point have to be looked up among the others
-            if (count === 1 && !(heapX.length > 0 && heapX[0] === px && heapY[0] === py)) {
+            if (count === 1 && !(heapSize > 0 && heapX[0] === px && heapY[0] === py)) {
                 let from = lo, to = lo + 1;
                 if (lo >= 0) {
                     const other = VE0[v] === e ? VE1[v] : VE0[v];
@@ -859,14 +858,13 @@ export default function crossing<T extends NumericArray>(
         } else hi = lo = findPos(px, py);
         while (hi < na && side(act[hi], px, py) === 0) hi++;
         let crossing = false;
-        while (heapX.length > 0 && heapX[0] === px && heapY[0] === py) {
+        while (heapSize > 0 && heapX[0] === px && heapY[0] === py) {
             const e = heapA[0], f = heapB[0];
             popCrossing();
             crossing = true;
-            // the two edges, if they're still there and still neighbors
-            let i = -1;
-            for (let j = 0; j + 1 < na; j++) if (act[j] === e && act[j + 1] === f) { i = j; break; }
-            if (i < 0) continue;
+            // A queued pair can go stale. POS tracks moves, but removed edges retain their last slot
+            const i = POS[e];
+            if (i + 1 >= na || act[i] !== e || act[i + 1] !== f) continue;
             if (!any && hi === lo) { lo = i; hi = i + 2; } else { if (i < lo) lo = i; if (i + 2 > hi) hi = i + 2; }
             any = true;
             // others through the point where the two meet (which two on one line don't say anything about)

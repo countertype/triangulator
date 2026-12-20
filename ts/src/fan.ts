@@ -10,10 +10,10 @@ import type {NumericArray} from './types.js';
 // A convex contour is not fanned, which would give slivers. Every second vertex is cut off as an ear, and
 // the remaining contour is treated the same way until a triangle is left
 //
-// O(n) time. Not re-entrant: `scratch` is shared between calls
+// O(n) time. Cache only small convex patterns to bound retained memory
 
-// vertex indices of the contour still to be cut, for the convex case
-let scratch = new Int32Array(64);
+const CACHE_LIMIT = 128;
+const patterns: number[][] = [];
 
 /**
  * @param data flat vertex coordinates of one contour of at least 3 vertices
@@ -98,16 +98,15 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
         }
         return triangles;
     }
-    // convex: cut every second vertex off as an ear, and repeat on the vertices that are left
-    if (n > scratch.length) scratch = new Int32Array(2 * n);
-    for (let k = 0; k < n; k++) scratch[k] = k;
-    for (let length = n; length > 2;) {
-        let kept = 0;
-        for (let k = 0; k < length; k += 2) {
-            if (k + 1 < length) triangles.push(scratch[k], scratch[k + 1], scratch[k + 2 < length ? k + 2 : 0]);
-            scratch[kept++] = scratch[k];
+    // Convex rings of the same size have identical diagonals. Keep the cached array private
+    if (n <= CACHE_LIMIT && patterns[n]) return patterns[n].slice();
+
+    // Each round removes every second vertex, doubling the stride of the survivors
+    for (let step = 1; 2 * step < n; step *= 2) {
+        for (let a = 0; a + step < n; a += 2 * step) {
+            triangles.push(a, a + step, a + 2 * step < n ? a + 2 * step : 0);
         }
-        length = kept;
     }
+    if (n <= CACHE_LIMIT) patterns[n] = triangles.slice();
     return triangles;
 }

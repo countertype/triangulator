@@ -12,6 +12,40 @@ import {default as fast, adaptive} from '../src/index.js';
 await import('../scripts/build-single.mjs');
 const {default: standalone} = await import('../single/triangulator.js');
 
+// Neither the first result nor later cache hits may expose the stored pattern
+function ring(n, step) {
+    const data = [];
+    for (let i = 0; i < n; i++) {
+        const angle = 2 * Math.PI * (i * step % n) / n;
+        data.push(Math.cos(angle), Math.sin(angle));
+    }
+    return data;
+}
+
+for (const fn of [fast, standalone]) {
+    for (const n of [5, 6, 7, 8, 127, 128, 129]) {
+        const c = ring(n, 1);
+        const first = fn(c).triangles, expected = first.slice();
+        assert.equal(first.length, 3 * (n - 2));
+        first.fill(-1);
+        const next = fn(c).triangles;
+        assert.deepEqual(next, expected);
+        next.length = 0;
+        assert.deepEqual(fn(c).triangles, expected);
+    }
+
+    // Alternate a dense star, a single crossing and an empty queue on the same workspace
+    const star = ring(17, 8), bow = [0, 0, 4, 4, 0, 4, 4, 0];
+    for (const rule of ['nonzero', 'evenodd']) {
+        for (const c of [star, bow, [0, 0, 2, 0, 4, 0], star]) {
+            const result = fn(c, [], 2, rule);
+            assert.ok(Math.abs(trianglesArea(result) - filledArea(c, [], rule)) < 1e-9);
+            if (c === star) assert.ok(result.vertices.length > c.length + 100);
+            if (c === bow) assert.deepEqual(Array.from(result.vertices), [...bow, 2, 2]);
+        }
+    }
+}
+
 // Both the convex quad shortcut and the general sweep should split this diamond vertically
 const diamond = [-10, 0, 0, -1, 10, 0, 0, 1];
 for (const indices of [fast(diamond).triangles, planar(diamond, [], 2, true)]) {
