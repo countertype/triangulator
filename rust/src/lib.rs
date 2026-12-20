@@ -17,6 +17,8 @@
 //!
 //! A fan handles simple contours with at most one reflex vertex. The planar sweep handles
 //! shared vertices and holes. Only the full sweep inserts vertices at crossings
+//!
+//! Use [`BatchTriangulator`] to process many independent polygons in parallel
 
 /// Read a slot. Bounds are checked in debug builds only: every index comes from the sweeps' own
 /// bookkeeping, and the tests run with the checks on
@@ -53,10 +55,13 @@ macro_rules! at_mut {
     }};
 }
 
+mod batch;
 mod crossing;
 mod fan;
 mod order;
 mod planar;
+
+pub use batch::{BatchTriangulator, Mesh, Polygon};
 
 /// The fill rule: what counts as inside, given how the contours wind around a point
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

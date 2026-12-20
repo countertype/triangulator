@@ -37,6 +37,36 @@ assert!(triangulator.triangulate(&bow, &[], 2, Rule::NonZero, &mut triangles, &m
 assert_eq!(added, [2., 2.]);
 ```
 
+### Independent polygons
+
+`BatchTriangulator` processes independent polygons in parallel and keeps results in input order.
+Pass all contours of a shape together so its holes, overlaps and winding are resolved in one call
+
+```rust
+use triangulator::{BatchTriangulator, Polygon, Rule};
+
+let mut batch = BatchTriangulator::new();
+let inputs = [
+    Polygon::new(&[0., 0., 4., 4., 0., 4., 4., 0.]),
+    Polygon {
+        data: &[0., 0., 8., 0., 8., 8., 0., 8., 2., 2., 6., 2., 6., 6., 2., 6.],
+        hole_indices: &[4],
+        dim: 2,
+        rule: Rule::EvenOdd,
+    },
+];
+let results = batch.triangulate(&inputs);
+assert_eq!(results[0].as_ref().unwrap().added, [2., 2.]);
+assert_eq!(results[1].as_ref().unwrap().triangles.len(), 24);
+```
+
+Each entry is `Some(Mesh)` on success or `None` if that polygon failed. The returned slice borrows
+the batch’s output buffers. Reuse the batch across calls to retain those buffers and each worker’s
+workspace. Threads start and join within each call, so small batches may run faster on one thread
+
+`BatchTriangulator::new()` uses the available parallelism. Use `BatchTriangulator::with_threads(n)`
+to cap the thread count including the caller. Set it to 1 for serial execution
+
 ## Fill rules
 
 - `Rule::NonZero` (default) fills regions where the total winding is nonzero. Opposite windings cancel
@@ -126,6 +156,8 @@ Run these commands from `rust/`. The Node script reads the shared fixtures and J
 node ../fixtures/export-cases.mjs                    # writes tiles.bin and cases.bin
 
 cargo run --release --example bench_lean -- 15       # native tile benchmark
+cargo run --release --example bench_paths            # convex rings and crossings
+cargo run --release --example bench_batch            # median by thread count
 tools/bench-earstrip.sh 15                           # optional C++ comparison
 
 # the other Rust crates, and input that crosses itself
