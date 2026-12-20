@@ -38,12 +38,12 @@ For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)
 
 ## Performance
 
-The WASM timings below use the current source. The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
+The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM (unreleased) | 77.418 |
-| Triangulator WASM, compact (unreleased) | 112.556 |
+| Triangulator WASM 0.0.2 | 77.418 |
+| Triangulator WASM 0.0.2, compact | 112.556 |
 | Triangulator TS 0.0.5, compiled | 119.886 |
 | Triangulator JS 0.0.5 | 119.927 |
 | Earstrip WASM 0.5.0 | 189.717 |

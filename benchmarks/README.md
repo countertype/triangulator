@@ -6,7 +6,7 @@ Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packa
 
 Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All Triangulator variants use even-odd fill
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM (unreleased) | Triangulator WASM (unreleased) |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | Triangulator WASM 0.0.2 |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
 | Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |

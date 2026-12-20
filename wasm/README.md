@@ -82,14 +82,14 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes and timings below use the unreleased build from this repository. Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
+Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 107,708 | 40,348 |
-| `triangulator.compact.wasm` | 84,492 | 31,875 |
-| `triangulator.js` | 146,427 | 56,005 |
-| `triangulator.compact.js` | 115,471 | 44,576 |
+| `triangulator.wasm` | 107,708 | 40,343 |
+| `triangulator.compact.wasm` | 84,492 | 31,876 |
+| `triangulator.js` | 146,427 | 56,052 |
+| `triangulator.compact.js` | 115,471 | 44,595 |
 
 ## Speed
 
@@ -97,7 +97,7 @@ The benchmark compares one call per polygon, including input copies and returnin
 
 Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All Triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for Triangulator include copying coordinates into the module and returning an independent index array
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM (unreleased) | Triangulator WASM (unreleased) |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | Triangulator WASM 0.0.2 |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
 | Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
