@@ -27,22 +27,21 @@
 // ROBUSTNESS
 //
 // Coordinates of crossings are rounded to doubles. To keep predicates consistent, an edge piece keeps
-// the endpoints of the input edge it was cut from (TOP, BOT), and every orientation test uses that
+// the endpoints of the input edge it was cut from (TOP, LO), and every orientation test uses that
 // original line, never the rounded piece. Edges that are concurrent or collinear at an event are gathered
 // by testing the original lines too (`concurrent`, `sameLine`)
 //
 // Not re-entrant: all working memory is at module level and reused between calls
 
-let cap = 0; // capacity of the arrays below, in vertices (and in edges)
+let cap = 0; // input vertex and edge capacity
 /** @type {Float64Array} */ let X;
 /** @type {Float64Array} */ let Y;
-/** @type {Int32Array} */ let OUT; // output index of each vertex (pieces at one crossing share one)
 /** @type {Int32Array} */ let VE0; // the two edges incident to each input vertex
 /** @type {Int32Array} */ let VE1;
 /** @type {Int32Array} */ let UP; // per edge: first endpoint in sweep order
 /** @type {Int32Array} */ let LO; // per edge: second endpoint
-/** @type {Int32Array} */ let TOP; // per edge: endpoints of the input edge it is a piece of; all
-/** @type {Int32Array} */ let BOT; // orientation tests use this line (see ROBUSTNESS)
+/** @type {Int32Array} */ let TOP; // original upper vertex, used with LO for line tests
+/** @type {Float64Array} */ let SPLIT; // last split of each edge in this sweep
 /** @type {Int32Array} */ let ORDER; // input vertices in sweep order
 /** @type {Int32Array} */ let ORDER2; // sort buffer; afterwards the inverse of ORDER
 /** @type {Int32Array} */ let POS; // per edge: its index in `act` when it was last placed
@@ -62,8 +61,8 @@ const counts = new Int32Array(256); // radix sort digit histogram
 /** @type {Int32Array} */ let cv;
 /** @type {Int32Array} */ let cp;
 /** @type {Int32Array} */ let cn;
-let numVertices = 0; // vertices in use: the input's, then one per edge piece created at a crossing
-let numEdges = 0; // edges in use: the input's, then the pieces created at crossings
+let numVertices = 0; // input vertices followed by intersections in output order
+let splits = 0; // serial number shared by all edge splits in this sweep
 let na = 0; // number of active edges
 let numRegions = 0;
 let numNodes = 0; // chain nodes allocated
@@ -85,7 +84,7 @@ const leavingWind = []; // winding number of the interval to the right of each
 /** @type {number[]} */
 const here = []; // input vertices located at it
 
-// Pending crossing events: a binary min-heap ordered by (y, x), stored as four parallel arrays. Entry i
+// Pending crossing events: a binary min-heap ordered by (y, x), stored as parallel arrays. Entry i
 // says that active edges heapA[i] and heapB[i], adjacent when it was pushed, meet at (heapX[i], heapY[i]).
 // Only the first heapSize entries are live. Keep the storage across pops and calls
 let heapSize = 0;
@@ -93,6 +92,7 @@ let heapSize = 0;
 /** @type {number[]} */ const heapY = [];
 /** @type {number[]} */ const heapA = [];
 /** @type {number[]} */ const heapB = [];
+/** @type {number[]} */ const heapStamp = [];
 
 /**
  * Diagnostics for the last call. `reason` says why it returned null. `leftover` counts chain corners
@@ -102,23 +102,31 @@ let heapSize = 0;
  */
 export const why = {reason: '', leftover: 0, widened: 0};
 
-/** Reallocate every array for `size` vertices and as many edges, keeping the contents */
+// Input edges keep their slots. Only coordinates, regions and chains can grow during a sweep
 function alloc(size) {
-    const f64 = old => { const a = new Float64Array(size); if (old) a.set(old); return a; };
-    const i32 = (old, length) => { const a = new Int32Array(length); if (old) a.set(old); return a; };
     cap = size;
-    X = f64(X); Y = f64(Y);
-    OUT = i32(OUT, size); VE0 = i32(VE0, size); VE1 = i32(VE1, size);
-    UP = i32(UP, size); LO = i32(LO, size); TOP = i32(TOP, size); BOT = i32(BOT, size);
-    ORDER = i32(ORDER, size); ORDER2 = i32(ORDER2, size); POS = i32(POS, size);
+    X = new Float64Array(size); Y = new Float64Array(size);
+    VE0 = new Int32Array(size); VE1 = new Int32Array(size);
+    UP = new Int32Array(size); LO = new Int32Array(size); TOP = new Int32Array(size);
+    SPLIT = new Float64Array(size);
+    ORDER = new Int32Array(size); ORDER2 = new Int32Array(size); POS = new Int32Array(size);
     K0 = new Uint32Array(size); K1 = new Uint32Array(size);
-    const wind = new Int8Array(size);
-    if (WIND) wind.set(WIND);
-    WIND = wind;
-    act = i32(act, size + 4); windOf = i32(windOf, size); regionOf = i32(regionOf, size);
-    // an event makes at most a region per two edges that leave it and a chain node per two edges at it, plus a few
-    regLeft = i32(regLeft, 2 * size + 4); regRight = i32(regRight, 2 * size + 4); regLast = i32(regLast, 2 * size + 4);
-    cv = i32(cv, 8 * size + 8); cp = i32(cp, 8 * size + 8); cn = i32(cn, 8 * size + 8);
+    WIND = new Int8Array(size);
+    act = new Int32Array(size + 4); windOf = new Int32Array(size); regionOf = new Int32Array(size);
+    regLeft = new Int32Array(size); regRight = new Int32Array(size); regLast = new Int32Array(size);
+    cv = new Int32Array(2 * size); cp = new Int32Array(2 * size); cn = new Int32Array(2 * size);
+}
+
+function growInts(old) {
+    const more = new Int32Array(2 * old.length);
+    more.set(old);
+    return more;
+}
+
+function growPoints() {
+    const x = new Float64Array(2 * X.length), y = new Float64Array(2 * Y.length);
+    x.set(X); y.set(Y);
+    X = x; Y = y;
 }
 
 /** True if (ax, ay) precedes (bx, by) in sweep order */
@@ -131,7 +139,7 @@ function above(ax, ay, bx, by) {
  * Evaluated on the line of the input edge that e is a piece of
  */
 function side(e, px, py) {
-    const a = TOP[e], b = BOT[e];
+    const a = TOP[e], b = LO[e];
     return (X[b] - X[a]) * (py - Y[a]) - (Y[b] - Y[a]) * (px - X[a]);
 }
 
@@ -141,7 +149,7 @@ function side(e, px, py) {
  * handled in the same event
  */
 function concurrent(e, f, g) {
-    const e1 = TOP[e], e2 = BOT[e], f1 = TOP[f], f2 = BOT[f], g1 = TOP[g], g2 = BOT[g];
+    const e1 = TOP[e], e2 = LO[e], f1 = TOP[f], f2 = LO[f], g1 = TOP[g], g2 = LO[g];
     const a1 = Y[e2] - Y[e1], b1 = X[e1] - X[e2], c1 = a1 * X[e1] + b1 * Y[e1];
     const a2 = Y[f2] - Y[f1], b2 = X[f1] - X[f2], c2 = a2 * X[f1] + b2 * Y[f1];
     const a3 = Y[g2] - Y[g1], b3 = X[g1] - X[g2], c3 = a3 * X[g1] + b3 * Y[g1];
@@ -150,8 +158,17 @@ function concurrent(e, f, g) {
 
 /** True if edges e and f are collinear */
 function sameLine(e, f) {
-    const a = TOP[f], b = BOT[f];
+    const a = TOP[f], b = LO[f];
     return side(e, X[a], Y[a]) === 0 && side(e, X[b], Y[b]) === 0;
+}
+
+// Only trust the queued position if its outside neighbors clearly bracket the point
+// Cancellation triggers a search. The incidence tests themselves still use exact zero
+const SIDE_MARGIN = Math.sqrt(Number.EPSILON);
+function clearSide(e, x, y, sign) {
+    const a = TOP[e], b = LO[e];
+    const u = (X[b] - X[a]) * (y - Y[a]), v = (Y[b] - Y[a]) * (x - X[a]);
+    return sign * (u - v) > (Math.abs(u) + Math.abs(v)) * SIDE_MARGIN;
 }
 
 /** Binary search: index in `act` of the first active edge that is not left of the point */
@@ -164,8 +181,18 @@ function findPos(px, py) {
     return lo;
 }
 
+function newRegion() {
+    if (numRegions === regLeft.length) {
+        regLeft = growInts(regLeft); regRight = growInts(regRight); regLast = growInts(regLast);
+    }
+    return numRegions++;
+}
+
 /** Allocate a chain node. Nodes are never freed within a call */
 function node(v, prev, next) {
+    if (numNodes === cv.length) {
+        cv = growInts(cv); cp = growInts(cp); cn = growInts(cn);
+    }
     const k = numNodes++;
     cv[k] = v; cp[k] = prev; cn[k] = next;
     return k;
@@ -176,9 +203,9 @@ function bends(a, b, c) {
     return (X[b] - X[a]) * (Y[c] - Y[b]) - (Y[b] - Y[a]) * (X[c] - X[b]);
 }
 
-/** Emit triangle a, b, c, translating internal vertices to output indices */
+/** Emit triangle a, b, c in output indices */
 function triangle(a, b, c) {
-    out[filled] = OUT[a]; out[filled + 1] = OUT[b]; out[filled + 2] = OUT[c];
+    out[filled] = a; out[filled + 1] = b; out[filled + 2] = c;
     filled += 3;
 }
 
@@ -237,10 +264,10 @@ function pushCrossing(x, y, a, b) {
     while (i > 0) {
         const parent = (i - 1) >> 1;
         if (!above(x, y, heapX[parent], heapY[parent])) break;
-        heapX[i] = heapX[parent]; heapY[i] = heapY[parent]; heapA[i] = heapA[parent]; heapB[i] = heapB[parent];
+        heapX[i] = heapX[parent]; heapY[i] = heapY[parent]; heapA[i] = heapA[parent]; heapB[i] = heapB[parent]; heapStamp[i] = heapStamp[parent];
         i = parent;
     }
-    heapX[i] = x; heapY[i] = y; heapA[i] = a; heapB[i] = b;
+    heapX[i] = x; heapY[i] = y; heapA[i] = a; heapB[i] = b; heapStamp[i] = splits;
 }
 
 /** Remove the earliest queued event (heap extract-min, sift down). The caller reads it first */
@@ -253,10 +280,10 @@ function popCrossing() {
         if (child >= last) break;
         if (child + 1 < last && above(heapX[child + 1], heapY[child + 1], heapX[child], heapY[child])) child++;
         if (!above(heapX[child], heapY[child], x, y)) break;
-        heapX[i] = heapX[child]; heapY[i] = heapY[child]; heapA[i] = heapA[child]; heapB[i] = heapB[child];
+        heapX[i] = heapX[child]; heapY[i] = heapY[child]; heapA[i] = heapA[child]; heapB[i] = heapB[child]; heapStamp[i] = heapStamp[child];
         i = child;
     }
-    if (last > 0) { heapX[i] = x; heapY[i] = y; heapA[i] = a; heapB[i] = b; }
+    if (last > 0) { heapX[i] = x; heapY[i] = y; heapA[i] = a; heapB[i] = b; heapStamp[i] = heapStamp[last]; }
 }
 
 /**
@@ -276,7 +303,7 @@ function checkCrossing(i, px, py, leaving) {
     if (ax === bx && ay === by) return;
     // kept short, as nearly every pair stops here: the rest is in its own function
     const eFirst = ay < by || (ay === by && ax < bx);
-    const g = eFirst ? f : e, t = TOP[g], u = BOT[g], tx = X[t], ty = Y[t];
+    const g = eFirst ? f : e, t = TOP[g], u = LO[g], tx = X[t], ty = Y[t];
     const s = eFirst ? (Y[u] - ty) * (ax - tx) - (X[u] - tx) * (ay - ty) : (X[u] - tx) * (by - ty) - (Y[u] - ty) * (bx - tx);
     if (s >= 0) noteCrossing(e, f, a, b, eFirst, s, px, py, leaving);
 }
@@ -294,7 +321,7 @@ function noteCrossing(e, f, a, b, eFirst, s, px, py, leaving) {
     }
 
     // where the lines of the two edges meet
-    const a1 = TOP[e], a2 = BOT[e], b1 = TOP[f], b2 = BOT[f];
+    const a1 = TOP[e], a2 = LO[e], b1 = TOP[f], b2 = LO[f];
     const ax = X[a1], ay = Y[a1], bx = X[a2], by = Y[a2], cx = X[b1], cy = Y[b1], dx = X[b2], dy = Y[b2];
     const o3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
     const o4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
@@ -313,7 +340,7 @@ function noteCrossing(e, f, a, b, eFirst, s, px, py, leaving) {
 
 /** True if edge a leaves a common point strictly left of edge b, comparing the directions of their lines */
 function leavesLeft(a, b) {
-    const a1 = TOP[a], a2 = BOT[a], b1 = TOP[b], b2 = BOT[b];
+    const a1 = TOP[a], a2 = LO[a], b1 = TOP[b], b2 = LO[b];
     return (X[a2] - X[a1]) * (Y[b2] - Y[b1]) - (Y[a2] - Y[a1]) * (X[b2] - X[b1]) < 0;
 }
 
@@ -431,7 +458,7 @@ function inside(wind) {
  * rest of the chain. Returns the new region, which is the right-hand part
  */
 function splitRegion(a, v) {
-    const b = numRegions++;
+    const b = newRegion();
     const h = regLast[a];
     const h2 = node(cv[h], -1, cn[h]);
     if (cn[h] >= 0) cp[cn[h]] = h2;
@@ -499,7 +526,7 @@ function handleVertex(px, py, v, lo, hi) {
         if (inside(wind) === inLeft) {
             regionOf[el] = regionOf[er] = inLeft ? regionOf[act[lo - 1]] : -1;
         } else if (!inLeft) {
-            const r = numRegions++;
+            const r = newRegion();
             regLeft[r] = regRight[r] = regLast[r] = node(v, -1, -1);
             regionOf[el] = r; regionOf[er] = -1;
         } else {
@@ -587,12 +614,10 @@ function handlePoint(px, py, rep, count, lo, hi) {
     for (let j = lo; j < hi; j++) {
         const e = act[j], w = LO[e];
         if (X[w] === px && Y[w] === py) continue; // ends here
-        if (numVertices === cap || numEdges === cap) alloc(2 * cap);
-        const q = numVertices++, f = numEdges++;
-        X[q] = px; Y[q] = py; OUT[q] = OUT[rep];
-        UP[f] = q; LO[f] = w; TOP[f] = TOP[e]; BOT[f] = BOT[e]; WIND[f] = WIND[e];
-        if (VE0[w] === e) VE0[w] = f; else VE1[w] = f;
-        leaving[k++] = f;
+        // Advance the remaining piece in place. Its original line and lower endpoint stay fixed
+        UP[e] = rep;
+        SPLIT[e] = ++splits;
+        leaving[k++] = e;
     }
     // in order of direction (insertion sort: there are few)
     for (let i = 1; i < k; i++) {
@@ -663,7 +688,7 @@ function handlePoint(px, py, rep, count, lo, hi) {
             if (!now) region = -1;
             else if (crossed === boundariesLeaving) region = b;
             else {
-                region = numRegions++;
+                region = newRegion();
                 regLeft[region] = regRight[region] = regLast[region] = node(rep, -1, -1);
             }
         }
@@ -703,14 +728,14 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', o
     // contours, without points that repeat the one before; every vertex left gets its two edges
     const numHoles = holeIndices ? holeIndices.length : 0;
     let m = 0;
-    numEdges = n;
+    splits = 0;
     for (let h = 0; h <= numHoles; h++) {
         const from = h === 0 ? 0 : holeIndices[h - 1], to = h === numHoles ? n : holeIndices[h];
         let first = -1, last = -1, count = 0, lastX = 0, lastY = 0;
         for (let i = from, j = from * dim; i < to; i++, j += dim) {
             const x = data[j], y = data[j + 1];
             if (typeof x !== 'number' || typeof y !== 'number' || !(x - x === 0) || !(y - y === 0)) { why.reason = 'coordinate that is not a finite number'; return null; }
-            X[i] = x; Y[i] = y; OUT[i] = i;
+            X[i] = x; Y[i] = y;
             if (last < 0) first = i;
             else if (x === lastX && y === lastY) continue;
             else VE1[last] = i; // for now: the next vertex
@@ -753,7 +778,8 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', o
         const i = ORDER[k], j = LO[i];
         const jUpper = (rank[j] - k) >> 31; // all ones if j comes first, else zero
         UP[i] = TOP[i] = (j & jUpper) | (i & ~jUpper);
-        LO[i] = BOT[i] = (i & jUpper) | (j & ~jUpper);
+        SPLIT[i] = 0;
+        LO[i] = (i & jUpper) | (j & ~jUpper);
         WIND[i] = 1 + 2 * jUpper;
     }
 
@@ -854,17 +880,28 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', o
         if (lo >= 0) {
             hi = lo + 1;
             while (lo > 0 && side(act[lo - 1], px, py) === 0) lo--;
-        } else hi = lo = findPos(px, py);
-        while (hi < na && side(act[hi], px, py) === 0) hi++;
+        } else if (any) hi = lo = findPos(px, py);
+        while (any && hi < na && side(act[hi], px, py) === 0) hi++;
         let crossing = false;
         while (heapSize > 0 && heapX[0] === px && heapY[0] === py) {
-            const e = heapA[0], f = heapB[0];
+            const e = heapA[0], f = heapB[0], stamp = heapStamp[0];
             popCrossing();
             crossing = true;
-            // A queued pair can go stale. POS tracks moves, but removed edges retain their last slot
+            // Even a pair that is adjacent again can refer to pieces that have already ended
             const i = POS[e];
-            if (i + 1 >= na || act[i] !== e || act[i + 1] !== f) continue;
-            if (!any && hi === lo) { lo = i; hi = i + 2; } else { if (i < lo) lo = i; if (i + 2 > hi) hi = i + 2; }
+            if (SPLIT[e] > stamp || SPLIT[f] > stamp || i + 1 >= na || act[i] !== e || act[i + 1] !== f) continue;
+            if (!any) {
+                lo = i; hi = i + 2;
+                if ((lo > 0 && !clearSide(act[lo - 1], px, py, -1)) || (hi < na && !clearSide(act[hi], px, py, 1))) {
+                    const first = findPos(px, py);
+                    let end = first;
+                    while (end < na && side(act[end], px, py) === 0) end++;
+                    if (first < end) { lo = Math.min(lo, first); hi = Math.max(hi, end); }
+                }
+            } else {
+                if (i < lo) lo = i;
+                if (i + 2 > hi) hi = i + 2;
+            }
             any = true;
             // others through the point where the two meet (which two on one line don't say anything about)
             if (leavesLeft(e, f) || leavesLeft(f, e)) {
@@ -883,9 +920,9 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', o
         if (rep < 0) {
             // n edges cross in at most n (n - 1) / 2 places: more than that, and rounding has the sweep going in circles
             if (added.length > n * (n - 1)) { why.reason = 'more crossings than the edges can have'; return null; }
-            if (numVertices === cap) alloc(2 * cap);
+            if (numVertices === X.length) growPoints();
             rep = numVertices++;
-            X[rep] = px; Y[rep] = py; OUT[rep] = n + added.length / 2;
+            X[rep] = px; Y[rep] = py;
             added.push(px, py);
         }
         lastX = px; lastY = py; lastRep = rep;
