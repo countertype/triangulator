@@ -1,5 +1,4 @@
-//! Triangulate a contour that turns the same way at every vertex, or at all but one, without looking for
-//! ears, and in doing so show that it is simple. Says no to any other contour
+//! Verify a single fan or two fans sharing a diagonal before falling back to a sweep
 //!
 //! A fan from vertex v is right when its triangles (v, a, b), over the edges a-b that v isn't on, all turn
 //! the same way and together turn less than a full circle around v: then they don't overlap, so the contour
@@ -166,4 +165,105 @@ pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, agai
         step *= 2;
     }
     true
+}
+
+/// Try one fan or two fans on a ring of 7–12 xy pairs
+pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
+    let n = data.len() / 2;
+    debug_assert!((7..=12).contains(&n));
+    let at = |i: usize| (data[2 * i], data[2 * i + 1]);
+    let (mut a, mut b) = (at(n - 2), at(n - 1));
+    let (mut bits, mut area) = (0usize, 0.);
+    for (i, c) in data.chunks_exact(2).enumerate() {
+        let turn = cross(b.0 - a.0, b.1 - a.1, c[0] - b.0, c[1] - b.1);
+        if turn == 0. || !turn.is_finite() {
+            return false;
+        }
+        bits |= ((turn < 0.) as usize) << i;
+        area += b.0 * c[1] - b.1 * c[0];
+        (a, b) = (b, (c[0], c[1]));
+    }
+    if area == 0. || !area.is_finite() {
+        return false;
+    }
+
+    // The first turn was at the last vertex. Rotate it into place and
+    // keep only turns against the winding of the ring
+    bits = bits >> 1 | ((bits & 1) << (n - 1));
+    if area < 0. {
+        bits ^= (1 << n) - 1;
+    }
+    match bits.count_ones() {
+        0 => return finish(&at, n, 0, 0, area, out),
+        1 => return finish(&at, n, bits.trailing_zeros() as usize, 1, area, out),
+        2..=4 => (),
+        _ => return false,
+    }
+
+    // Opposite vertices divide the ring as evenly as possible. With even
+    // n the second half of the walk would repeat the same diagonals
+    let sign = area.signum();
+    let span = n / 2;
+    let count = if 2 * span == n { span } else { n };
+    'diagonals: for i in 0..count {
+        let j = if i + span < n { i + span } else { i + span - n };
+        let (a, b) = (i.min(j), i.max(j));
+
+        // The diagonal can change the turns at its endpoints. Allow one
+        // inward corner on each open arc, which becomes its fan center
+        let inner = bits & ((1 << b) - (2 << a));
+        let outer = bits & !((2 << b) - (1 << a));
+        if (inner & inner.wrapping_sub(1)) | (outer & outer.wrapping_sub(1)) != 0 {
+            continue;
+        }
+        let (x, y) = at(a);
+        let (dx, dy) = ((at(b).0 - x) * sign, (at(b).1 - y) * sign);
+        let side = |i| {
+            let (u, v) = at(i);
+            cross(u - x, v - y, dx, dy)
+        };
+        // Strict separation keeps the two fans from overlapping
+        if !(a + 1..b).all(|i| side(i) > 0.) || !(0..a).all(|i| side(i) < 0.) || !(b + 1..n).all(|i| side(i) < 0.) {
+            continue;
+        }
+
+        let len = out.len();
+        out.reserve(3 * (n - 2));
+        for (start, end, corners) in [(a, b, inner), (b, a, outer)] {
+            // Without an interior reflex vertex, prefer a reflex endpoint
+            let center = if corners != 0 {
+                corners.trailing_zeros() as usize
+            } else if bits & (1 << start) != 0 || bits & (1 << end) == 0 {
+                start
+            } else {
+                end
+            };
+            let next = |i| if i == end { start } else if i + 1 == n { 0 } else { i + 1 };
+            let (x, y) = at(center);
+            let mut i = next(center);
+            let (fx, fy) = (at(i).0 - x, at(i).1 - y);
+            let (mut px, mut py, mut prev_sq, mut past_half) = (fx, fy, fx * fx + fy * fy, false);
+            loop {
+                let j = next(i);
+                if j == center {
+                    break;
+                }
+                let (qx, qy) = (at(j).0 - x, at(j).1 - y);
+                let sq = qx * qx + qy * qy;
+                let round = cross(fx, fy, qx, qy) * sign;
+                // Reject thin triangles and a second revolution. Discard
+                // both fans before trying the next diagonal
+                if !(cross(px, py, qx, qy) * sign > (prev_sq + sq) / 128.) || (past_half && round >= 0.) {
+                    out.truncate(len);
+                    continue 'diagonals;
+                }
+                past_half |= round <= 0.;
+                let (u, v) = if sign > 0. { (i, j) } else { (j, i) };
+                out.extend_from_slice(&[center as u32, u as u32, v as u32]);
+                (px, py, prev_sq, i) = (qx, qy, sq, j);
+            }
+        }
+        return true;
+    }
+    false
 }

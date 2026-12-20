@@ -6,7 +6,7 @@
 // vertices off as ears and repeat on the remaining ring
 
 const CACHE_LIMIT = 128;
-const SHORT_LIMIT = 12; // at most 13 bits including the ring size marker
+const SHORT_LIMIT = 12;
 /** @type {number[][]} */
 const patterns = [];
 
@@ -99,67 +99,56 @@ function shortRing(data, n, dim) {
         return finish(data, dim, n, v, area, !reflex);
     }
 
-    // The leading bit distinguishes ring sizes. Only the candidate indices
-    // are shared between calls, and each diagonal is checked on this input
-    const key = (1 << n) | reflex;
-    const plans = splits[key] || (splits[key] = makeSplits(n, reflex));
-    const sign = Math.sign(area);
-    for (let i = 0; i < plans.length; i++) {
-        const plan = plans[i];
-        if (!separates(data, dim, plan, sign) || !validFans(data, dim, plan, sign)) continue;
-        const indices = plan.indices.slice();
-        if (sign < 0) {
-            // Preserve the sweep's positive orientation in both input directions
-            for (let j = 0; j < indices.length; j += 3) {
-                const b = indices[j + 1];
-                indices[j + 1] = indices[j + 2];
-                indices[j + 2] = b;
-            }
-        }
-        return indices;
+    // Opposite vertices divide the ring into arcs whose lengths differ by at most one
+    // For even n the second half of the walk would repeat the same diagonals
+    const span = n >> 1, count = n & 1 ? n : span, sign = Math.sign(area);
+    let indices;
+    for (let i = 0; i < count; i++) {
+        const j = i + span < n ? i + span : i + span - n;
+        const a = Math.min(i, j), b = Math.max(i, j);
+
+        // Only the endpoints can change turns. Allow one inward corner per open arc
+        const inner = reflex & ((1 << b) - (2 << a));
+        const outer = reflex & ~((2 << b) - (1 << a));
+        if ((inner & (inner - 1)) | (outer & (outer - 1))) continue;
+        if (!separates(data, dim, a, b, sign)) continue;
+
+        // Failed attempts can reuse the array. A successful pair overwrites every entry
+        indices ||= new Array(3 * (n - 2));
+        if (arc(data, dim, n, a, b, inner, reflex, sign, indices, 0) &&
+            arc(data, dim, n, b, a, outer, reflex, sign, indices, 3 * (b - a - 1))) return indices;
     }
     return null;
 }
 
-/** @typedef {{a: number, b: number, middle: number, indices: number[]}} Split */
-/** @type {Split[][]} */
-const splits = [];
-
-// Try balanced splits first. A diagonal changes the turns at its endpoints
-// only. Each open arc may have one inward corner, which becomes its fan center
-function makeSplits(n, reflex) {
-    const plans = [];
-    for (let span = n >> 1; span >= 2; span--) {
-        const count = 2 * span === n ? span : n;
-        for (let i = 0; i < count; i++) {
-            const j = (i + span) % n, a = Math.min(i, j), b = Math.max(i, j);
-            const inside = reflex & ((1 << b) - (2 << a));
-            const outside = reflex & ~((2 << b) - (1 << a));
-            if ((inside & (inside - 1)) || (outside & (outside - 1))) continue;
-
-            const indices = [];
-            addFan(indices, n, a, b, inside, reflex);
-            const middle = indices.length;
-            addFan(indices, n, b, a, outside, reflex);
-            plans.push({a, b, middle, indices});
-            if (plans.length === 5) return plans;
-        }
-    }
-    return plans;
-}
-
-// Walk the arc from a to b followed by the diagonal back to a
-function addFan(indices, n, a, b, inner, reflex) {
-    // Without an interior reflex vertex, prefer an endpoint that was reflex before the split
+// Walk the arc from a to b and close it along the diagonal. Fan from the inward
+// corner if there is one, otherwise prefer an endpoint that was inward before the split
+function arc(data, dim, n, a, b, inner, reflex, sign, indices, k) {
     const endpoint = (reflex & (1 << a)) || !(reflex & (1 << b)) ? a : b;
     const v = inner ? 31 - Math.clz32(inner) : endpoint;
-    const next = i => i === b ? a : (i + 1) % n;
-    for (let i = next(v), j = next(i); j !== v; i = j, j = next(j)) indices.push(v, i, j);
+    const x = data[v * dim], y = data[v * dim + 1];
+    let i = v === b ? a : v + 1 === n ? 0 : v + 1;
+    const fx = data[i * dim] - x, fy = data[i * dim + 1] - y;
+    let px = fx, py = fy, prevSq = fx * fx + fy * fy, pastHalf = 0;
+    for (;;) {
+        const j = i === b ? a : i + 1 === n ? 0 : i + 1;
+        if (j === v) return true;
+        const qx = data[j * dim] - x, qy = data[j * dim + 1] - y;
+        const sq = qx * qx + qy * qy;
+        // Reject thin triangles and a second revolution around the fan center
+        const round = (fx * qy - fy * qx) * sign;
+        if (!((px * qy - py * qx) * sign > (prevSq + sq) / 128) || (pastHalf & +(round >= 0))) return false;
+        pastHalf |= +(round <= 0);
+        indices[k++] = v;
+        indices[k++] = sign > 0 ? i : j;
+        indices[k++] = sign > 0 ? j : i;
+        px = qx; py = qy; prevSq = sq; i = j;
+    }
 }
 
 // The open arcs must lie in opposite open half-planes. Their fans can
 // then meet only along the common diagonal
-function separates(data, dim, {a, b}, sign) {
+function separates(data, dim, a, b, sign) {
     const x = data[a * dim], y = data[a * dim + 1];
     const dx = (data[b * dim] - x) * sign, dy = (data[b * dim + 1] - y) * sign;
     for (let i = (a + 1) * dim; i < b * dim; i += dim) {
@@ -170,29 +159,6 @@ function separates(data, dim, {a, b}, sign) {
     }
     for (let i = (b + 1) * dim; i < data.length; i += dim) {
         if (!((data[i] - x) * dy < (data[i + 1] - y) * dx)) return false;
-    }
-    return true;
-}
-
-// Check each fan in ray order. As in finish, a second revolution is invalid.
-// Also skip thin triangles using twice the area relative to the squared spokes
-function validFans(data, dim, {indices, middle}, sign) {
-    for (let i = 0; i < indices.length;) {
-        const end = i === 0 ? middle : indices.length;
-        const v = indices[i] * dim, x = data[v], y = data[v + 1];
-        const first = indices[i + 1] * dim;
-        const fx = data[first] - x, fy = data[first + 1] - y;
-        let px = fx, py = fy, prevSq = px * px + py * py, pastHalf = 0;
-        for (; i < end; i += 3) {
-            const j = indices[i + 2] * dim;
-            const qx = data[j] - x, qy = data[j + 1] - y;
-            const sq = qx * qx + qy * qy;
-            if (!((px * qy - py * qx) * sign > (prevSq + sq) / 128)) return false;
-            const round = (fx * qy - fy * qx) * sign;
-            if (pastHalf & +(round >= 0)) return false;
-            pastHalf |= +(round <= 0);
-            px = qx; py = qy; prevSq = sq;
-        }
     }
     return true;
 }

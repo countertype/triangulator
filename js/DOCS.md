@@ -129,7 +129,7 @@ For a convex ring the code can choose a different set of diagonals once it has e
 
 A ring with more than one inward corner may still divide into two fans. For 7 through 12 vertices the code records the inward corners as bits, one per vertex. It considers diagonals that leave at most one inward corner strictly between the endpoints on each side. A corner at either endpoint can change its angle when the ring is divided
 
-The search starts with diagonals that divide the ring into similar numbers of edges. It saves up to five candidates for each turn pattern. Two rings with the same turns can have very different shapes, so each candidate has to pass two checks on the current coordinates
+The search pairs each vertex with the one halfway around the ring, rounding down when the vertex count is odd. An octagon has four such diagonals. A heptagon has seven, each dividing the outline into arcs of three and four edges. Each candidate has to pass two geometric checks
 
 1. The vertices along one side of the ring must lie strictly on one side of the line through the diagonal. Those on the other side must lie strictly across it. This keeps the interiors of the two fans separate
 2. Each fan must pass the same orientation and rotation checks as a single fan. To avoid very thin triangles the code also skips a candidate if twice the area of a triangle is at most 1/128 of the sum of its two squared spoke lengths

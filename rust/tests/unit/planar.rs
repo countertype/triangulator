@@ -66,3 +66,39 @@ fn convex_walk_rejects_multiple_turns_and_rolls_back() {
     assert!(!super::convex_ring(&star, &mut triangles));
     assert_eq!(triangles, [0, 1, 2]);
 }
+
+#[test]
+fn two_fans_in_both_directions() {
+    let mut points = [[0., 0.], [8., 0.], [7., 2.], [8., 4.], [8., 8.], [0., 8.], [1., 6.], [0., 4.]];
+    for _ in 0..2 {
+        points.reverse();
+        for _ in 0..points.len() {
+            points.rotate_left(1);
+            let data: Vec<_> = points.iter().flatten().copied().collect();
+            let mut out = vec![99];
+            assert!(crate::fan::short_ring(&data, &mut out));
+            assert_eq!(out[0], 99);
+            assert_eq!(out.len(), 19);
+            let mut area = 0.;
+            for triangle in out[1..].chunks_exact(3) {
+                let [a, b, c] = [0, 1, 2].map(|i| points[triangle[i] as usize]);
+                let twice = crate::fan::cross(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
+                assert!(twice > 0.);
+                area += twice / 2.;
+            }
+            assert_eq!(area, 60.);
+        }
+    }
+}
+
+#[test]
+fn declined_split_preserves_output() {
+    let mut out = vec![99];
+    for data in [
+        [0., 0., 6., 0., 6., 5., 4., 5., 4., 2., 2., 2., 2., 5., 0., 5.],
+        [0., 0., 8., 0., 7., 2., 8., 4., 8., 8., 0., 8., 0.001, 7.999, 0., 4.],
+    ] {
+        assert!(!crate::fan::short_ring(&data, &mut out));
+        assert_eq!(out, [99]);
+    }
+}

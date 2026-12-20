@@ -6,17 +6,17 @@ Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packa
 
 Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All Triangulator variants use even-odd fill
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM (unreleased) | Triangulator WASM (unreleased) |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.124 | **0.069** | **0.069** | 0.114 | 0.133 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.809 | 0.589 | 0.592 | 0.481 | 0.741 | **0.457** |
-| With holes, 5–80 vertices | 1,000 | 5.193 | 1.925 | 1.914 | 2.796 | 2.310 | **1.405** |
-| All polygons, 81–512 vertices | 1,000 | 31.370 | 12.173 | 12.212 | 15.046 | 10.825 | **7.028** |
-| Full tile fixture | 119,680 | 443.636 | 123.639 | 123.008 | 190.623 | 115.946 | **80.261** |
+| Strictly convex, 5–80 vertices | 1,000 | 0.128 | **0.068** | **0.068** | 0.116 | 0.135 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.826 | 0.579 | 0.579 | 0.488 | 0.705 | **0.425** |
+| With holes, 5–80 vertices | 1,000 | 5.235 | 1.963 | 1.950 | 2.842 | 2.294 | **1.417** |
+| All polygons, 81–512 vertices | 1,000 | 30.781 | 12.100 | 12.206 | 14.546 | 10.545 | **6.824** |
+| Full tile fixture | 119,680 | 441.019 | 121.279 | 120.657 | 191.122 | 113.639 | **77.756** |
 
 The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [JavaScript library comparison](../js/README.md#speed) uses the same samples with different warmup and timing settings. The [native comparisons](../rust/README.md#speed) reuse output buffers and sum per-group minima for the tile totals
 
-For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.71, 0.70 and 0.76 ms and Earcut recorded 0.81, 0.84 and 0.83 ms
+For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.76, 0.71 and 0.66 ms and Earcut recorded 0.86, 0.82 and 0.81 ms
 
 ## Node worker batches
 
@@ -58,20 +58,20 @@ The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all th
 
 | Vertices | Rings | Direct | Earcut 3.2.5 | Triangulator 0.0.4 | Triangulator 0.0.5 | Minimum ratio |
 |---|---:|---:|---:|---:|---:|---:|
-| 3–4 | 39,163 | 39,153 | 86.5 | 42.2 | 41.8 | 1.97× |
-| 5–8 | 32,290 | 28,944 | 216.4 | 214.5 | 171.6 | 1.14× |
-| 9–12 | 17,143 | 10,698 | 502.4 | 539.1 | 462.1 | 1.04× |
-| 13–16 | 8,432 | 83 | 821.5 | 753.4 | 740.9 | 1.05× |
-| 5 | 9,345 | 9,133 | 137.1 | 96.3 | 106.0 | 1.18× |
-| 6 | 9,219 | 7,680 | 178.2 | 137.9 | 146.5 | 1.19× |
-| 7 | 6,936 | 6,307 | 224.1 | 236.7 | 169.8 | 1.28× |
-| 8 | 6,790 | 5,824 | 280.8 | 344.6 | 220.7 | 1.20× |
-| 9 | 5,176 | 4,050 | 368.6 | 424.5 | 283.3 | 1.30× |
-| 10 | 4,759 | 3,372 | 420.5 | 464.0 | 324.3 | 1.24× |
-| 11 | 3,855 | 2,108 | 502.6 | 529.5 | 436.1 | 1.11× |
-| 12 | 3,353 | 1,168 | 586.7 | 570.9 | 532.0 | 1.07× |
+| 3–4 | 39,163 | 39,153 | 84.2 | 37.9 | 36.6 | 1.76× |
+| 5–8 | 32,290 | 28,660 | 244.3 | 213.3 | 173.7 | 1.26× |
+| 9–12 | 17,143 | 10,097 | 556.5 | 517.8 | 403.5 | 1.15× |
+| 13–16 | 8,432 | 83 | 923.5 | 732.8 | 749.1 | 1.06× |
+| 5 | 9,345 | 9,133 | 147.0 | 94.7 | 100.7 | 1.30× |
+| 6 | 9,219 | 7,680 | 201.9 | 137.2 | 143.1 | 1.17× |
+| 7 | 6,936 | 6,446 | 250.9 | 248.5 | 163.9 | 1.27× |
+| 8 | 6,790 | 5,401 | 323.2 | 356.8 | 214.1 | 1.46× |
+| 9 | 5,176 | 4,150 | 422.9 | 415.6 | 281.0 | 1.32× |
+| 10 | 4,759 | 3,002 | 485.9 | 467.7 | 323.0 | 1.30× |
+| 11 | 3,855 | 2,068 | 569.7 | 515.4 | 404.6 | 1.20× |
+| 12 | 3,353 | 877 | 664.4 | 564.4 | 509.4 | 1.10× |
 
-The first four rows time mixed sizes in fixture order. The remaining rows time each size from 5 to 12 separately. The 9–12 vertex group now has 10,698 direct triangulations, up from 433 in 0.0.4. Timings include checking the geometry against cached patterns on each call. Warmups populate the cache. Each candidate stores only indices, so a later polygon with the same turn pattern still needs a separation and visibility check
+The first four rows time mixed sizes in fixture order. The remaining rows time each size from 5 to 12 separately. The 9–12 vertex group now has 10,097 direct triangulations, up from 433 in 0.0.4. Timings include selecting diagonals from the turn pattern and checking both fans against the current coordinates
 
 ## JavaScript sweep comparison
 

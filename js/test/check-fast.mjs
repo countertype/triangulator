@@ -48,7 +48,7 @@ for (const fn of [fast, standalone]) {
 }
 
 // Rotate the same two dents across the mask boundary and reverse the ring
-// to check both orientations of the cached split
+// to check both orientations of the split
 const dents = [[0, 0], [8, 0], [7, 2], [8, 4], [8, 8], [0, 8], [1, 6], [0, 4]];
 for (const points of [dents, dents.slice().reverse()]) {
     for (let i = 0; i < points.length; i++) {

@@ -88,10 +88,10 @@ Times are milliseconds per 1,000 polygons. Lower is better. We ran `npm run benc
 
 | Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.5 |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.78 | 9.29 | 1.19 | **0.08** |
-| Other single contours, 5–80 vertices | 1,000 | 0.83 | 4.11 | 5.63 | 43.03 | — | **0.71** |
-| Polygons with holes, 5–80 vertices | 1,000 | 5.11 | 11.58 | 16.84 | 149.31 | — | **1.93** |
-| All polygons, 81–512 vertices | 1,000 | 30.35 | 56.24 | 83.57 | 936.77 | — | **11.49** |
+| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.76 | 9.28 | 1.27 | **0.08** |
+| Other single contours, 5–80 vertices | 1,000 | 0.82 | 4.14 | 5.77 | 43.48 | — | **0.71** |
+| Polygons with holes, 5–80 vertices | 1,000 | 5.15 | 11.47 | 16.81 | 151.38 | — | **2.06** |
+| All polygons, 81–512 vertices | 1,000 | 30.12 | 55.44 | 83.75 | 933.83 | — | **11.40** |
 
 The [small single rings benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#small-single-rings) breaks down the timings by vertex count
 
@@ -121,7 +121,7 @@ Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, 
 
 | | minified | gzipped |
 |---|--:|--:|
-| triangulator 0.0.5 | 27,340 | 11,532 |
+| triangulator 0.0.5 | 26,946 | 11,384 |
 | earcut 3.2.5 | 7,398 | 3,149 |
 | libtess-ts 0.1.0 | 22,870 | 8,941 |
 

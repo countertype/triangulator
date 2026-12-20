@@ -86,10 +86,10 @@ Bytes with rustc 1.92.0 and default gzip compression. The standalone modules inc
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 105,969 | 39,344 |
-| `triangulator.compact.wasm` | 81,579 | 30,876 |
-| `triangulator.js` | 144,107 | 54,387 |
-| `triangulator.compact.js` | 111,587 | 43,272 |
+| `triangulator.wasm` | 107,666 | 40,247 |
+| `triangulator.compact.wasm` | 84,647 | 31,917 |
+| `triangulator.js` | 146,371 | 55,553 |
+| `triangulator.compact.js` | 115,679 | 44,652 |
 
 ## Speed
 
@@ -97,13 +97,13 @@ The benchmark compares one call per polygon, including input copies and returnin
 
 Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All Triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for Triangulator include copying coordinates into the module and returning an independent index array
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.1 | Triangulator WASM 0.0.1 |
+| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM (unreleased) | Triangulator WASM (unreleased) |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.124 | **0.069** | **0.069** | 0.114 | 0.133 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.809 | 0.589 | 0.592 | 0.481 | 0.741 | **0.457** |
-| With holes, 5–80 vertices | 1,000 | 5.193 | 1.925 | 1.914 | 2.796 | 2.310 | **1.405** |
-| All polygons, 81–512 vertices | 1,000 | 31.370 | 12.173 | 12.212 | 15.046 | 10.825 | **7.028** |
-| Full tile fixture | 119,680 | 443.636 | 123.639 | 123.008 | 190.623 | 115.946 | **80.261** |
+| Strictly convex, 5–80 vertices | 1,000 | 0.128 | **0.068** | **0.068** | 0.116 | 0.135 | 0.094 |
+| Other single rings, 5–80 vertices | 1,000 | 0.826 | 0.579 | 0.579 | 0.488 | 0.705 | **0.425** |
+| With holes, 5–80 vertices | 1,000 | 5.235 | 1.963 | 1.950 | 2.842 | 2.294 | **1.417** |
+| All polygons, 81–512 vertices | 1,000 | 30.781 | 12.100 | 12.206 | 14.546 | 10.545 | **6.824** |
+| Full tile fixture | 119,680 | 441.019 | 121.279 | 120.657 | 191.122 | 113.639 | **77.756** |
 
 ## Development
 

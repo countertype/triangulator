@@ -555,7 +555,11 @@ impl Planar {
             return Err(&[]);
         }
         self.shared = false;
-        if holes.is_empty() && n <= FAN_SIZE {
+        if holes.is_empty() && dim == 2 && (7..=12).contains(&n) {
+            if fan::short_ring(data, out) {
+                return Ok(());
+            }
+        } else if holes.is_empty() && n <= FAN_SIZE {
             let at = |i: usize| (data[i * dim], data[i * dim + 1]);
             let mut turns = Turns::default();
             let (mut a, mut b) = (at(n - 2), at(n - 1));

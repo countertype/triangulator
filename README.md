@@ -28,7 +28,7 @@ Some polygons can be triangulated just by walking around the outline. For others
 
 A simple contour with one inward corner, also called a reflex vertex, can be triangulated as a fan from that corner
 
-For a single contour with 7–12 vertices and several inward corners, the JavaScript and TypeScript implementations also try [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). They check that the diagonal separates the two sides of the contour and that each fan covers its side without folding over itself
+A single contour with 7–12 vertices and several inward corners may split into [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). The diagonal must separate the two sides of the contour, and each fan must cover its side without folding over itself. Rust and WASM try this split when the input consists of packed xy pairs
 
 The planar sweep visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
 
@@ -42,12 +42,12 @@ The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per po
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM 0.0.1 | 80.261 |
-| Triangulator WASM 0.0.1, compact | 115.946 |
-| Triangulator TS 0.0.5, compiled | 123.008 |
-| Triangulator JS 0.0.5 | 123.639 |
-| Earstrip WASM 0.5.0 | 190.623 |
-| Earcut JS 3.2.5 | 443.636 |
+| Triangulator WASM (unreleased) | 77.756 |
+| Triangulator WASM (unreleased), compact | 113.639 |
+| Triangulator TS 0.0.5, compiled | 120.657 |
+| Triangulator JS 0.0.5 | 121.279 |
+| Earstrip WASM 0.5.0 | 191.122 |
+| Earcut JS 3.2.5 | 441.019 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
