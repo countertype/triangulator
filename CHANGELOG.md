@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.4 · JavaScript and TypeScript
+
+- The crossing sweep reuses split edges to reduce runtime and memory use on self-intersecting contours
+- The optional `triangulator/batch` and `triangulator-ts/batch` entry points process independent polygons in parallel on Node.js. Each batch returns meshes in input order
+
 ## 0.0.3 · JavaScript, TypeScript and Rust
 
 ### Rust
