@@ -1,4 +1,4 @@
-//! Run the same workloads as benchmarks/bench-paths.mjs
+//! Run the four workloads from benchmarks/bench-paths.mjs and stress repeated edge splits
 //!
 //!     cargo run --release --example bench_paths
 
@@ -24,6 +24,20 @@ fn figures(min: usize, range: usize, count: usize) -> Vec<Polygon> {
         .collect()
 }
 
+fn regular(n: usize, step: usize, count: usize) -> Vec<Polygon> {
+    (0..count)
+        .map(|i| {
+            let data = (0..n)
+                .flat_map(|k| {
+                    let t = std::f64::consts::TAU * (k * step % n) as f64 / n as f64;
+                    [100. * t.cos() + i as f64, 80. * t.sin()]
+                })
+                .collect();
+            Polygon { data, holes: vec![], evenodd: 0., nonzero: 0. }
+        })
+        .collect()
+}
+
 fn main() {
     let tiles = common::read("tiles.bin");
     let scaled = tiles
@@ -31,11 +45,19 @@ fn main() {
         .filter(|p| p.data.len() > 256)
         .map(|p| Polygon { data: p.data.iter().map(|x| x * 0.123).collect(), holes: p.holes.clone(), evenodd: 0., nonzero: 0. })
         .collect();
+    let dense = common::read("cases.bin")
+        .into_iter()
+        .filter(|p| p.holes.is_empty() && (100..=300).contains(&(p.data.len() / 2)))
+        .take(35)
+        .collect();
     let groups = [
         ("Figure eights 16–128", figures(16, 113, 3000)),
         ("Figure eights 129–368", figures(129, 240, 700)),
         ("Scaled tiles 129+", scaled),
         ("Original tiles", tiles),
+        ("Convex octagons", regular(8, 1, 45000)),
+        ("Single rings 100–300", dense),
+        ("Stars 127, step 61", regular(127, 61, 10)),
     ];
     let mut tri = Triangulator::new();
     let (mut out, mut added) = (vec![], vec![]);

@@ -170,3 +170,67 @@ fn crossing_order_after_planar_decline() {
         }
     }
 }
+
+#[test]
+fn repeated_splits_on_the_same_edges() {
+    let mut t = Triangulator::new();
+    let (mut triangles, mut added) = (vec![], vec![]);
+    // Two sets of disjoint unit-width strips. Each horizontal strip crosses
+    // every vertical strip four times, forming one unit square of double coverage
+    for n in [32usize, 1, 9, 2] {
+        let mut data = vec![];
+        let length = (2 * n + 1) as f64;
+        for i in 0..n {
+            let a = (2 * i + 1) as f64;
+            let b = a + 1.;
+            data.extend([0., a, length, a, length, b, 0., b]);
+            data.extend([a, 0., b, 0., b, length, a, length]);
+        }
+        let holes: Vec<_> = (1..2 * n as u32).map(|i| 4 * i).collect();
+        for (rule, subtract) in [(Rule::EvenOdd, 2.), (Rule::NonZero, 1.)] {
+            assert!(t.triangulate(&data, &holes, 2, rule, &mut triangles, &mut added));
+            assert_eq!(added.len(), 8 * n * n);
+            let coords = [data.as_slice(), added.as_slice()].concat();
+            let p = |i: u32| (coords[2 * i as usize], coords[2 * i as usize + 1]);
+            let mut area = 0.;
+            for tri in triangles.chunks_exact(3) {
+                let ((ax, ay), (bx, by), (cx, cy)) = (p(tri[0]), p(tri[1]), p(tri[2]));
+                area += ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)).abs() / 2.;
+            }
+            assert_eq!(area, 2. * length * n as f64 - subtract * (n * n) as f64);
+        }
+    }
+}
+
+#[test]
+fn convex_stride_matches_repeated_ear_removal() {
+    let mut t = Triangulator::new();
+    let (mut triangles, mut added) = (vec![], vec![]);
+    for n in [5u32, 6, 7, 8, 129, 255, 256, 257] {
+        let data: Vec<_> = (0..n).flat_map(|i| {
+            let a = std::f64::consts::TAU * i as f64 / n as f64;
+            [a.cos(), a.sin()]
+        }).collect();
+        assert!(t.triangulate(&data, &[], 2, Rule::NonZero, &mut triangles, &mut added));
+        let mut ring: Vec<_> = (0..n).collect();
+        let mut expected = vec![];
+        while ring.len() > 2 {
+            for i in (1..ring.len()).step_by(2) {
+                expected.extend([ring[i - 1], ring[i], ring[(i + 1) % ring.len()]]);
+            }
+            ring = ring.into_iter().step_by(2).collect();
+        }
+        assert_eq!(triangles, expected);
+        assert!(added.is_empty());
+    }
+}
+
+#[test]
+fn nearly_collinear_crossings() {
+    // Rounding the intersection can put it on an adjacent edge
+    let data = [9., 9.000000000014, 20., 20.000000000021, 10., 10.000000000022,
+                3., 3.000000000022, 18., 18.00000000001, 8., 8.000000000018];
+    let (triangles, added) = triangulator::triangulate(&data, &[], 2, Rule::EvenOdd).unwrap();
+    assert_eq!(added.len(), 2);
+    assert_eq!(triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
+}
