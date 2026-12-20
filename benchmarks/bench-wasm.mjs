@@ -5,6 +5,7 @@ import earcut from '../fixtures/earcut/earcut.js';
 import {readTilesFixture} from '../fixtures/index.mjs';
 import {trianglesArea} from '../fixtures/areas.mjs';
 import js from '../js/src/index.js';
+import ts from '../ts/dist/index.js';
 import wasm from '../wasm/dist/triangulator.js';
 import compact from '../wasm/dist/triangulator.compact.js';
 import {groupTiles, polygonArea, sample} from './sample.mjs';
@@ -14,6 +15,7 @@ const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.re
 const methods = [
     ['Earcut JS', d => earcut(d.vertices, d.holes, 2)],
     ['Triangulator JS', d => js(d.vertices, d.holes, 2, 'evenodd').triangles],
+    ['Triangulator TS', d => ts(d.vertices, d.holes, 2, 'evenodd').triangles],
     ['Earstrip WASM', d => earstrip(d.vertices, d.holes, 2)],
     ['Compact WASM', d => compact(d.vertices, d.holes, 2, 'evenodd').triangles],
     ['Triangulator WASM', d => wasm(d.vertices, d.holes, 2, 'evenodd').triangles]

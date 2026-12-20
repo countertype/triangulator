@@ -90,6 +90,20 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 [Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
 
+## Speed
+
+Run `npm run bench:wasm` from the repository root with the Rust `wasm32-unknown-unknown` target installed. The compiled TypeScript package and the JavaScript package process the same flat arrays under even-odd fill. Each column shows median milliseconds for the whole group on Node 25.5.0 (V8 14.1), with four warmups and 15 measured passes
+
+| Group | Count | JavaScript 0.0.4 | TypeScript 0.0.4 |
+|---|--:|--:|--:|
+| Strictly convex, 5–80 vertices | 1,000 | 0.065 | 0.066 |
+| Other single rings, 5–80 vertices | 1,000 | 0.647 | 0.643 |
+| With holes, 5–80 vertices | 1,000 | 1.968 | 1.977 |
+| All polygons, 81–512 vertices | 1,000 | 12.575 | 12.261 |
+| Full tile fixture | 119,680 | 124.192 | 124.222 |
+
+The first four groups exclude repeated coordinates. The last row times all map polygons in fixture order. See the [full comparison](https://github.com/countertype/triangulator/blob/main/wasm/README.md#speed) for the WebAssembly builds and other libraries
+
 ## Development
 
 From the monorepo root, run
