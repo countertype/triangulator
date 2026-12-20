@@ -80,27 +80,35 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-### JavaScript libraries on a common sample
+### Standard polygon triangulation
 
-The benchmark samples 4,000 polygons from a fixture of 119,680 map tile polygons. Each library starts with the same flat coordinates and hole indices. Timings include converting the input to the library’s format and collecting flat triangle indices
+Node 25.5.0, V8 14.1 on an Apple M2 Max. Timings include input conversion and collection of indices. Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 
-Times are milliseconds per 1,000 polygons. Lower is better. We ran `npm run bench` in three fresh Node 25.5.0 processes (V8 14.1). Each process recorded the best of 15 passes after two warmups. Each cell shows the median of those three results
+| Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
+|---|---:|---:|---:|---:|
+| triangulator JS | 0.151 | 0.795 | 2.028 | 12.498 |
+| triangulator TS | 0.136 | 0.737 | 2.016 | 12.130 |
+| Earcut | 0.182 | 0.856 | 5.220 | 31.291 |
+| libtess-ts | 1.774 | 4.515 | 12.086 | 57.732 |
+| Delaunator | 1.455 | — | — | — |
 
-| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.5 |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.76 | 9.28 | 1.27 | **0.08** |
-| Other single contours, 5–80 vertices | 1,000 | 0.82 | 4.14 | 5.77 | 43.48 | — | **0.71** |
-| Polygons with holes, 5–80 vertices | 1,000 | 5.15 | 11.47 | 16.81 | 151.38 | — | **2.06** |
-| All polygons, 81–512 vertices | 1,000 | 30.12 | 55.44 | 83.75 | 933.83 | — | **11.40** |
+### CDT and refinement
 
-The [small single rings benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#small-single-rings) breaks down the timings by vertex count
+The triangulator JS and TS packages do not export CDT. The `+ refine` rows include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
 
-After excluding polygons with repeated coordinates, the benchmark selects 1,000 evenly spaced entries per group in fixture order. Before timing, it checks that all indices are in bounds and the total triangle area matches the polygon area minus its holes
+| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+|---|---:|---:|---:|---:|
+| triangulator JS + refine | 0.342 | 1.779 | 4.715 | 9.595 |
+| triangulator TS + refine | 0.317 | 1.886 | 4.353 | 9.522 |
+| Earcut + refine | 0.382 | 1.794 | 6.770 | 15.956 |
+| Delaunator + Constrainautor | 1.670 | 5.698 | 13.391 | 27.861 |
+| poly2tri | 1.841 | 5.387 | 13.810 | 28.060 |
+| cdt2d | 8.690 | 37.624 | 111.528 | 288.737 |
+| Delaunator | 1.194 | — | — | — |
 
-- [poly2tri](https://github.com/r3mi/poly2tri.js) 1.5.0 and [cdt2d](https://github.com/mikolalysenko/cdt2d) 1.0.0
-  perform constrained Delaunay triangulation. The benchmark supplies each contour directly or as boundary edges and requests interior triangles. It measures time without scoring triangle quality
-- [Delaunator](https://github.com/mapbox/delaunator) 5.0.1 triangulates a point set up to its convex hull. Only the strictly convex group guarantees the same filled region without boundary constraints. A dash means the library was excluded from that group
-- [earcut](https://github.com/mapbox/earcut) 3.2.5 uses ear clipping. [libtess-ts](https://github.com/countertype/libtess-ts) 0.1.0 uses a sweep and also handles self-intersections
+See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
+
+The [small ring comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#small-single-rings) breaks down timings by vertex count
 
 ### Input that crosses itself
 
@@ -113,11 +121,11 @@ This separate benchmark uses 20,000 random polygons, most of which cross themsel
 | 13 or more | even-odd | 1,653 | 750.1 | **265.6** |
 | 13 or more | nonzero | 1,653 | 818.9 | **256.2** |
 
-Triangulator passed all area checks under both fill rules. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
+Both fill rules passed every area check in triangulator. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 
 ### Size
 
-Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, then compressed with Node’s default gzip settings. The bundles export the default function for Triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
+Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, then compressed with Node’s default gzip settings. The bundles export the default function for triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
 
 | | minified | gzipped |
 |---|--:|--:|

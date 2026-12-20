@@ -14,11 +14,11 @@ await ready;
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.resolve('earstrip')))).version;
 const methods = [
     ['Earcut JS', d => earcut(d.vertices, d.holes, 2)],
-    ['Triangulator JS', d => js(d.vertices, d.holes, 2, 'evenodd').triangles],
-    ['Triangulator TS', d => ts(d.vertices, d.holes, 2, 'evenodd').triangles],
+    ['triangulator JS', d => js(d.vertices, d.holes, 2, 'evenodd').triangles],
+    ['triangulator TS', d => ts(d.vertices, d.holes, 2, 'evenodd').triangles],
     ['Earstrip WASM', d => earstrip(d.vertices, d.holes, 2)],
     ['Compact WASM', d => compact(d.vertices, d.holes, 2, 'evenodd').triangles],
-    ['Triangulator WASM', d => wasm(d.vertices, d.holes, 2, 'evenodd').triangles]
+    ['triangulator WASM', d => wasm(d.vertices, d.holes, 2, 'evenodd').triangles]
 ];
 
 const tiles = readTilesFixture();

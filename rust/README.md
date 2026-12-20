@@ -96,14 +96,41 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
+### Matched samples
+
+Apple M2 Max, rustc 1.92.0, one thread. Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
+
+#### Standard
+
+| Method | Convex (1,000) | Other rings (1,000) | Holes (999) | Large (990) |
+|---|---:|---:|---:|---:|
+| triangulator | 0.051 | 0.284 | 0.989 | 4.802 |
+| earcut | 0.085 | 0.724 | 4.148 | 14.663 |
+| earcutr | 0.351 | 1.321 | 5.942 | 32.858 |
+| lyon_tessellation | 0.407 | 1.334 | 4.206 | 19.386 |
+| i_triangle | 0.059 | 0.823 | 2.787 | 11.726 |
+
+#### CDT and refinement
+
+| Method | Convex (1,000) | Other rings (995) | Holes (935) | Large (897) |
+|---|---:|---:|---:|---:|
+| triangulator CDT | 0.217 | 0.656 | 2.032 | 9.663 |
+| earcut + refine | 0.221 | 1.163 | 5.511 | 20.812 |
+| earcutr + refine | 0.495 | 1.799 | 7.589 | 37.041 |
+| Spade | 2.114 | 5.733 | 14.031 | 61.413 |
+| i_triangle | 0.239 | 1.534 | 4.791 | 20.189 |
+| cdt | 2.639 | 6.267 | 13.560 | 50.875 |
+
+Both refinement rows use earcut’s refiner. i_triangle runs with prepared inputs and its earcut option enabled. See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
+
 ### Native CDT
 
 The unreleased Rust implementation and five comparison paths processed the same 117,005 map polygons. Times are milliseconds for the complete set on an Apple M2 Max with rustc 1.92.0. The table uses the median of three runs. Each run rotates method order over four warmups and nine timed passes and reports the median
 
 | Method | Milliseconds |
 |---|---:|
-| Triangulator CDT | **67.322** |
-| Triangulator + earcut refiner | 85.722 |
+| triangulator CDT | **67.322** |
+| triangulator + earcut refiner | 85.722 |
 | earcut 0.4.12 + earcut refiner | 133.691 |
 | iTriangle 0.53.0, prepared input with earcut enabled | 148.499 |
 | iTriangle 0.53.0, prepared input | 164.913 |
@@ -111,11 +138,11 @@ The unreleased Rust implementation and five comparison paths processed the same 
 
 All iTriangle runs enable Delaunay triangulation. Input conversion happens before timing. Each method reuses its buffers. The benchmark checks triangle count, area, edge pairing, boundary segments and local Delaunay legality with integer arithmetic before timing
 
-Of 117,338 polygons with distinct coordinates, Triangulator CDT passed every check. The triangle count differed from the count for an unsimplified boundary on 268 inputs for earcut and 76 for iTriangle with validation. Timings exclude the union of those inputs
+Of 117,338 polygons with distinct coordinates, triangulator CDT passed every check. The triangle count differed from the count for an unsimplified boundary on 268 inputs for earcut and 76 for iTriangle with validation. Timings exclude the union of those inputs
 
 ### Standard triangulation
 
-The following measurements use [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) (commit `78bc368`) on an Apple M2 Max with rustc 1.92.0
+The Rust table uses the current source on an Apple M2 Max with rustc 1.92.0. The separate native C++ comparison uses [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) at commit `78bc368`
 
 The tile comparisons group 119,680 map polygons by vertex count and presence of holes. Each library reuses working memory and output buffers and receives inputs in its own format. Times are milliseconds per group, best of 15 runs. Lower is better
 
@@ -123,19 +150,19 @@ The Rust and C++ comparisons run separately. Each total sums the best time for e
 
 ### Rust libraries
 
-| Polygons | Count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | triangulator 0.0.4 | vs next best |
+| Polygons | Count | earcut | libtess | lyon | iTriangle | iTriangle, unchecked | triangulator | vs next best |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| 3–4 vertices | 39,163 | 1.14 | 10.75 | 8.43 | 13.20 | 10.89 | **0.58** | 1.97x |
-| 5–8 | 32,290 | 3.08 | 15.77 | 14.98 | 19.98 | 14.19 | **2.72** | 1.13x |
-| 9–12 | 17,143 | 4.43 | 13.72 | 15.20 | 18.31 | 11.45 | **3.60** | 1.23x |
-| 13–16 | 8,432 | 4.44 | 9.62 | 11.37 | 13.18 | 8.10 | **2.45** | 1.82x |
-| 17–24 | 7,563 | 6.84 | 12.23 | 14.93 | 18.05 | 10.54 | **3.44** | 1.99x |
-| 25–40 | 4,545 | 8.43 | 11.71 | 15.07 | 18.02 | 10.03 | **3.29** | 2.56x |
-| 41–80 | 1,918 | 9.17 | 8.78 | 11.47 | 14.44 | 7.73 | **2.46** | 3.14x |
-| 81 and more | 485 | 4.19 | 5.10 | 7.26 | 8.69 | 4.63 | **1.67** | 2.51x |
-| with holes, up to 80 | 6,265 | 27.46 | 21.10 | 26.45 | 45.32 | 18.40 | **5.83** | 3.15x |
-| with holes, 81 and more | 1,876 | 152.95 | 74.09 | 104.69 | 180.39 | 63.40 | **20.75** | 3.06x |
-| **all** | 119,680 | 222.13 | 182.86 | 229.84 | 349.57 | 159.36 | **46.79** | 3.41x |
+| 3–4 vertices | 39,163 | 1.12 | 10.66 | 8.23 | 13.54 | 11.64 | **0.56** | 1.98× |
+| 5–8 | 32,290 | 3.07 | 15.68 | 15.07 | 19.88 | 14.16 | **2.34** | 1.31× |
+| 9–12 | 17,143 | 4.58 | 13.95 | 15.42 | 18.77 | 11.97 | **3.42** | 1.34× |
+| 13–16 | 8,432 | 4.38 | 9.65 | 11.11 | 13.23 | 8.12 | **2.51** | 1.74× |
+| 17–24 | 7,563 | 6.80 | 12.26 | 14.57 | 17.79 | 10.55 | **3.33** | 2.04× |
+| 25–40 | 4,545 | 8.76 | 11.83 | 14.71 | 17.69 | 9.92 | **3.21** | 2.73× |
+| 41–80 | 1,918 | 9.20 | 8.74 | 11.26 | 14.13 | 7.48 | **2.64** | 2.83× |
+| 81 and more | 485 | 4.15 | 5.01 | 7.26 | 8.70 | 4.65 | **1.69** | 2.45× |
+| with holes, up to 80 | 6,265 | 27.61 | 21.42 | 26.29 | 45.11 | 18.13 | **5.83** | 3.11× |
+| with holes, 81 and more | 1,876 | 151.25 | 74.46 | 104.47 | 180.49 | 63.50 | **21.15** | 3.00× |
+| **all** | 119,680 | 220.91 | 183.66 | 228.39 | 349.34 | 160.13 | **46.70** | 3.43× |
 
 #### Libraries and versions
 
@@ -146,7 +173,7 @@ The Rust and C++ comparisons run separately. Each total sums the best time for e
 | [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | sweep, `f32` coordinates | handled |
 | [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | sweep | handled |
 | i_triangle, unchecked | 0.53.0 | the same with its validation off | not handled |
-| triangulator | 0.0.4 | sweep | handled |
+| triangulator | current source | sweep | handled |
 
 ### Native C++ comparison
 
@@ -170,9 +197,9 @@ earstrip time divided by triangulator time
 
 ### Skia
 
-On 119,680 map polygons, Triangulator processed about **5.1× as many polygons per second** as Skia m124’s `GrTriangulator::PathToTriangles` with both outputs expanded to single-precision xy coordinates. This measures CPU triangulation of prepared linear paths, excluding rendering and geometry caches
+On 119,680 map polygons, triangulator processed about **5.1× as many polygons per second** as Skia m124’s `GrTriangulator::PathToTriangles` with both outputs expanded to single-precision xy coordinates. This measures CPU triangulation of prepared linear paths, excluding rendering and geometry caches
 
-| Fill rule | Skia | Triangulator expanded | Triangulator indexed |
+| Fill rule | Skia | triangulator expanded | triangulator indexed |
 |---|---:|---:|---:|
 | Even-odd | 272.53 ms | 52.91 ms | 47.30 ms |
 | Nonzero | 273.12 ms | 53.25 ms | 47.08 ms |
@@ -238,8 +265,10 @@ cargo run --example check        # check areas with and without CDT under both r
 cargo run --example check_ring   # check simplicity and area on 2,000,000 rings
 ```
 
+The [CDT regression suite](tests/fixtures/README.md) includes polygon and point-set cases adapted from Poly2Tri, cdt2d, Delaunator, Clipper2 and Earcut. Run it separately with `cargo test --test cdt`
+
 Run both examples in a debug build to enable bounds checks in the sweep
 
 ## License
 
-The library uses the [MIT license](LICENSE). The Clipper2 [regression inputs](tests/fixtures/clipper2/README.md) retain the [Boost Software License](tests/fixtures/clipper2/LICENSE). The near-cocircular Earcut fixture retains the [ISC license](tests/fixtures/earcut/LICENSE)
+The library uses the [MIT license](LICENSE). The [test fixtures](tests/fixtures/README.md) retain their upstream licenses

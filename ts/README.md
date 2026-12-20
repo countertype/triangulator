@@ -92,17 +92,33 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-Run `npm run bench:wasm` from the repository root with the Rust `wasm32-unknown-unknown` target installed. The compiled TypeScript package and the JavaScript package process the same flat arrays under even-odd fill. Each column shows median milliseconds for the whole group on Node 25.5.0 (V8 14.1), with four warmups and 15 measured passes
+### Standard polygon triangulation
 
-| Group | Count | JavaScript 0.0.5 | TypeScript 0.0.5 |
-|---|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.070 | 0.069 |
-| Other single rings, 5–80 vertices | 1,000 | 0.579 | 0.578 |
-| With holes, 5–80 vertices | 1,000 | 1.920 | 1.948 |
-| All polygons, 81–512 vertices | 1,000 | 12.436 | 12.199 |
-| Full tile fixture | 119,680 | 119.927 | 119.886 |
+Node 25.5.0, V8 14.1 on an Apple M2 Max. Timings include input conversion and collection of indices. Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 
-The first four groups exclude repeated coordinates. The last row times all map polygons in fixture order. See the [full comparison](https://github.com/countertype/triangulator/blob/main/wasm/README.md#speed) for the WebAssembly builds and other libraries
+| Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
+|---|---:|---:|---:|---:|
+| triangulator JS | 0.151 | 0.795 | 2.028 | 12.498 |
+| triangulator TS | 0.136 | 0.737 | 2.016 | 12.130 |
+| Earcut | 0.182 | 0.856 | 5.220 | 31.291 |
+| libtess-ts | 1.774 | 4.515 | 12.086 | 57.732 |
+| Delaunator | 1.455 | — | — | — |
+
+### CDT and refinement
+
+The triangulator JS and TS packages do not export CDT. The `+ refine` rows include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
+
+| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+|---|---:|---:|---:|---:|
+| triangulator JS + refine | 0.342 | 1.779 | 4.715 | 9.595 |
+| triangulator TS + refine | 0.317 | 1.886 | 4.353 | 9.522 |
+| Earcut + refine | 0.382 | 1.794 | 6.770 | 15.956 |
+| Delaunator + Constrainautor | 1.670 | 5.698 | 13.391 | 27.861 |
+| poly2tri | 1.841 | 5.387 | 13.810 | 28.060 |
+| cdt2d | 8.690 | 37.624 | 111.528 | 288.737 |
+| Delaunator | 1.194 | — | — | — |
+
+See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
 
 ## Development
 

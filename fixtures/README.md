@@ -18,3 +18,5 @@ It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENS
   result as a practical reference
 
 For the Skia comparison, run `node fixtures/export-cases.mjs 30000 --f32` from the repository root. This rounds each coordinate to the nearest single-precision value before computing reference areas. The files in `rust/target/skia/` use the same binary format as the native fixtures and leave the original files intact
+
+The [native CDT fixtures](../rust/tests/fixtures/README.md) include upstream regression data and canonical triangle sets. Run `node fixtures/check-cdt.mjs` from the root after `npm ci` to check the reference meshes against cdt2d and Delaunator

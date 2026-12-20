@@ -1,6 +1,6 @@
 # triangulator
 
-Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. Triangulator handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
+Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. It handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-The number of vertices and the turns along the outline determine whether Triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
+The number of vertices and the turns along the outline determine whether triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
 
 In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
@@ -42,18 +42,20 @@ The unreleased Rust API offers `polygon.cdt()` alongside `polygon.triangulate()`
 
 ## Performance
 
+The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for native Rust and V8. Each table gives the number of polygons that passed the checks for every method in that comparison
+
 The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM 0.0.2 | 77.418 |
-| Triangulator WASM 0.0.2, compact | 112.556 |
-| Triangulator TS 0.0.5, compiled | 119.886 |
-| Triangulator JS 0.0.5 | 119.927 |
+| triangulator WASM 0.0.2 | 77.418 |
+| triangulator WASM 0.0.2, compact | 112.556 |
+| triangulator TS 0.0.5, compiled | 119.886 |
+| triangulator JS 0.0.5 | 119.927 |
 | Earstrip WASM 0.5.0 | 189.717 |
 | Earcut JS 3.2.5 | 441.216 |
 
-[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 
@@ -102,11 +104,19 @@ The planar sweep checks the order of neighboring edges. The crossing sweep queue
 
 ### Self-intersections and fill rules
 
-Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how Triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
+Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
 
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
 - [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
+### Delaunay edge legalization
+
+The planar sweep carries a neighboring triangle index along each unfinished edge. This gives the legalization pass its starting edges without rebuilding adjacency. [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. Here we defer flips until the sweep ends, so a flip cannot invalidate an unfinished chain
+
+- [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) describes diagonal flips. [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) informed the use of flat triangle indices, paired edges and a stack of pending checks
+- [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) inspired the separation of triangulation and legalization, local propagation after a flip and the use of coordinate bounds to choose arithmetic precision. The CPU implementation works directly with the supplied coordinates on the CPU
+- [Shewchuk (1997)](https://doi.org/10.1007/PL00009321) describes how to use a floating-point error bound to decide when a geometric predicate needs more precision. The Rust CDT implementation also draws on [Trueform’s predicate selection](https://github.com/polydera/trueform/blob/9c39e59e9ded5a0c5941026930601a882f99aefe/include/trueform/topology/cdt/build_delaunay_topology.hpp). For uncertain signs it sums the determinant terms exactly using the binary representation of each coordinate
+
 ## License
 
-[MIT](LICENSE). The [Earcut fixtures and benchmark code](fixtures/README.md) retain their ISC license. The [Clipper2 regression inputs](rust/tests/fixtures/clipper2/README.md) retain their Boost Software License
+[MIT](LICENSE). The [Earcut fixtures and benchmark code](fixtures/README.md) retain their ISC license. See [LICENSE_THIRD_PARTY](LICENSE_THIRD_PARTY) for the test and benchmark notices

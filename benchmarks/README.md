@@ -1,12 +1,14 @@
 # Benchmarks
 
+[Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
+
 ## V8 comparison
 
 Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packages with both WebAssembly profiles, Earcut and Earstrip. Install the Rust target with `rustup target add wasm32-unknown-unknown` first
 
-Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All Triangulator variants use even-odd fill
+Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All triangulator variants use even-odd fill
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | Triangulator WASM 0.0.2 |
+| Group | Count | Earcut JS 3.2.5 | triangulator JS 0.0.5 | triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | triangulator WASM 0.0.2 |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
 | Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
@@ -14,9 +16,7 @@ Times are median milliseconds for a complete pass over each group on Node 25.5.0
 | All polygons, 81–512 vertices | 1,000 | 31.064 | 12.436 | 12.199 | 14.919 | 10.438 | **6.855** |
 | Full tile fixture | 119,680 | 441.216 | 119.927 | 119.886 | 189.717 | 112.556 | **77.418** |
 
-The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [JavaScript library comparison](../js/README.md#speed) uses the same samples with different warmup and timing settings. The [native comparisons](../rust/README.md#speed) reuse output buffers and sum per-group minima for the tile totals
-
-For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.76, 0.71 and 0.66 ms and Earcut recorded 0.86, 0.82 and 0.81 ms
+The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [matched V8 comparison](peers/README.md#standard-triangulation-on-v8) uses the same initial samples, nine timed passes and additional libraries. The Rust and V8 groups can differ after validation
 
 ## Native constrained Delaunay triangulation
 
@@ -64,9 +64,9 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 
 Run `node benchmarks/bench-small.mjs` to measure every single ring in the tile fixture through 16 vertices. An optional path to an earlier `js/src/index.js` adds a column for that version. The `direct` column counts rings that finish in `fan.js`. Each method returns an index array and its triangle area is checked before timing
 
-The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to Triangulator 0.0.5 time within any one process
+The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to triangulator 0.0.5 time within any one process
 
-| Vertices | Rings | Direct | Earcut 3.2.5 | Triangulator 0.0.4 | Triangulator 0.0.5 | Minimum ratio |
+| Vertices | Rings | Direct | Earcut 3.2.5 | triangulator 0.0.4 | triangulator 0.0.5 | Minimum ratio |
 |---|---:|---:|---:|---:|---:|---:|
 | 3–4 | 39,163 | 39,153 | 84.2 | 37.9 | 36.6 | 1.76× |
 | 5–8 | 32,290 | 28,660 | 244.3 | 213.3 | 173.7 | 1.26× |
@@ -110,6 +110,9 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 
 | Command | Workload |
 | --- | --- |
+| `npm run bench:peers:web` | JavaScript, compiled TypeScript and WASM, standard and refined. Install the [optional benchmark packages](peers/README.md#reproducing-the-comparison) first |
+| `npm run bench:peers:rust` | Native Rust, standard and constrained Delaunay |
+| `node fixtures/check-cdt.mjs` | Rebuild the cdt2d reference meshes in memory and verify Delaunator on a convex sample |
 | `npm run bench` | JavaScript libraries on four groups of 1,000 polygons |
 | `npm run bench:crossing` | JS and libtess-ts on 20,000 random contours under each rule |
 | `node benchmarks/bench-vs-earcut.mjs` | JS and Earcut on the full tile fixture |

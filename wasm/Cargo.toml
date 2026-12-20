@@ -8,6 +8,10 @@ license = "MIT"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# The benchmark builds a separate binary in target/peers
+bench-cdt = []
+
 [dependencies]
 triangulator = { path = "../rust" }
 

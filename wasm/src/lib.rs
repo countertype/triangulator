@@ -3,15 +3,14 @@
 //! result before any of the buffers can move again
 
 use std::cell::RefCell;
-use triangulator::{Rule, Triangulator};
+use triangulator::{Mesh, Polygon, Rule, Triangulator};
 
 #[derive(Default)]
 struct Workspace {
     engine: Triangulator,
     coordinates: Vec<f64>,
     holes: Vec<u32>,
-    indices: Vec<u32>,
-    added: Vec<f64>,
+    mesh: Mesh,
     // Input addresses, then output address and length pairs in elements
     layout: [u32; 6],
 }
@@ -47,13 +46,19 @@ pub extern "C" fn run(coordinates: usize, holes: usize, dim: usize, even_odd: bo
         let Some(data) = w.coordinates.get(..coordinates) else { return false };
         let Some(starts) = w.holes.get(..holes) else { return false };
         let rule = if even_odd { Rule::EvenOdd } else { Rule::NonZero };
-        if !w.engine.triangulate(data, starts, dim, rule, &mut w.indices, &mut w.added) {
+        let polygon = Polygon { data, hole_indices: starts, dim, rule };
+        let ok = if cfg!(feature = "bench-cdt") {
+            w.engine.cdt_into(polygon, &mut w.mesh)
+        } else {
+            w.engine.triangulate_into(polygon, &mut w.mesh)
+        };
+        if !ok {
             return false;
         }
-        w.layout[2] = w.indices.as_ptr() as u32;
-        w.layout[3] = w.indices.len() as u32;
-        w.layout[4] = w.added.as_ptr() as u32;
-        w.layout[5] = w.added.len() as u32;
+        w.layout[2] = w.mesh.triangles.as_ptr() as u32;
+        w.layout[3] = w.mesh.triangles.len() as u32;
+        w.layout[4] = w.mesh.added.as_ptr() as u32;
+        w.layout[5] = w.mesh.added.len() as u32;
         true
     })
 }

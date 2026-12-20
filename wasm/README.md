@@ -1,6 +1,6 @@
 # triangulator-wasm
 
-Polygon triangulation for browsers and Node.js, compiled from [Triangulator’s Rust implementation](https://github.com/countertype/triangulator/tree/main/rust). Supports holes, shared vertices, overlaps and self-intersections. Both builds use WebAssembly SIMD and have zero runtime dependencies
+Polygon triangulation for browsers and Node.js, compiled from [triangulator’s Rust implementation](https://github.com/countertype/triangulator/tree/main/rust). Supports holes, shared vertices, overlaps and self-intersections. Both builds use WebAssembly SIMD and have zero runtime dependencies
 
 ```sh
 npm install triangulator-wasm
@@ -95,15 +95,31 @@ Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalon
 
 The benchmark compares one call per polygon, including input copies and returning owned triangle lists. It checks indices and filled area before timing. It excludes module initialization, strip output and batching
 
-Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All Triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for Triangulator include copying coordinates into the module and returning an independent index array
+Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for triangulator include copying coordinates into the module and returning an independent index array
 
-| Group | Count | Earcut JS 3.2.5 | Triangulator JS 0.0.5 | Triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | Triangulator WASM 0.0.2 |
+| Group | Count | Earcut JS 3.2.5 | triangulator JS 0.0.5 | triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | triangulator WASM 0.0.2 |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
 | Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
 | With holes, 5–80 vertices | 1,000 | 5.244 | 1.920 | 1.948 | 2.837 | 2.354 | **1.460** |
 | All polygons, 81–512 vertices | 1,000 | 31.064 | 12.436 | 12.199 | 14.919 | 10.438 | **6.855** |
 | Full tile fixture | 119,680 | 441.216 | 119.927 | 119.886 | 189.717 | 112.556 | **77.418** |
+
+### CDT and refinement
+
+The two triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT. The Earstrip row includes Earcut’s JavaScript refinement pass
+
+Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
+
+| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+|---|---:|---:|---:|---:|
+| triangulator WASM CDT | 0.347 | 0.949 | 2.316 | 4.881 |
+| triangulator WASM compact CDT | 0.418 | 1.224 | 3.303 | 6.950 |
+| Earstrip + refine | 0.365 | 1.584 | 5.355 | 10.453 |
+| Triangle WASM | 3.073 | 6.870 | 15.010 | 29.120 |
+| Trueform WASM | 25.130 | 38.923 | 57.629 | 73.537 |
+
+See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
 
 ## Development
 

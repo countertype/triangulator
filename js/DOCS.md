@@ -1,4 +1,4 @@
-# How Triangulator works
+# How triangulator works
 
 The sweep maintains a boundary chain for each filled interval on the scanline. At a vertex, an interval can open, split, merge or close. Each change gives the sweep a chance to cut triangles from the ends of the chain
 
@@ -202,6 +202,8 @@ The fan check takes linear time. A planar sweep can spend quadratic time walking
 ### Choosing diagonals
 
 In the larger planar sweep, a newly formed triangle may share an edge with the last triangle from the preceding push. If the pair forms a convex quadrilateral, an in-circle test chooses the locally Delaunay diagonal. The change affects just those two triangles. The algorithm makes no global guarantee about minimum angles, and a narrow part of the input can still produce thin triangles
+
+The JavaScript and TypeScript sweeps use binary64 orientation and in-circle tests. The Rust CDT path uses a separate [adaptive sign test](https://github.com/countertype/triangulator#delaunay-edge-legalization). A benchmark that calls Earcut’s `refine` on a JavaScript or TypeScript mesh uses Earcut’s predicates for that additional pass
 
 ### Rounding and pending crossings
 

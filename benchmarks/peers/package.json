@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "dependencies": {
+    "@kninnug/constrainautor": "^4.1.0",
+    "@polydera/trueform": "^0.10.10",
+    "robust-predicates": "3.0.3",
+    "triangle-wasm": "^1.0.0"
+  }
+}

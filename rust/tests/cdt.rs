@@ -415,3 +415,6 @@ fn overlap_cancellation_and_workspace_recovery() {
         }
     }
 }
+
+#[path = "cdt/datasets.rs"]
+mod datasets;

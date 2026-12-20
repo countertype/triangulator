@@ -17,6 +17,8 @@
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",
     "bench:batch": "node benchmarks/bench-batch.mjs",
     "bench:skia": "sh rust/tools/bench-skia.sh",
+    "bench:peers:web": "npm run build -w ts && npm run build:wasm && npm run build:cdt-bench -w wasm && node benchmarks/peers/web.mjs",
+    "bench:peers:rust": "npm run fixtures && node benchmarks/export-sample.mjs && cd rust && cargo run --release --manifest-path comparisons/Cargo.toml --features peers --example bench_peers",
     "bench:rust": "npm run fixtures && cd rust && cargo run --release --example bench_lean"
   },
   "devDependencies": {
