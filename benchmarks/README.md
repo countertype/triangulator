@@ -50,6 +50,29 @@ The first four rows below use the same workloads in JS 0.0.4 and Rust 0.0.4. Bot
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
 
+## Small single rings
+
+Run `node benchmarks/bench-small.mjs` to measure every single ring in the tile fixture through 16 vertices. An optional path to an earlier `js/src/index.js` adds a column for that version. The `direct` column counts rings that finish in `fan.js`. Each method returns an index array and its triangle area is checked before timing
+
+The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to current JS time within any one process
+
+| Vertices | Rings | Direct | Earcut 3.2.5 | Triangulator 0.0.4 | Current JS | Minimum ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| 3–4 | 39,163 | 39,153 | 86.5 | 42.2 | 41.8 | 1.97× |
+| 5–8 | 32,290 | 28,944 | 216.4 | 214.5 | 171.6 | 1.14× |
+| 9–12 | 17,143 | 10,698 | 502.4 | 539.1 | 462.1 | 1.04× |
+| 13–16 | 8,432 | 83 | 821.5 | 753.4 | 740.9 | 1.05× |
+| 5 | 9,345 | 9,133 | 137.1 | 96.3 | 106.0 | 1.18× |
+| 6 | 9,219 | 7,680 | 178.2 | 137.9 | 146.5 | 1.19× |
+| 7 | 6,936 | 6,307 | 224.1 | 236.7 | 169.8 | 1.28× |
+| 8 | 6,790 | 5,824 | 280.8 | 344.6 | 220.7 | 1.20× |
+| 9 | 5,176 | 4,050 | 368.6 | 424.5 | 283.3 | 1.30× |
+| 10 | 4,759 | 3,372 | 420.5 | 464.0 | 324.3 | 1.24× |
+| 11 | 3,855 | 2,108 | 502.6 | 529.5 | 436.1 | 1.11× |
+| 12 | 3,353 | 1,168 | 586.7 | 570.9 | 532.0 | 1.07× |
+
+The first four rows time mixed sizes in fixture order. The remaining rows time each size from 5 to 12 separately. The 9–12 vertex group now has 10,698 direct triangulations, up from 433 in 0.0.4. Timings include checking the geometry against cached patterns on each call. Warmups populate the cache. Each candidate stores only indices, so a later polygon with the same turn pattern still needs a separation and visibility check
+
 ## JavaScript sweep comparison
 
 Run `node benchmarks/bench-sweeps.mjs` from the root, or `node benchmarks/evaluate-fast.mjs` to benchmark before running the JavaScript tests

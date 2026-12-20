@@ -6,6 +6,7 @@ import baseline from '../../benchmarks/baseline/index.mjs';
 import {SIZE, fixedOrder} from '../src/planar-fixed.js';
 import planar, {planarOrder} from '../src/planar.js';
 import crossing from '../src/crossing.js';
+import fan from '../src/fan.js';
 import {default as fast, adaptive} from '../src/index.js';
 
 // The standalone file is a local build artifact. Always test a fresh copy
@@ -45,6 +46,34 @@ for (const fn of [fast, standalone]) {
         }
     }
 }
+
+// Rotate the same two dents across the mask boundary and reverse the ring
+// to check both orientations of the cached split
+const dents = [[0, 0], [8, 0], [7, 2], [8, 4], [8, 8], [0, 8], [1, 6], [0, 4]];
+for (const points of [dents, dents.slice().reverse()]) {
+    for (let i = 0; i < points.length; i++) {
+        const rotated = points.slice(i).concat(points.slice(0, i));
+        const vertices = rotated.flat();
+        const indices = fan(vertices, 2);
+        assert.ok(indices);
+        assert.equal(indices.length, 18);
+        assert.equal(trianglesArea({vertices, triangles: indices}), 60);
+        for (let j = 0; j < indices.length; j += 3) {
+            const [a, b, c] = indices.slice(j, j + 3).map(v => rotated[v]);
+            assert.ok((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]));
+        }
+        const saved = indices.slice();
+        indices.fill(-1);
+        assert.deepEqual(fast(vertices).triangles, saved);
+        assert.deepEqual(standalone(vertices).triangles, saved);
+        assert.deepEqual(fan(rotated.flatMap(([x, y]) => [x, y, 42]), 3), saved);
+    }
+}
+for (let n = 7; n <= 12; n++) {
+    assert.equal(fan(ring(n, 2), 2), null);
+}
+// No tested diagonal separates the two sides of this notch
+assert.equal(fan([0, 0, 6, 0, 6, 5, 4, 5, 4, 2, 2, 2, 2, 5, 0, 5], 2), null);
 
 // Both the convex quad shortcut and the general sweep should split this diamond vertically
 const diamond = [-10, 0, 0, -1, 10, 0, 0, 1];

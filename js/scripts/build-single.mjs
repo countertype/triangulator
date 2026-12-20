@@ -47,7 +47,7 @@ const header = `// Polygon triangulation by sweep line, in one file
 //
 // The dispatcher tries fan, then either fixed or planar by size, then crossing:
 //
-//   fan        one contour with at most one reflex vertex
+//   fan        a single contour with one or two verified fans
 //   fixed      contours that may share vertices but do not cross or overlap, up to 128 vertices
 //   planar     the same, any size
 //   crossing   anything; the only one that adds vertices
