@@ -10,6 +10,8 @@ Polygon tessellation for JavaScript, TypeScript and Rust. Triangulator handles h
 
 Each package has its own version and release process. All three have zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
 
+The [WebAssembly build](wasm/README.md) runs the Rust triangulator in browsers and Node.js. Choose a standalone ES module or load the binary separately
+
 ## Fill rules
 
 Each contour closes automatically from its last vertex to its first. The fill rule determines which regions become triangles

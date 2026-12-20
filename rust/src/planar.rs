@@ -208,7 +208,8 @@ impl<const FIXED: bool> Work<'_, FIXED> {
 
     /// The end slot in chains[lo..hi] is reserved for v. Cut corners back from
     /// that end and write v only once, in the last slot that survives
-    #[inline(always)]
+    // Let the WASM optimizer share this loop across call sites
+    #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32) -> (u32, u32) {
         let d: isize = if right { 1 } else { -1 };
         let sign = d as f64;

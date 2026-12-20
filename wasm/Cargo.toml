@@ -1,0 +1,23 @@
+[package]
+name = "triangulator-wasm"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+triangulator = { path = "../rust" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true
+
+[profile.compact]
+inherits = "release"
+opt-level = "z"

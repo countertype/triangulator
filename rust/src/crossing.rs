@@ -344,7 +344,8 @@ impl Crossing {
     /// do if the one on the left ends up on the right: the lower end that comes first is on the wrong
     /// side of the other edge. `leaving` is for two edges that both leave the point, which can't cross at
     /// it again
-    #[inline(always)]
+    // Let the WASM optimizer share this test across call sites
+    #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
     fn check_crossing(&mut self, i: i32, px: f64, py: f64, leaving: bool) {
         if i < 0 || i + 1 >= self.na {
             return;

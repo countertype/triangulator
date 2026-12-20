@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {readCases, readTilesFixture, randomCases, xy} from '../fixtures/index.mjs';
+import {trianglesArea, filledArea} from '../fixtures/areas.mjs';
+import {polygonArea} from '../benchmarks/sample.mjs';
+import js from '../js/src/index.js';
+import {createTriangulator} from './index.js';
+import triangulate from './dist/triangulator.js';
+import compact from './dist/triangulator.compact.js';
+
+const bytes = readFileSync(new URL('./dist/triangulator.wasm', import.meta.url));
+const module = new WebAssembly.Module(bytes);
+assert.deepEqual(WebAssembly.Module.imports(module), []);
+const raw = createTriangulator(module);
+const bow = new Float32Array([0, 0, 7, 4, 4, 8, 0, 4, 9, 4, 0, 10]);
+const expected = [...bow, 2, 2, 0];
+const first = triangulate(bow, [], 3);
+assert.deepEqual([...first.vertices], expected);
+assert.deepEqual(raw(bow, [], 3), first);
+assert.deepEqual(createTriangulator(bytes)(bow, [], 3), first);
+const saved = first.triangles.slice();
+assert.equal(triangulate([1, 0, 0, 2]), null);
+assert.equal(triangulate([0, 0, 1, 0, NaN, 1]), null);
+assert.equal(triangulate(bow, null, 0), null);
+assert.equal(triangulate(bow, [-1]), null);
+assert.equal(triangulate([0, 0, 1, 0, 0, 1, 9]), null);
+
+// Force memory growth in both the input and output workspaces
+const circle = new Float64Array(200000);
+for (let i = 0; i < circle.length; i += 2) {
+    const a = 2 * Math.PI * i / circle.length;
+    circle[i] = Math.cos(a);
+    circle[i + 1] = Math.sin(a);
+}
+const large = triangulate(circle);
+assert.equal(large.vertices, circle);
+assert.equal(large.triangles.length, 3 * (circle.length / 2 - 2));
+assert.deepEqual(triangulate(bow, [], 3), first);
+assert.deepEqual([...first.vertices], expected);
+assert.deepEqual(first.triangles, saved);
+
+const tiles = readTilesFixture();
+for (const rule of ['nonzero', 'evenodd']) {
+    let count = 0;
+    function check(vertices, holes, area) {
+        const mesh = triangulate(vertices, holes, 2, rule);
+        assert.ok(mesh);
+        assert.deepEqual(compact(vertices, holes, 2, rule), mesh);
+        assert.equal(mesh.triangles.length % 3, 0);
+        assert.ok(mesh.triangles.every(i => 2 * i < mesh.vertices.length));
+        assert.ok(Math.abs(trianglesArea(mesh) - area) <= 1e-7 * Math.max(1, area));
+        count++;
+    }
+    for (const d of tiles) check(d.vertices, d.holes, polygonArea(d));
+    for (const d of readCases()) {
+        const data = xy(d), ref = js(data, d.holes, 2, rule);
+        if (ref) check(data, d.holes, trianglesArea(ref));
+        else assert.equal(triangulate(data, d.holes, 2, rule), null);
+    }
+    for (const {vertices, holes} of randomCases(2000)) {
+        check(vertices, holes, filledArea(vertices, holes, rule));
+    }
+    const rings = [0, 0, 8, 0, 8, 8, 0, 8, 2, 2, 6, 2, 6, 6, 2, 6];
+    check(rings, new Uint32Array([4]), rule === 'nonzero' ? 64 : 48);
+    console.log(rule, count, 'area and index checks passed');
+}
