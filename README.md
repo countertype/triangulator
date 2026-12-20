@@ -8,7 +8,7 @@ Polygon tessellation for JavaScript, TypeScript and Rust. Triangulator handles h
 | TypeScript | [`triangulator-ts`](https://www.npmjs.com/package/triangulator-ts) [![triangulator-ts on npm](https://img.shields.io/npm/v/triangulator-ts.svg?label=npm)](https://www.npmjs.com/package/triangulator-ts) | [Typed API and declarations](ts/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [API and native benchmarks](rust/README.md) |
 
-Each package has its own version and release process. All three have zero runtime dependencies
+Each package has its own version and release process. All three have zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
 
 ## Fill rules
 
