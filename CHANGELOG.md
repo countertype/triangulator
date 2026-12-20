@@ -4,6 +4,7 @@
 
 - `Polygon::cdt`, `Triangulator::cdt_into` and `BatchTriangulator::cdt` compute a constrained Delaunay triangulation of the filled region under either fill rule
 - `Polygon::triangulate` and `Triangulator::triangulate_into` use the same `Mesh` output for ordinary triangulation
+- CDT handles triangles and simple quadrilaterals directly. Triangle order and the chosen diagonal on cocircular points can differ from the sweep
 - The crossing sweep distinguishes nearly coincident edges that diverge from a shared vertex
 
 ## JavaScript, TypeScript and Rust 0.0.5 · WebAssembly 0.0.2

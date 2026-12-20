@@ -43,6 +43,26 @@ fn check(p: Polygon<'_>, mesh: &Mesh) {
             }
         }
     }
+    // A T-junction or a crossing can hide behind the right total area.
+    // Check the embedding directly on small cases, including the grid sweep
+    if n <= 128 {
+        let side = |a, b, c| cross(diff(b, a), diff(c, a)).signum();
+        let dot = |u: (i128, i128), v: (i128, i128)| u.0 * v.0 + u.1 * v.1;
+        for &(a, b) in edges.keys() {
+            for v in 0..n {
+                assert!(
+                    side(a, b, v) != 0 || dot(diff(v, a), diff(v, b)) >= 0,
+                    "vertex {v} inside {a}-{b}"
+                );
+            }
+            for &(c, d) in edges.keys() {
+                assert!(
+                    side(a, b, c) * side(a, b, d) >= 0 || side(c, d, a) * side(c, d, b) >= 0,
+                    "edges {a}-{b} and {c}-{d} cross"
+                );
+            }
+        }
+    }
     let mut start = 0;
     for end in p.hole_indices.iter().copied().chain([n]) {
         for a in start..end {
@@ -160,5 +180,238 @@ fn nearly_coincident_edges_at_shared_extrema() {
     for mesh in [p.triangulate().unwrap(), p.cdt().unwrap()] {
         assert_eq!(mesh.triangles.len(), 6);
         assert!((area(p, &mesh) - 1.5e-28).abs() < 1e-42);
+    }
+}
+
+#[test]
+fn clipper2_regressions() {
+    macro_rules! cases {
+        ($($name:literal),*) => {
+            [$(($name, include_str!(concat!("fixtures/clipper2/", $name, ".txt")))),*]
+        };
+    }
+    let mut worker = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for (name, input) in cases!(
+        "blocked-bridges",
+        "self-touch",
+        "spike-at-minimum",
+        "collinear-bridge",
+        "horizontal",
+        "1055",
+        "1056",
+        "1058"
+    ) {
+        let mut lines = input.lines();
+        let numbers = |line: &str| {
+            line.split_whitespace()
+                .map(|v| v.parse::<f64>().unwrap())
+                .collect::<Vec<_>>()
+        };
+        let expected = numbers(lines.next().unwrap());
+        let mut rings: Vec<Vec<[f64; 2]>> = lines
+            .map(|line| numbers(line).chunks_exact(2).map(|v| [v[0], v[1]]).collect())
+            .collect();
+        for round in 0..4 {
+            if round == 1 {
+                rings.reverse();
+            }
+            let mut data = Vec::new();
+            let mut offsets = Vec::new();
+            for ring in &mut rings {
+                if round == 2 {
+                    ring.reverse();
+                }
+                if round == 3 {
+                    ring.rotate_left(1);
+                }
+                offsets.push((data.len() / 2) as u32);
+                data.extend_from_slice(ring.as_flattened());
+            }
+            for (rule, want) in [(Rule::EvenOdd, expected[0]), (Rule::NonZero, expected[1])] {
+                let p = Polygon {
+                    rule,
+                    hole_indices: &offsets[1..],
+                    ..Polygon::new(&data)
+                };
+                for method in [Triangulator::triangulate_into, Triangulator::cdt_into] {
+                    assert!(method(&mut worker, p, &mut mesh), "{name} {rule:?} round {round}");
+                    let got = area(p, &mesh);
+                    assert!(
+                        (got - want).abs() <= 1e-12 * want.max(1.),
+                        "{name} {rule:?} round {round}: {got} vs {want}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+// Earcut issue 205. A rounded determinant can mark both diagonals illegal
+// and make the same two triangles flip forever. For this convex input the
+// seven empty circles were enumerated with exact rational input values
+#[test]
+fn almost_cocircular_edges_have_a_unique_legal_diagonal() {
+    let coords: Vec<f64> = include_str!("fixtures/earcut/near-circle.txt")
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let expected = [
+        [0, 1, 2],
+        [0, 2, 7],
+        [0, 7, 8],
+        [2, 3, 4],
+        [2, 4, 6],
+        [2, 6, 7],
+        [4, 5, 6],
+    ];
+    for direction in [1, 8] {
+        for start in 0..9 {
+            let original = |i: usize| (start + i * direction) % 9;
+            let points: Vec<_> = (0..9)
+                .flat_map(|i| [coords[2 * original(i)], coords[2 * original(i) + 1]])
+                .collect();
+            let mesh = Polygon::new(&points).cdt().unwrap();
+            let mut faces: Vec<_> = mesh
+                .triangles
+                .chunks_exact(3)
+                .map(|f| {
+                    let mut triangle = [0, 1, 2].map(|i| original(f[i] as usize));
+                    triangle.sort_unstable();
+                    triangle
+                })
+                .collect();
+            faces.sort_unstable();
+            assert_eq!(faces, expected);
+        }
+    }
+}
+
+#[test]
+fn noncollinear_quads_on_a_three_by_three_grid() {
+    let mut tr = Triangulator::new();
+    let mut mesh = Mesh::default();
+    let mut seen = [0; 3];
+    for mut code in 0..9usize.pow(4) {
+        let points = [(); 4].map(|_| {
+            let i = code % 9;
+            code /= 9;
+            [(i % 3) as f64, (i / 3) as f64]
+        });
+        let p = Polygon::new(points.as_flattened());
+        let turn = |a: usize, b: usize, c: usize| {
+            let ([x, y], [u, v], [r, s]) = (points[a], points[b], points[c]);
+            (u - x) * (s - y) - (v - y) * (r - x)
+        };
+        let turns = [0, 1, 2, 3].map(|i| turn(i, (i + 1) % 4, (i + 2) % 4));
+        if turns.contains(&0.) {
+            continue;
+        }
+        let positive = turns.iter().filter(|&&t| t > 0.).count();
+        assert!(tr.cdt_into(p, &mut mesh));
+        match positive {
+            2 => {
+                // Two turns each way require a split at the crossing
+                seen[0] += 1;
+                assert_eq!(mesh.added.len(), 2);
+                assert_eq!(mesh.triangles.len(), 6);
+                assert!(mesh.triangles.chunks_exact(3).all(|face| face.contains(&4)));
+            }
+            _ => {
+                seen[if positive % 2 == 1 { 1 } else { 2 }] += 1;
+                check(p, &mesh);
+                assert_eq!(area(p, &mesh), (turns[0] + turns[2]).abs() / 2.);
+            }
+        }
+    }
+    assert!(seen.into_iter().all(|count| count > 0));
+}
+
+#[test]
+fn zero_width_excursions_and_repeated_closures() {
+    let mut worker = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for rule in [Rule::EvenOdd, Rule::NonZero] {
+        for (data, expected) in [
+            (&[0., 0., 6., 0., 6., 6., 3., 6., 3., 12., 3., 6., 0., 6.][..], 36.),
+            (&[0., 0., 2., 2., 0., 0., -2., 2.], 0.),
+            (&[1., 0., 1., 1., 1., 2., 1., 3.], 0.),
+            (&[1., 1., 2., 2., 3., 3., 4., 4.], 0.),
+            (&[0., 0., 0., 0., 6., 0., 6., 6., 0., 6., 0., 0., 0., 0.], 36.),
+        ] {
+            let p = Polygon {
+                rule,
+                ..Polygon::new(data)
+            };
+            assert!(worker.cdt_into(p, &mut mesh));
+            assert_eq!(area(p, &mesh), expected);
+            if expected == 0. {
+                assert!(mesh.triangles.is_empty());
+            }
+        }
+    }
+}
+
+// Only original endpoints can split a collinear edge in a simple ring.
+// Subdivide every edge into thirds to exercise that invariant at arbitrary slopes
+#[test]
+fn subdivided_concave_rings_keep_their_segments() {
+    let mut seed = 0x5eedu32;
+    let mut worker = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for sample in 0..128 {
+        let n = 5 + sample % 23;
+        let corners: Vec<_> = (0..n)
+            .map(|i| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let angle = std::f64::consts::TAU * i as f64 / n as f64;
+                let radius = 100. + (seed % 300) as f64;
+                [angle.cos(), angle.sin()].map(|x| (radius * x).round())
+            })
+            .collect();
+        let mut points = Vec::new();
+        for (a, b) in corners.iter().zip(corners.iter().cycle().skip(1)) {
+            for k in [0., 1., 2.] {
+                points.push([0, 1].map(|i| (3. - k) * a[i] + k * b[i]));
+            }
+        }
+        for _ in 0..2 {
+            let poly = Polygon::new(points.as_flattened());
+            assert!(worker.cdt_into(poly, &mut mesh));
+            check(poly, &mesh);
+            points.reverse();
+        }
+    }
+}
+
+// The two contours coincide along part of their boundaries. A mesh that
+// simply keeps every input segment would give the wrong fill in the overlap
+#[test]
+fn overlap_cancellation_and_workspace_recovery() {
+    let mut tr = Triangulator::new();
+    let mut out = Mesh::default();
+    let mut data = [0., 0., 8., 0., 8., 8., 0., 8., 4., 0., 12., 0., 12., 8., 4., 8.];
+    for reversed in [false, true] {
+        if reversed {
+            for y in data[9..].iter_mut().step_by(2) {
+                *y = 8. - *y;
+            }
+        }
+        for rule in [Rule::NonZero, Rule::EvenOdd] {
+            let p = Polygon {
+                hole_indices: &[4],
+                rule,
+                ..Polygon::new(&data)
+            };
+            assert!(tr.cdt_into(p, &mut out));
+            assert_eq!(area(p, &out), if reversed || rule == Rule::EvenOdd { 64. } else { 96. });
+            let same = Polygon {
+                hole_indices: &[4],
+                rule: Rule::EvenOdd,
+                ..Polygon::new(&[0., 0., 8., 0., 8., 8., 0., 8., 0., 0., 8., 0., 8., 8., 0., 8.])
+            };
+            assert!(tr.cdt_into(same, &mut out));
+            assert_eq!(out, Mesh::default());
+        }
     }
 }

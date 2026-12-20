@@ -1,4 +1,4 @@
-use super::{exact_circle, exact_turn, inside, positive};
+use super::{exact_circle, exact_turn, inside, turn};
 
 #[test]
 fn almost_collinear_and_almost_cocircular() {
@@ -6,8 +6,8 @@ fn almost_collinear_and_almost_cocircular() {
         let r = 2f64.powi(k);
         // The products in the orientation determinant differ by exactly one
         let (a, b, c) = ([r, r - 1.], [r + 1., r], [0., 0.]);
-        assert!(positive(a, b, c));
-        assert!(!positive(b, a, c));
+        assert_eq!(turn(a, b, c), 1);
+        assert_eq!(turn(b, a, c), -1);
 
         // A unit step tangent to this circle adds one to the squared radius
         let (a, b, c) = ([r, 0.], [0., r], [-r, 0.]);
@@ -22,7 +22,7 @@ fn almost_collinear_and_almost_cocircular() {
 fn exact_signs_across_exponents() {
     for r in [f64::from_bits(1), 1e-160, 1., 1e160, f64::MAX] {
         let (a, b, c) = ([r, 0.], [0., r], [-r, 0.]);
-        assert!(positive(a, b, c));
+        assert_eq!(turn(a, b, c), 1);
         assert!(inside::<false>(a, b, c, [0., 0.]));
         assert!(!inside::<false>(a, b, c, [0., -r]));
         assert!(!inside::<false>(a, b, c, [r, -r]));
@@ -45,6 +45,6 @@ fn compare_to_integer_determinants() {
         let value = norm(u) * det(v, w) + norm(v) * det(w, u) + norm(w) * det(u, v);
         assert_eq!(exact_circle([a, b, c, d]), value > 0);
         assert_eq!(inside::<false>(a, b, c, d), value > 0);
-        assert_eq!(exact_turn([a, b, d]), det(u, v) > 0);
+        assert_eq!(exact_turn([a, b, d]), det(u, v).signum() as i8);
     }
 }

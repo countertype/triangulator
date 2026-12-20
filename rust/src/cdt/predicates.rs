@@ -3,6 +3,14 @@
 
 type Point = [f64; 2];
 
+// Allow for rounding in the coordinate differences, products and sums.
+// This deliberately exceeds the first-stage error bounds for both signs
+// in Shewchuk (1997). Subnormal results go straight to the exact test
+const FILTER: f64 = 1e-14;
+
+// A rounded sign near a tie could flip the same diagonal back and forth.
+// The caller supplies a positively oriented triangle so a positive sign
+// means the fourth vertex is strictly inside its circumcircle
 #[inline(always)]
 pub(super) fn inside<const GRID: bool>(a: Point, b: Point, c: Point, d: Point) -> bool {
     let (ax, ay) = (a[0] - d[0], a[1] - d[1]);
@@ -17,20 +25,27 @@ pub(super) fn inside<const GRID: bool>(a: Point, b: Point, c: Point, d: Point) -
     if GRID {
         return det > 0.;
     }
+    // The squared sum of lifts bounds the sum of absolute determinant
+    // terms. It also avoids a second evaluation of the cross products
     let sum = aa + bb + cc;
-    if det.abs() > 1e-14 * sum * sum && det.abs() >= f64::MIN_POSITIVE {
+    if det.abs() > FILTER * sum * sum && det.abs() >= f64::MIN_POSITIVE {
         det > 0.
     } else {
         exact_circle([a, b, c, d])
     }
 }
 
-pub(super) fn positive(a: Point, b: Point, c: Point) -> bool {
+#[inline]
+pub(super) fn turn(a: Point, b: Point, c: Point) -> i8 {
     let l = (b[0] - a[0]) * (c[1] - a[1]);
     let r = (b[1] - a[1]) * (c[0] - a[0]);
     let det = l - r;
-    if det.abs() > 1e-14 * (l.abs() + r.abs()) && det.abs() >= f64::MIN_POSITIVE {
-        det > 0.
+    if det.abs() > FILTER * (l.abs() + r.abs()) && det.abs() >= f64::MIN_POSITIVE {
+        if det > 0. {
+            1
+        } else {
+            -1
+        }
     } else {
         exact_turn([a, b, c])
     }
@@ -71,7 +86,7 @@ impl Sum {
         }
     }
 
-    fn positive(&self) -> bool {
+    fn sign(&self) -> i8 {
         let mut carry = 0;
         let mut nonzero = false;
         for &digit in &self.0 {
@@ -79,18 +94,22 @@ impl Sum {
             nonzero |= value as u64 != 0;
             carry = value >> 64;
         }
-        carry == 0 && nonzero
+        if carry < 0 {
+            -1
+        } else {
+            i8::from(nonzero)
+        }
     }
 }
 
 #[cold]
-fn exact_turn(points: [Point; 3]) -> bool {
+fn exact_turn(points: [Point; 3]) -> i8 {
     let mut sum = Sum([0; 132]);
     for [a, b] in [[0, 1], [1, 2], [2, 0]] {
         sum.add([points[a][0], points[b][1]], false);
         sum.add([points[a][1], points[b][0]], true);
     }
-    sum.positive()
+    sum.sign()
 }
 
 // Expand the last column of the determinant with rows (x, y, x²+y², 1).
@@ -109,7 +128,7 @@ fn exact_circle(points: [Point; 4]) -> bool {
             rows.rotate_left(1);
         }
     }
-    sum.positive()
+    sum.sign() > 0
 }
 
 #[cfg(test)]

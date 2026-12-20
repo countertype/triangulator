@@ -51,7 +51,9 @@ One-shot calls return `Option<Mesh>`. Both `_into` methods clear the output buff
 
 `cdt()` preserves the boundary of the region selected by the fill rule. A contour inside a solid region can disappear under nonzero fill. The method adds vertices at crossings as needed and introduces no other points. It accepts polygon contours rather than an arbitrary list of internal constraints
 
-The planar sweep records the neighboring triangle along each unfinished edge. When contours cross, the full sweep resolves the fill first and neighbors are matched by vertex index. Both paths flip interior edges that violate the local Delaunay condition. Cocircular points retain their existing diagonal. The in-circle test falls back to exact arithmetic on the stored coordinates when the floating-point sign is uncertain. Intersection coordinates themselves are still rounded to `f64`
+Triangles and simple quadrilaterals need at most one diagonal. For larger inputs, the planar sweep records the neighboring triangle along each unfinished edge. When contours cross, the full sweep resolves the fill first. Grouping triangle corners by vertex then lets the algorithm pair shared edges in linear time
+
+An interior edge flips only when the opposite vertex lies strictly inside the neighboring triangle’s circumcircle. Cocircular points retain their existing diagonal. When the floating-point sign is uncertain, the test uses exact arithmetic on the stored coordinates. Intersection coordinates themselves are still rounded to `f64`
 
 ### Independent polygons
 
@@ -100,12 +102,12 @@ The unreleased Rust implementation and five comparison paths processed the same 
 
 | Method | Milliseconds |
 |---|---:|
-| Triangulator CDT | **68.100** |
-| Triangulator + earcut refiner | 85.499 |
-| earcut 0.4.12 + earcut refiner | 134.832 |
-| iTriangle 0.53.0, prepared input with earcut enabled | 150.051 |
-| iTriangle 0.53.0, prepared input | 164.096 |
-| iTriangle 0.53.0, input validation enabled | 261.015 |
+| Triangulator CDT | **67.322** |
+| Triangulator + earcut refiner | 85.722 |
+| earcut 0.4.12 + earcut refiner | 133.691 |
+| iTriangle 0.53.0, prepared input with earcut enabled | 148.499 |
+| iTriangle 0.53.0, prepared input | 164.913 |
+| iTriangle 0.53.0, input validation enabled | 262.003 |
 
 All iTriangle runs enable Delaunay triangulation. Input conversion happens before timing. Each method reuses its buffers. The benchmark checks triangle count, area, edge pairing, boundary segments and local Delaunay legality with integer arithmetic before timing
 
@@ -240,4 +242,4 @@ Run both examples in a debug build to enable bounds checks in the sweep
 
 ## License
 
-MIT. See [LICENSE](LICENSE)
+The library uses the [MIT license](LICENSE). The Clipper2 [regression inputs](tests/fixtures/clipper2/README.md) retain the [Boost Software License](tests/fixtures/clipper2/LICENSE). The near-cocircular Earcut fixture retains the [ISC license](tests/fixtures/earcut/LICENSE)

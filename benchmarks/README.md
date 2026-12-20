@@ -20,7 +20,7 @@ For the JS library table, run `npm run bench` three times. Each run reports the 
 
 ## Native constrained Delaunay triangulation
 
-The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 68.10 ms. Running the ordinary sweep followed by the earcut refiner took 85.50 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
+The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 67.32 ms. Running the ordinary sweep followed by the earcut refiner took 85.72 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
 
 ```sh
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_cdt

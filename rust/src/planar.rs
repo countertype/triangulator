@@ -207,9 +207,8 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
         }
     }
 
-    /// The end slot in chains[lo..hi] is reserved for v. Cut corners back from
-    /// that end and write v only once, in the last slot that survives
-    /// Keep straight corners so adjacent triangles share edge endpoints
+    /// Keep straight corners so adjacent triangles share edge endpoints.
+    /// The reserved end slot lets us postpone writing v until the last cut
     // Let the WASM optimizer share this loop across call sites
     #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32, mut incoming: u32) -> (u32, u32) {
@@ -227,7 +226,8 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
             }
             let (first, third) = if right { (a, v) } else { (v, a) };
             if let Some(links) = self.adjacency.links() {
-                // The base and incoming side are consumed. Edge 2 faces the next corner
+                // Prepending reverses the first two sides of the triangle.
+                // In both directions edge 2 faces the next corner
                 let edge = 3 * self.s.triangles as u32;
                 let base = links.sides[(if right { e - 2 } else { e + 1 }) as usize];
                 links.attach(base, edge + !right as u32);

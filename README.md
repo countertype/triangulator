@@ -38,7 +38,7 @@ For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)
 
 ## Constrained Delaunay triangulation
 
-The unreleased Rust API offers `polygon.cdt()` alongside `polygon.triangulate()`. Both use the same fill rules and return the same mesh type. The [native CDT benchmark](rust/README.md#native-cdt) measured **68.10 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
+The unreleased Rust API offers `polygon.cdt()` alongside `polygon.triangulate()`. Both use the same fill rules and return the same mesh type. The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
 
 ## Performance
 
@@ -109,4 +109,4 @@ Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, ins
 
 ## License
 
-[MIT](LICENSE). The [third-party fixtures and benchmark code](fixtures/README.md) retain their ISC license
+[MIT](LICENSE). The [Earcut fixtures and benchmark code](fixtures/README.md) retain their ISC license. The [Clipper2 regression inputs](rust/tests/fixtures/clipper2/README.md) retain their Boost Software License
