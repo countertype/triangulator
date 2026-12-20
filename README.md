@@ -59,7 +59,7 @@ npm run test:wasm   # build both profiles, verify the geometry and test the npm 
 npm run test:all    # all suites
 ```
 
-JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/single/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
+JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/dist/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
 [Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours across implementations. See [benchmarks](benchmarks/README.md) for the measurements and commands
 

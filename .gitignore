@@ -4,6 +4,5 @@ target/
 *.log
 *.tgz
 .DS_Store
-/js/single/
 /benchmarks/browser/
 /benchmarks/earcut-vs-triangulator.html

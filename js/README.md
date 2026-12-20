@@ -130,7 +130,7 @@ Run these commands from the monorepo root. Importing the JavaScript package requ
 ```sh
 npm ci
 npm test -w js                       # rebuild the standalone module and check both fill rules
-npm run build -w js                  # generate js/single/triangulator.js locally
+npm run build -w js                  # generate js/dist/triangulator.js locally
 npm run bench                        # one JavaScript sample run
 npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers

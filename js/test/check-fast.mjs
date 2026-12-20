@@ -10,7 +10,7 @@ import {default as fast, adaptive} from '../src/index.js';
 
 // The standalone file is a local build artifact. Always test a fresh copy
 await import('../scripts/build-single.mjs');
-const {default: standalone} = await import('../single/triangulator.js');
+const {default: standalone} = await import('../dist/triangulator.js');
 
 // Neither the first result nor later cache hits may expose the stored pattern
 function ring(n, step) {
