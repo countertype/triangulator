@@ -114,10 +114,16 @@ impl Triangulator {
         if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > planar::SMALL) && fan::fan(data, dim, triangles, &mut self.scratch) {
             return true;
         }
-        if n > 4 && self.planar.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, &mut self.scratch) {
-            return true;
-        }
-        self.crossing.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, added)
+        let nonzero = rule == Rule::NonZero;
+        let ranks = if n > 4 {
+            match self.planar.run(data, hole_indices, dim, nonzero, triangles, &mut self.scratch) {
+                Ok(()) => return true,
+                Err(ranks) => ranks,
+            }
+        } else {
+            &[]
+        };
+        self.crossing.run(data, hole_indices, dim, nonzero, triangles, added, ranks)
     }
 
     /// The same with only the full sweep, whatever the input: for measuring the other two against
@@ -136,7 +142,7 @@ impl Triangulator {
         if dim < 2 || data.len() % dim != 0 {
             return false;
         }
-        self.crossing.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, added)
+        self.crossing.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, added, &[])
     }
 
     /// Only the two methods that take a contour if it is simple, with no sweep to fall back on: for checking
@@ -152,7 +158,7 @@ impl Triangulator {
             fan::fan(data, dim, triangles, &mut self.scratch)
         } else {
             // The planar sweep also accepts shared vertices, which violate simplicity
-            let done = self.planar.run(data, &[], dim, false, triangles, &mut self.scratch) && !self.planar.shared;
+            let done = self.planar.run(data, &[], dim, false, triangles, &mut self.scratch).is_ok() && !self.planar.shared;
             if !done {
                 triangles.clear();
             }
@@ -164,7 +170,7 @@ impl Triangulator {
     #[doc(hidden)]
     pub fn planar_only(&mut self, data: &[f64], hole_indices: &[u32], dim: usize, rule: Rule, triangles: &mut Vec<u32>) -> bool {
         triangles.clear();
-        dim >= 2 && data.len() % dim == 0 && self.planar.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, &mut self.scratch)
+        dim >= 2 && data.len() % dim == 0 && self.planar.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, &mut self.scratch).is_ok()
     }
 
     /// Compatibility entry point for benchmarks restricted to 5 through 128 vertices

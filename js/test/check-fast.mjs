@@ -3,12 +3,22 @@ import assert from 'node:assert/strict';
 import {readCases, readTilesFixture, randomCases, xy} from '../../fixtures/index.mjs';
 import {trianglesArea, filledArea} from '../../fixtures/areas.mjs';
 import baseline from '../../benchmarks/baseline/index.mjs';
+import {SIZE, fixedOrder} from '../src/planar-fixed.js';
+import planar, {planarOrder} from '../src/planar.js';
 import crossing from '../src/crossing.js';
 import {default as fast, adaptive} from '../src/index.js';
 
 // The standalone file is a local build artifact. Always test a fresh copy
 await import('../scripts/build-single.mjs');
 const {default: standalone} = await import('../single/triangulator.js');
+
+// Both the convex quad shortcut and the general sweep should split this diamond vertically
+const diamond = [-10, 0, 0, -1, 10, 0, 0, 1];
+for (const indices of [fast(diamond).triangles, planar(diamond, [], 2, true)]) {
+    assert.equal(indices.length, 6);
+    for (const v of [1, 3]) assert.equal(indices.filter(i => i === v).length, 2);
+    assert.equal(trianglesArea({vertices: diamond, triangles: indices}), 20);
+}
 
 const tiles = readTilesFixture();
 const fixtures = readCases();
@@ -117,5 +127,31 @@ for (const rule of ['evenodd', 'nonzero']) {
         assert.deepEqual(Array.from(r.vertices), [...concurrent, 0, 0]);
         assert.ok(r.triangles.includes(6));
         assert.equal(fn(existing, [], 2, rule).vertices, existing);
+    }
+}
+
+// Check the actual permutation, including ties, when a crossing needs the planar order
+// A flat row in descending x order also exercises the insertion sort budget
+for (const n of [128, 129, 513, 180, 64]) {
+    const figure = [], flat = [], wedges = [];
+    for (let i = 0; i < n; i++) {
+        const t = 2 * Math.PI * i / n;
+        figure.push(Math.sin(t), Math.sin(2 * t + 0.25));
+        flat.push(n - i, 0.5);
+        wedges.push(i % 5, (i % 7) * 0.125);
+    }
+    for (const c of [figure, flat, wedges, [...figure, figure[0], figure[1]]]) {
+        const result = adaptive(c, [], 2, true);
+        const order = c.length <= 2 * SIZE ? fixedOrder() : planarOrder();
+        const expected = Array.from({length: c.length / 2}, (_, i) => i);
+        expected.sort((a, b) => c[2 * a + 1] - c[2 * b + 1] || c[2 * a] - c[2 * b] || a - b);
+        assert.deepEqual(expected.map((_, i) => order[i] & 0x7fffffff), expected);
+        if (c === figure) assert.equal(result, null);
+        if (result || c === wedges) continue;
+        for (const rule of ['nonzero', 'evenodd']) {
+            const reference = crossing(c, [], 2, rule);
+            assert.deepEqual(fast(c, [], 2, rule), reference);
+            assert.deepEqual(standalone(c, [], 2, rule), reference);
+        }
     }
 }

@@ -326,6 +326,9 @@ function point(from, to, leftFence, nonzero) {
     return true;
 }
 
+// Borrowed by the crossing sweep immediately after a decline
+export const fixedOrder = () => ORDER;
+
 /**
  * @param {ArrayLike<number>} data flat vertex coordinates
  * @param {ArrayLike<number> | null | undefined} holeIndices vertex index at which each contour after the first starts

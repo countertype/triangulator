@@ -922,10 +922,10 @@ impl Crossing {
 
     /// Triangulate into `triangles`, with the coordinates of any vertices added at crossings in `added`
     /// (their indices follow the input's). Returns false if the sweep can't make sense of the input
-    pub(crate) fn run(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, triangles: &mut Vec<u32>, added: &mut Vec<f64>) -> bool {
+    pub(crate) fn run(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, triangles: &mut Vec<u32>, added: &mut Vec<f64>, ranks: &[u32]) -> bool {
         std::mem::swap(&mut self.out, triangles);
         std::mem::swap(&mut self.added, added);
-        let done = self.sweep(data, holes, dim, nonzero);
+        let done = self.sweep(data, holes, dim, nonzero, ranks);
         std::mem::swap(&mut self.out, triangles);
         std::mem::swap(&mut self.added, added);
         if !done {
@@ -935,7 +935,7 @@ impl Crossing {
         done
     }
 
-    fn sweep(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool) -> bool {
+    fn sweep(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, ranks: &[u32]) -> bool {
         let n = data.len() / dim;
         self.reason = "";
         self.leftover = 0;
@@ -1012,15 +1012,24 @@ impl Crossing {
         if m == 0 {
             return true;
         }
-        self.sort_vertices(m);
+        // Reconstruct the stable order unless the loader discarded vertices
+        // The low bit flags coincident neighbors and is not part of the position
+        if m == n && ranks.len() == n {
+            for (v, &r) in ranks.iter().enumerate() {
+                let k = r >> 1;
+                self.order[k as usize] = v as i32;
+                self.order2[v] = k as i32;
+            }
+        } else {
+            self.sort_vertices(m);
+            for k in 0..m {
+                self.order2[self.order[k] as usize] = k as i32;
+            }
+        }
 
         // Which end of each edge is the upper one, from the places of the two in the order: picked with a
         // mask rather than a test, which the processor can't guess the outcome of. (The two are never at
         // the same point, so their places say which comes first.)
-        for k in 0..m {
-            let v = self.order[k];
-            self.order2[v as usize] = k as i32;
-        }
         for k in 0..m {
             let i = self.order[k];
             let j = self.edges[i as usize].lo;

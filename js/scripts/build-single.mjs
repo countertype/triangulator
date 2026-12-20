@@ -14,8 +14,8 @@ const read = name => fs.readFileSync(new URL(name, src), 'utf8').trimEnd();
 // file, the name its default export gets in the output, and its other exports that index.js uses
 const modules = [
     ['fan.js', 'fan', []],
-    ['planar-fixed.js', 'fixed', ['SIZE']],
-    ['planar.js', 'planar', []],
+    ['planar-fixed.js', 'fixed', ['SIZE', 'fixedOrder']],
+    ['planar.js', 'planar', ['planarOrder']],
     ['crossing.js', 'crossing', []]
 ];
 const sectionOf = Object.fromEntries(modules.map(([file, name]) => [file, name]));

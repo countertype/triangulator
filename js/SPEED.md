@@ -29,7 +29,19 @@ For nonzero fill, each outside interval has winding zero as long as the planar s
 The two memory layouts keep V8's fixed-array optimizations on the common path even after a large polygon has been processed
 
 - Through 128 vertices, the fixed sweep insertion-sorts while loading. It keeps sorted y coordinates next to the permutation so most comparisons need only one array read. It scans from the left fence and gives each region a row of byte-sized vertex indices. The row bounds are documented beside `STRIDE`. Each event packs the vertex and predecessor into one byte each, followed by two bits indicating which edges end there. Raising `SIZE` above 256 requires wider event fields and chain entries
-- Above 128 vertices, the dispatcher uses the general sweep. It grows reusable buffers, uses radix sorting for integer keys that fit in 32 bits, and falls back to comparison sorting. It uses search hints and relocates chains as they outgrow their slots
+- Above 128 vertices, the dispatcher uses the general sweep. It grows reusable buffers, uses radix sorting for integer keys that fit in 32 bits, and bins other coordinates by height. It uses search hints and relocates chains as they outgrow their slots
+
+## Reusing sweep order
+
+Height bins give the insertion sort a head start. The scatter preserves input order within each bin, and the final comparisons use the original y and x coordinates. If insertion moves more than four entries per vertex on average across the input, a comparison sort finishes the job. This bounds the cost of long horizontal runs or highly clustered coordinates
+
+Both planar sweeps establish stable vertex order before processing events. On a decline the dispatcher immediately passes that order to the crossing sweep, which strips the coincident flag while copying. If the crossing loader removes any vertices, it sorts the remaining indices itself. The planar buffers belong to the current call only
+
+## Diagonal selection
+
+Convex quadrilaterals use the shorter diagonal. In the general planar sweep, a push can reuse the last triangle from the preceding push when the two share a diagonal. If the pair forms a convex quadrilateral, an in-circle test picks the locally Delaunay diagonal. A flip changes one index in the previous triangle and one in the triangle being emitted. The sweep keeps no adjacency table and makes no second pass
+
+The general sweep counts all four radix digits while building the keys. It writes the inverse permutation and flags coincident vertices together, then packs the predecessor and two edge flags into each event in sweep order
 
 ## Checks and timings
 

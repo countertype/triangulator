@@ -39,7 +39,11 @@ export default function fan(data, dim) {
         const lefts = (t0 > 0 ? 1 : 0) + (t1 > 0 ? 1 : 0) + (t2 > 0 ? 1 : 0) + (t3 > 0 ? 1 : 0);
         const rights = (t0 < 0 ? 1 : 0) + (t1 < 0 ? 1 : 0) + (t2 < 0 ? 1 : 0) + (t3 < 0 ? 1 : 0);
         if (lefts + rights !== 4 || lefts === 2) return null;
-        if (lefts === 4 || rights === 4) return [0, 1, 2, 0, 2, 3];
+        if (lefts === 4 || rights === 4) {
+            // Both diagonals are interior. Prefer the shorter one
+            const a = x2 - x0, b = y2 - y0, c = x3 - x1, d = y3 - y1;
+            return a * a + b * b <= c * c + d * d ? [0, 1, 2, 0, 2, 3] : [1, 2, 3, 1, 3, 0];
+        }
         const odd = lefts === 1; // the minority sign is positive
         if (odd ? t0 > 0 : t0 < 0) return [0, 1, 2, 0, 2, 3];
         if (odd ? t1 > 0 : t1 < 0) return [1, 2, 3, 1, 3, 0];

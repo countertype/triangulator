@@ -1,6 +1,10 @@
 # triangulator
 
-Triangulate closed contours in plain JavaScript with no dependencies. Contours can form holes, touch, overlap or self-intersect. The fill rule determines which regions are inside
+Triangulate closed contours in plain JavaScript with no dependencies. Contours can form holes, touch, overlap or self-intersect
+
+```sh
+npm install triangulator
+```
 
 ```js
 import triangulate from 'triangulator';
@@ -10,8 +14,6 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 
 // triangles: [i, j, k, i, j, k, ...], three indices into `vertices` per triangle
 ```
-
-Always index the returned `vertices`. For example, the diagonals of a bow tie can cross at a point missing from the input. The sweep adds that point so the triangles can meet there
 
 ## API
 
@@ -24,21 +26,28 @@ triangulate(data, holeIndices, dim = 2, rule = 'nonzero')
 | `data` | flat array of vertex coordinates, `dim` numbers per vertex, x and y first |
 | `holeIndices` | vertex index at which each contour after the first starts; `null` or omitted for one contour |
 | `dim` | numbers per vertex in `data` |
-| `rule` | the fill rule, `'nonzero'` (default) or `'evenodd'` |
-
-The fill rule decides which areas are inside:
-
-- **`'nonzero'`**: a point is inside if the contours wind around it a nonzero number of times. A contour cuts a hole only if it runs in the opposite direction to the contour around it. This is the rule fonts and most vector graphics use
-- **`'evenodd'`**: a point is inside if a ray from it crosses the contours an odd number of times. Direction does not matter, so any contour inside another is a hole
-
-For a polygon with holes whose holes run opposite to the outer contour, both rules give the same result
+| `rule` | `'nonzero'` (default) or `'evenodd'` |
 
 Returns `{triangles, vertices}`, or `null` for fewer than three vertices or a coordinate that is not a finite number
 
 - `triangles` is a plain array of vertex indices, three per triangle
-- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Edges meeting at the same point share a vertex. The sweep reuses an input vertex at that point when available
+- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Always index the returned `vertices`
+
+```js
+const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
+// Both triangles use vertex 4, the intersection at (2, 2)
+```
 
 Calls share working memory, so a call must finish before the next one starts. That is always true in ordinary synchronous use
+
+## Fill rules
+
+- `'nonzero'` (default) fills regions where the total winding is nonzero. Opposite windings cancel
+- `'evenodd'` toggles the fill each time a ray crosses a contour, regardless of direction
+
+In the square example, the contours wind in opposite directions, so both rules leave a hole. Reverse the inner contour and only `'evenodd'` leaves a hole
+
+[Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
 
 ## Speed
 
@@ -81,15 +90,7 @@ This separate benchmark uses 20,000 random polygons, most of which cross themsel
 | earcut 3.2.5 | 9.7 KB | 4.2 KB |
 | libtess-ts 0.1.0 | 24.7 KB | |
 
-## How it works
-
-Three methods, tried in order. Each either returns a triangulation or declines:
-
-1. Fan: a single contour with at most one reflex vertex is triangulated directly
-2. Planar sweep: a sweep line for contours that do not cross or overlap, though they may share vertices. It verifies that as it goes and declines otherwise. There are two versions of the same algorithm, chosen by vertex count: one with fixed-size storage for up to 128 vertices, one that grows
-3. Crossing sweep: the general sweep line. It finds intersections, adds missing vertices and applies the fill rule
-
-[SPEED.md](SPEED.md) has further details
+[SPEED.md](https://github.com/countertype/triangulator/blob/main/js/SPEED.md) has further details
 
 ## Development
 
@@ -105,28 +106,6 @@ npm run bench:crossing               # self-intersections against libtess-ts
 
 Both benchmarks print the installed libtess-ts version. Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes
-
-## Sources
-
-The methods used in this library are mostly classical:
-
-- **Triangulating during a sweep.** Vertices are classified as start, end, split, merge or regular, and
-  each region keeps a chain of pending vertices that is cut back into triangles as the sweep advances
-  - M. R. Garey, D. S. Johnson, F. P. Preparata, R. E. Tarjan. *Triangulating a simple polygon.*
-    Information Processing Letters 7(4), 1978, 175–179
-  - S. Hertel, K. Mehlhorn. *Fast triangulation of the plane with respect to simple polygons.*
-    Information and Control 64(1–3), 1985, 52–76
-- **Checking that nothing crosses** (the planar sweep). Two edges can only cross if they are neighbours
-  on the sweep line first, so it is enough to test neighbours
-  - M. I. Shamos, D. Hoey. *Geometric intersection problems.* 17th Annual Symposium on Foundations of
-    Computer Science, 1976, 208–215
-- **Finding the crossings** (the crossing sweep). Each crossing of two neighbouring edges is queued as an
-  event of the sweep
-  - J. L. Bentley, T. A. Ottmann. *Algorithms for reporting and counting geometric intersections.*
-    IEEE Transactions on Computers C-28(9), 1979, 643–647
-- **Winding numbers and fill rules on the sweep line.** The GLU tessellator (Silicon Graphics, written
-  by Eric Veach) is the best-known sweep that tracks a winding number per region and applies a fill
-  rule. The crossing sweep here follows the same idea, and libtess-ts, measured above, is a port of it
 
 ## License
 

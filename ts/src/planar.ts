@@ -49,10 +49,9 @@ let size = 128; // vertex capacity of the arrays below
 // Vertices 0..n-1 are the input; size..size+3 are the endpoints of the two sentinel edges
 let X = new Float64Array(size + 4);
 let Y = new Float64Array(size + 4);
-let ORDER = new Int32Array(size); // vertices in sweep order
-let SAME = new Uint8Array(size); // SAME[k] = 1 if ORDER[k + 1] has the same coordinates as ORDER[k]
+let ORDER = new Int32Array(size); // vertices in sweep order, sign bit set if the next vertex coincides
 let RANK = new Int32Array(size); // inverse of ORDER
-let PREV = new Int32Array(size); // previous vertex in the same contour
+let EVENT = new Int32Array(size); // previous contour vertex and two flags for edges ending here
 // Per edge. Edge i joins vertex i and the next vertex of its contour; edges size and size + 1 are the sentinels
 let UP = new Int32Array(size + 2); // first endpoint in sweep order
 let LO = new Int32Array(size + 2); // second endpoint
@@ -76,7 +75,7 @@ let KEY2 = new Uint32Array(size);
 let IDX = new Int32Array(size);
 let IDX2 = new Int32Array(size);
 let chains = new Int32Array(4096);
-const COUNT = new Int32Array(256); // digit histogram
+const COUNT = new Int32Array(1024); // digit histogram
 // Arena for all chains. Slots are handed out front to back and never reclaimed within a call
 let top = 0; // arena entries handed out
 let numRegions = 0;
@@ -92,9 +91,6 @@ let out: number[] = zeros; // triangles of the current call
 let filled = 0; // entries of `out` written so far
 // Second return values, to avoid allocating a pair
 let foundLeft = 0, foundRight = 0; // from `locate`
-// Scratch for `point`: the edges that end and that start at a shared point
-const ends: number[] = [];
-const starts: number[] = [];
 
 function growChains() {
     const more = new Int32Array(Math.max(2 * chains.length, top + 1024));
@@ -106,7 +102,7 @@ function growChains() {
 function grow(n: number) {
     size = Math.max(2 * size, n);
     X = new Float64Array(size + 4); Y = new Float64Array(size + 4);
-    ORDER = new Int32Array(size); SAME = new Uint8Array(size); RANK = new Int32Array(size); PREV = new Int32Array(size);
+    ORDER = new Int32Array(size); RANK = new Int32Array(size); EVENT = new Int32Array(size);
     UP = new Int32Array(size + 2); LO = new Int32Array(size + 2); LEFT = new Int32Array(size + 2); RIGHT = new Int32Array(size + 2);
     REGION = new Int32Array(size + 2); RSIDE = new Uint8Array(size + 2);
     ACTIVE = new Uint8Array(size + 2);
@@ -211,18 +207,36 @@ function newRegion(v: number) {
 function push(r: number, right: boolean, v: number) {
     if (right ? rHi[r] === rEnd[r] : rLo[r] === rBase[r]) growRegion(r, 1, 1);
     const d = right ? 1 : -1, vx = X[v], vy = Y[v], lo = rLo[r], hi = rHi[r];
-    let e = right ? hi : lo - 1;
+    const o = out;
+    let e = right ? hi : lo - 1, end = filled;
     for (let count = hi - lo; count >= 2; count--) {
         const b = chains[e - d], a = chains[e - 2 * d];
+
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
         if (!(t >= 0)) break;
         if (t > 0) {
-            out[filled++] = right ? a : v;
-            out[filled++] = b;
-            out[filled++] = right ? v : a;
+            // If the preceding triangle shares a-b, test the other diagonal p-v
+            // The signed areas u and w must both be positive to keep the quad convex
+            let mid = b;
+            const prev = filled - 2;
+            if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+                const p = o[prev];
+                const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
+                const dx = X[p] - vx, dy = Y[p] - vy;
+                const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
+                // In-circle test translated to v. Keep the original diagonal on a tie
+                if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
+                    o[prev - d] = v;
+                    mid = p;
+                }
+            }
+            o[end++] = right ? a : v;
+            o[end++] = mid;
+            o[end++] = right ? v : a;
         }
         e -= d;
     }
+    filled = end;
     chains[e] = v;
     rLast[r] = e;
     if (right) rHi[r] = e + 1; else rLo[r] = e;
@@ -277,11 +291,48 @@ function merge(a: number, b: number, va: number, vb: number) {
     rHi[a] = hi + moved; rLast[a] = hi - 1;
 }
 
+// Bin by height without rounding the coordinates used for comparison. With roughly
+// two vertices per row, insertion sort usually has only a few neighbors to check
+function sortRows(n: number, minY: number, maxY: number) {
+    const rows = n >> 1, scale = (rows - 1) / (maxY - minY);
+    // A zero or extreme height can collapse all rows into one. The move budget
+    // below bounds insertion work even then
+    const counts = IDX, row = IDX2;
+    counts.fill(0, 0, rows);
+    for (let v = 0; v < n; v++) {
+        const r = (Y[v] - minY) * scale | 0;
+        row[v] = r;
+        counts[r]++;
+    }
+    for (let r = 0, sum = 0; r < rows; r++) {
+        const count = counts[r];
+        counts[r] = sum;
+        sum += count;
+    }
+    for (let v = 0; v < n; v++) ORDER[counts[row[v]]++] = v;
+    let budget = 4 * n;
+    for (let i = 1; i < n; i++) {
+        const v = ORDER[i], y = Y[v], x = X[v];
+        let j = i;
+        while (j > 0) {
+            const u = ORDER[j - 1];
+            if (Y[u] < y || (Y[u] === y && X[u] <= x)) break;
+            ORDER[j--] = u;
+        }
+        ORDER[j] = v;
+        budget -= i - j;
+        if (budget < 0) {
+            ORDER.subarray(0, n).sort((a, b) => Y[a] - Y[b] || X[a] - X[b] || a - b);
+            return;
+        }
+    }
+}
+
 /**
  * Order larger inputs. Equal points end up adjacent
  *
  *   integer coordinates    LSD radix sort on a 32-bit key, when one fits
- *   otherwise              comparison sort
+ *   otherwise              height bins followed by exact comparisons
  */
 function sort(n: number, minX: number, minY: number, maxX: number, maxY: number, whole: boolean) {
     // Bits needed for x and for the whole key, counting coordinates from the corner of the bounding box.
@@ -292,23 +343,36 @@ function sort(n: number, minX: number, minY: number, maxX: number, maxY: number,
         // key = (y - minY) << shift | (x - minX). One pass per byte of the key that is in use, so a
         // polygon with a small bounding box takes fewer passes
         const above = 2 ** shift;
-        for (let v = 0; v < n; v++) { KEY[v] = (Y[v] - minY) * above + (X[v] - minX); IDX[v] = v; }
+        // All byte histograms are independent of the order of the keys
+        COUNT.fill(0);
+        for (let v = 0; v < n; v++) {
+            const key = (Y[v] - minY) * above + (X[v] - minX);
+            KEY[v] = key; IDX[v] = v;
+            COUNT[key & 255]++; COUNT[256 + ((key >>> 8) & 255)]++;
+            COUNT[512 + ((key >>> 16) & 255)]++; COUNT[768 + (key >>> 24)]++;
+        }
         let keys = KEY, idx = IDX, keys2 = KEY2, idx2 = IDX2;
-        for (let at = 0; at < bits; at += 8) {
-            COUNT.fill(0);
-            for (let i = 0; i < n; i++) COUNT[(keys[i] >>> at) & 255]++;
-            for (let i = 0, sum = 0; i < 256; i++) { const c = COUNT[i]; COUNT[i] = sum; sum += c; }
+        for (let at = 0, base = 0; at < bits; at += 8, base += 256) {
+            for (let i = base, sum = 0; i < base + 256; i++) { const c = COUNT[i]; COUNT[i] = sum; sum += c; }
             for (let i = 0; i < n; i++) {
-                const key = keys[i], to = COUNT[(key >>> at) & 255]++;
+                const key = keys[i], to = COUNT[base + ((key >>> at) & 255)]++;
                 keys2[to] = key; idx2[to] = idx[i];
             }
             const k = keys; keys = keys2; keys2 = k;
             const j = idx; idx = idx2; idx2 = j;
         }
-        for (let k = 0; k < n; k++) ORDER[k] = idx[k];
+        for (let k = 0; k < n; k++) {
+            const v = idx[k];
+            RANK[v] = k;
+            ORDER[k] = k + 1 < n && keys[k] === keys[k + 1] ? v | 0x80000000 : v;
+        }
     } else {
-        for (let v = 0; v < n; v++) ORDER[v] = v;
-        ORDER.subarray(0, n).sort((a, b) => Y[a] - Y[b] || X[a] - X[b] || a - b);
+        sortRows(n, minY, maxY);
+        for (let k = 0; k < n; k++) {
+            const v = ORDER[k], u = ORDER[k + 1];
+            RANK[v] = k;
+            if (k + 1 < n && X[u] === X[v] && Y[u] === Y[v]) ORDER[k] = v | 0x80000000;
+        }
     }
 }
 
@@ -343,31 +407,30 @@ function sameDirection(a: number, b: number) {
  * Returns false if the configuration is not accepted
  */
 function point(from: number, to: number, leftFence: number, nonzero: boolean) {
-    const v0 = ORDER[from];
-    ends.length = 0;
-    starts.length = 0;
+    const v0 = ORDER[from] & 0x7fffffff;
+    const ends = IDX, starts = IDX2; // reuse the sort buffers
+    let m = 0, t = 0, first = -1;
     // Classify the edges at the point. A zero-length edge is declined
     for (let k = from; k < to; k++) {
-        const v = ORDER[k];
+        const v = ORDER[k] & 0x7fffffff;
         for (let i = 0; i < 2; i++) {
-            const e = i ? v : PREV[v], other = UP[e] === v ? LO[e] : UP[e];
+            const e = i ? v : EVENT[k] >>> 2, other = UP[e] === v ? LO[e] : UP[e];
             if (RANK[other] >= from && RANK[other] < to) return false;
-            if (LO[e] === v) ends.push(e); else starts.push(e);
+            if (LO[e] === v) { m++; first = e; } else starts[t++] = e;
         }
     }
     // The ending edges must form one contiguous run in the active list. Walk to its left end, then
     // collect it left to right. l and r are the active edges just outside the run
     let l, r;
-    const m = ends.length, t = starts.length;
+
     if (m > 0) {
-        let first = ends[0];
         while (endsHere(LEFT[first], from, to, leftFence)) first = LEFT[first];
         l = LEFT[first];
-        ends.length = 0;
+        let count = 0;
         let e = first;
-        while (endsHere(e, from, to, leftFence)) { ends.push(e); e = RIGHT[e]; }
+        while (endsHere(e, from, to, leftFence)) { ends[count++] = e; e = RIGHT[e]; }
         r = e;
-        if (ends.length !== m || !(side(l, v0) < 0 && side(r, v0) > 0)) return false;
+        if (count !== m || !(side(l, v0) < 0 && side(r, v0) > 0)) return false;
         for (let i = 0; i + 1 < m; i++) if (!(side(ends[i], UP[ends[i + 1]]) < 0)) return false;
         // deactivate them, leaving l as the forwarding pointer for `locate`
         for (let i = 0; i < m; i++) { ACTIVE[ends[i]] = 0; LEFT[ends[i]] = l; }
@@ -442,6 +505,9 @@ function point(from: number, to: number, leftFence: number, nonzero: boolean) {
     return true;
 }
 
+// Borrowed by the crossing sweep immediately after a decline
+export const planarOrder = () => ORDER;
+
 /**
  * @param data flat vertex coordinates
  * @param holeIndices vertex index at which each contour after the first starts
@@ -453,10 +519,11 @@ function point(from: number, to: number, leftFence: number, nonzero: boolean) {
 export default function planar(data: NumericArray, holeIndices: NumericArray | null | undefined, dim: number, nonzero: boolean): number[] | null {
     const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
     if (!(n >= 3) || n !== (n | 0)) return null;
+    if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
     if (n > size) grow(n);
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    let shared = false, whole = true;
+    let whole = true;
     for (let v = 0, j = 0; v < n; v++, j += dim) {
         const x = data[j], y = data[j + 1];
         if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -468,23 +535,18 @@ export default function planar(data: NumericArray, holeIndices: NumericArray | n
         if (!Number.isInteger(x) || !Number.isInteger(y)) whole = false;
     }
     sort(n, minX, minY, maxX, maxY, whole);
-    for (let k = 0; k < n; k++) RANK[ORDER[k]] = k;
-    for (let k = 0; k < n; k++) {
-        const v = ORDER[k], u = ORDER[k + 1];
-        SAME[k] = k + 1 < n && X[u] === X[v] && Y[u] === Y[v] ? 1 : 0;
-        if (SAME[k]) shared = true;
-    }
-
     // Build the edges contour by contour, oriented by sweep order. A contour of fewer than 3 vertices is declined
     for (let h = 0, first = 0; h <= numHoles; h++) {
         const end = h < numHoles ? holeIndices![h] : n; // the contour is vertices first..end-1
         if (!(end <= n && end >= first + 3)) return null;
+        let p = end - 1, rank = RANK[first], prevEnds = RANK[p] < rank ? 1 : 0;
         for (let e = first; e < end; e++) {
             const f = e + 1 < end ? e + 1 : first;
-            const mask = (RANK[f] - RANK[e]) >> 31;
+            const next = RANK[f], mask = (next - rank) >> 31;
             UP[e] = (f & mask) | (e & ~mask);
             LO[e] = (e & mask) | (f & ~mask);
-            PREV[f] = e;
+            EVENT[rank] = (p << 2) | prevEnds | (mask & 2);
+            p = e; prevEnds = mask + 1; rank = next;
         }
         first = end;
     }
@@ -505,28 +567,18 @@ export default function planar(data: NumericArray, holeIndices: NumericArray | n
     filled = 0;
 
     for (let k = 0; k < n;) {
-        if (shared && SAME[k] === 1) {
+        if (ORDER[k] < 0) {
             // a run of vertices at one point is handled as a single event
             let end = k + 1;
-            while (SAME[end] === 1) end++;
+            while (ORDER[end] < 0) end++;
             end++;
             if (!point(k, end, left, nonzero)) return null;
             k = end;
             continue;
         }
         // Edge p arrives at v and edge v leaves it, in contour order
-        const v = ORDER[k++], p = PREV[v], prevEnds = LO[p] === v, nextEnds = LO[v] === v;
-        if (prevEnds !== nextEnds) {
-            // Regular vertex: `down` replaces `up` in the active list and inherits its region. v must lie
-            // strictly between its neighbours l and r
-            const up = prevEnds ? p : v, down = prevEnds ? v : p, l = LEFT[up], r = RIGHT[up], region = REGION[up], rside = RSIDE[up];
-            LEFT[down] = l; RIGHT[down] = r; REGION[down] = region; RSIDE[down] = rside;
-            RIGHT[l] = down; LEFT[r] = down;
-            ACTIVE[down] = 1; ACTIVE[up] = 0; LEFT[up] = down;
-            hints[place(v)] = down;
-            push(region, rside === 1, v);
-            if (!(side(l, v) < 0 && side(r, v) > 0)) return null;
-        } else if (!prevEnds) {
+        const v = ORDER[k], event = EVENT[k++], p = event >>> 2, prevEnds = event & 1;
+        if ((event & 3) === 0) {
             // Start vertex, between active edges l and e. The turn at v decides which of its edges is the
             // left one (el). A zero turn means the two edges overlap
             if (!locate(v, left)) return null;
@@ -550,7 +602,7 @@ export default function planar(data: NumericArray, holeIndices: NumericArray | n
                 REGION[er] = b; RSIDE[er] = 0;
                 REGION[e] = b;
             }
-        } else {
+        } else if ((event & 3) === 3) {
             // End vertex. Its two edges must be adjacent in the active list (el left of er) and must not
             // be collinear; v must lie strictly between their outer neighbours l and r
             const pLeft = RIGHT[p] === v;
@@ -571,6 +623,16 @@ export default function planar(data: NumericArray, holeIndices: NumericArray | n
             ACTIVE[el] = ACTIVE[er] = 0;
             LEFT[el] = LEFT[er] = l; // forward both to their left neighbour
             hints[place(v)] = l;
+        } else {
+            // Regular vertex: `down` replaces `up` in the active list and inherits its region. v must lie
+            // strictly between its neighbours l and r
+            const up = prevEnds ? p : v, down = prevEnds ? v : p, l = LEFT[up], r = RIGHT[up], region = REGION[up], rside = RSIDE[up];
+            LEFT[down] = l; RIGHT[down] = r; REGION[down] = region; RSIDE[down] = rside;
+            RIGHT[l] = down; LEFT[r] = down;
+            ACTIVE[down] = 1; ACTIVE[up] = 0; LEFT[up] = down;
+            hints[place(v)] = down;
+            push(region, rside === 1, v);
+            if (!(side(l, v) < 0 && side(r, v) > 0)) return null;
         }
     }
     if (RIGHT[left] !== right) return null; // edges left active

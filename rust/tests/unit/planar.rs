@@ -27,8 +27,8 @@ fn fixed_and_growing_chains_agree() {
         for nonzero in [false, true] {
             a.clear();
             b.clear();
-            let fixed = sweep.sweep::<true>(&data, holes, 2, n, nonzero, &mut a);
-            let general = sweep.sweep::<false>(&data, holes, 2, n, nonzero, &mut b);
+            let fixed = sweep.sweep::<true>(&data, holes, 2, n, nonzero, &mut a).is_ok();
+            let general = sweep.sweep::<false>(&data, holes, 2, n, nonzero, &mut b).is_ok();
             assert_eq!(fixed, general, "case {i}");
             assert_eq!(a, b, "case {i}");
             if i % 2 == 0 {

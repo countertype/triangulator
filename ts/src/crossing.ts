@@ -684,6 +684,7 @@ function handlePoint(px: number, py: number, rep: number, count: number, lo: num
  * @param holeIndices vertex index at which each contour after the first starts
  * @param dim number of coordinates per vertex in `data`
  * @param rule fill rule (defaults to nonzero)
+ * @param order sweep order from the planar attempt on this input
  * @returns `vertices` is `data` itself if no
  *     vertex was added, else a new Float64Array with the added vertices appended (extra coordinates 0);
  *     null on failure, with `why.reason` set
@@ -692,7 +693,8 @@ export default function crossing<T extends NumericArray>(
     data: T,
     holeIndices?: NumericArray | null,
     dim = 2,
-    rule: FillRule = 'nonzero'
+    rule: FillRule = 'nonzero',
+    order: Int32Array | null = null
 ): Triangulation<T> | null {
     const n = data.length / dim | 0;
     why.reason = ''; why.leftover = why.widened = 0;
@@ -738,7 +740,11 @@ export default function crossing<T extends NumericArray>(
         }
     }
     if (m === 0) return {triangles: [], vertices: data};
-    sortVertices(m);
+    // The planar order is stable and its high bit can mark a coincident successor
+    // Dropping repeated points or short contours changes the permutation
+    if (order && m === n && m <= order.length) {
+        for (let i = 0; i < m; i++) ORDER[i] = order[i] & 0x7fffffff;
+    } else sortVertices(m);
 
     // Which end of each edge is the upper one, from the places of the two in the order: picked with a mask
     // rather than a test, which the processor can't guess the outcome of. (The two are never at the same

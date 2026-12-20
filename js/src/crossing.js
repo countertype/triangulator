@@ -689,11 +689,12 @@ function handlePoint(px, py, rep, count, lo, hi) {
  * @param {ArrayLike<number> | null} [holeIndices] vertex index at which each contour after the first starts
  * @param {number} [dim=2] number of coordinates per vertex in `data`
  * @param {'nonzero' | 'evenodd'} [rule='nonzero'] fill rule
+ * @param {Int32Array | null} [order] sweep order from the planar attempt on this input
  * @returns {{triangles: number[], vertices: ArrayLike<number>} | null} `vertices` is `data` itself if no
  *     vertex was added, else a new Float64Array with the added vertices appended (extra coordinates 0);
  *     null on failure, with `why.reason` set
  */
-export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero') {
+export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', order = null) {
     const n = data.length / dim | 0;
     why.reason = ''; why.leftover = why.widened = 0;
     nonzero = rule === 'nonzero';
@@ -738,7 +739,11 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero') {
         }
     }
     if (m === 0) return {triangles: [], vertices: data};
-    sortVertices(m);
+    // The planar order is stable and its high bit can mark a coincident successor
+    // Dropping repeated points or short contours changes the permutation
+    if (order && m === n && m <= order.length) {
+        for (let i = 0; i < m; i++) ORDER[i] = order[i] & 0x7fffffff;
+    } else sortVertices(m);
 
     // Which end of each edge is the upper one, from the places of the two in the order: picked with a mask
     // rather than a test, which the processor can't guess the outcome of. (The two are never at the same

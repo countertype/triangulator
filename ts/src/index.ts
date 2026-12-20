@@ -1,8 +1,8 @@
 import type {NumericArray, FillRule, Triangulation} from './types.js';
 import crossing from './crossing.js';
 import fan from './fan.js';
-import fixed, {SIZE} from './planar-fixed.js';
-import planar from './planar.js';
+import fixed, {SIZE, fixedOrder} from './planar-fixed.js';
+import planar, {planarOrder} from './planar.js';
 
 export type {FillRule, NumericArray, Triangulation} from './types.js';
 
@@ -40,7 +40,9 @@ export function triangulate<T extends NumericArray>(
         if (triangles) return {triangles, vertices: data};
     }
     const triangles = adaptive(data, holeIndices, dim, rule === 'nonzero');
-    return triangles ? {triangles, vertices: data} : crossing(data, holeIndices, dim, rule);
+    if (triangles) return {triangles, vertices: data};
+    const order = data.length <= SIZE * dim ? fixedOrder() : planarOrder();
+    return crossing(data, holeIndices, dim, rule, order);
 }
 
 export default triangulate;

@@ -1,6 +1,10 @@
 # triangulator
 
-Triangulate closed contours in Rust with no runtime dependencies. Contours can form holes, touch, overlap or self-intersect. The fill rule determines which regions are inside
+Triangulate closed contours in Rust with no runtime dependencies. Contours can form holes, touch, overlap or self-intersect
+
+```sh
+cargo add triangulator
+```
 
 ```rust
 use triangulator::{Rule, Triangulator};
@@ -16,15 +20,31 @@ assert_eq!(triangles.len(), 8 * 3); // three vertex indices per triangle
 assert!(added.is_empty());          // x, y of vertices added at crossings; indexed after the input's
 ```
 
-The fill rule decides which areas are inside. `Rule::NonZero` is the default (`Rule::default()`):
+## API
 
-- **`Rule::NonZero`**: a point is inside if the contours wind around it a nonzero number of times. A
-  contour cuts a hole only if it runs in the opposite direction to the contour around it. This is the
-  rule fonts and most vector graphics use
-- **`Rule::EvenOdd`**: a point is inside if a ray from it crosses the contours an odd number of times.
-  Direction does not matter, so any contour inside another is a hole
+`Triangulator::triangulate` takes flat coordinates, the starting vertex index of each additional contour, the number of coordinates per vertex, a fill rule and two output buffers. Pass `&[]` for a single contour
 
-Keep one `Triangulator` and reuse it: it holds the working memory between calls
+The method clears both buffers on each call and returns `true` on success. Reuse the same `Triangulator` and buffers across calls to retain their allocations
+
+- `triangles` contains three vertex indices per triangle
+- `added` contains the x and y coordinates of new intersections. Its first point has index `data.len() / dim`
+
+For example, the bow tie below crosses at `(2, 2)`. Both triangles use vertex 4
+
+```rust
+let bow = [0., 0., 4., 4., 0., 4., 4., 0.];
+assert!(triangulator.triangulate(&bow, &[], 2, Rule::NonZero, &mut triangles, &mut added));
+assert_eq!(added, [2., 2.]);
+```
+
+## Fill rules
+
+- `Rule::NonZero` (default) fills regions where the total winding is nonzero. Opposite windings cancel
+- `Rule::EvenOdd` toggles the fill each time a ray crosses a contour, regardless of direction
+
+In the square example, the contours wind in opposite directions, so both rules leave a hole. Reverse the inner contour and only `Rule::EvenOdd` leaves a hole
+
+[Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
 
 ## Speed
 
@@ -125,29 +145,6 @@ cargo run --example check_ring   # 2,000,000 random contours: never accepts one 
 ```
 
 Both are meant to be run in a debug build, where every index is bounds-checked
-
-## Sources
-
-The code was written for this library; none of it is ported from another implementation. The methods
-are classical ones, and these are the standard references for them:
-
-- **Triangulating during a sweep.** Vertices are classified as start, end, split, merge or regular, and
-  each region keeps a chain of pending vertices that is cut back into triangles as the sweep advances
-  - M. R. Garey, D. S. Johnson, F. P. Preparata, R. E. Tarjan. *Triangulating a simple polygon.*
-    Information Processing Letters 7(4), 1978, 175–179
-  - S. Hertel, K. Mehlhorn. *Fast triangulation of the plane with respect to simple polygons.*
-    Information and Control 64(1–3), 1985, 52–76
-- **Checking that nothing crosses** (the planar sweep). Two edges can only cross if they are neighbours
-  on the sweep line first, so it is enough to test neighbours
-  - M. I. Shamos, D. Hoey. *Geometric intersection problems.* 17th Annual Symposium on Foundations of
-    Computer Science, 1976, 208–215
-- **Finding the crossings** (the crossing sweep). Each crossing of two neighbouring edges is queued as an
-  event of the sweep
-  - J. L. Bentley, T. A. Ottmann. *Algorithms for reporting and counting geometric intersections.*
-    IEEE Transactions on Computers C-28(9), 1979, 643–647
-- **Winding numbers and fill rules on the sweep line.** The GLU tessellator (Silicon Graphics, written
-  by Eric Veach) is the best-known sweep that tracks a winding number per region and applies a fill
-  rule. The crossing sweep here follows the same idea, and libtess, measured above, is a port of it
 
 ## License
 

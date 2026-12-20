@@ -472,8 +472,8 @@ impl Planar {
         (min, max, small, whole)
     }
 
-    /// Triangulate the contours in `data` into `out`, or leave `out` as it was and return false. `holes` are
-    /// the vertices at which each contour after the first one starts
+    /// Triangulate the contours in `data` into `out`, leaving it untouched on a decline
+    /// The crossing sweep can borrow the packed ranks unless we declined before sorting
     pub(crate) fn run(
         &mut self,
         data: &[f64],
@@ -482,12 +482,12 @@ impl Planar {
         nonzero: bool,
         out: &mut Vec<u32>,
         scratch: &mut Vec<u32>,
-    ) -> bool {
+    ) -> Result<(), &[u32]> {
         let n = if dim == 2 { data.len() / 2 } else { data.len() / dim };
         // Chain offsets fit in u32. Even the largest individual relocation
         // (three chain lengths, room for a merge and padding) must fit
         if n < 3 || n > (u32::MAX as usize - 1024) / 16 {
-            return false;
+            return Err(&[]);
         }
         self.shared = false;
         if holes.is_empty() && n <= FAN_SIZE {
@@ -501,7 +501,7 @@ impl Planar {
             }
             if let Some((v, against, area)) = turns.apex() {
                 if fan::finish(&at, n, v, against, area, out, scratch) {
-                    return true;
+                    return Ok(());
                 }
             }
         }
@@ -512,7 +512,7 @@ impl Planar {
         }
     }
 
-    fn sweep<const FIXED: bool>(&mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool, out: &mut Vec<u32>) -> bool {
+    fn sweep<const FIXED: bool>(&mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool, out: &mut Vec<u32>) -> Result<(), &[u32]> {
         if n > self.size {
             self.resize(n);
         }
@@ -536,7 +536,7 @@ impl Planar {
                 }
             }
             if !numbers {
-                return false;
+                return Err(&[]);
             }
         }
         // Choose the narrowest exact representation. All sorters return stable ranks
@@ -556,7 +556,7 @@ impl Planar {
         } else if !(whole
             && order::by_bytes(&self.pts, n, min, max[0] - min[0], max[1] - min[1], &mut self.wide, &mut self.spare, &mut self.rank))
         {
-            order::by_comparing(&self.pts, n, &mut self.order, &mut self.rank);
+            order::by_height(&self.pts, n, min[1], max[1], &mut self.order, &mut self.rank);
         }
 
         // Orient each edge once. Scatter the events directly into sweep order so
@@ -567,7 +567,7 @@ impl Planar {
             // the contour from vertex `first` up to `end`
             let end = if h < holes.len() { holes[h] as usize } else { n };
             if end > n || end < first + 3 {
-                return false;
+                return Err(&self.rank[..n]);
             }
             let mut p = end - 1;
             let mut rank = *at!(self.rank, first);
@@ -639,7 +639,7 @@ impl Planar {
             if state.full {
                 let size = self.chains.len().saturating_mul(2).min(u32::MAX as usize - 32);
                 if size <= self.chains.len() {
-                    return false;
+                    return Err(&self.rank[..n]);
                 }
                 self.chains.resize(size, 0);
                 continue;
@@ -648,8 +648,9 @@ impl Planar {
                 // SAFETY: put initializes three consecutive slots before advancing
                 // the count. Failed attempts leave the original length untouched
                 unsafe { out.set_len(start + 3 * state.triangles) };
+                return Ok(());
             }
-            return done;
+            return Err(&self.rank[..n]);
         }
     }
 }

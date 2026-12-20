@@ -1,5 +1,17 @@
 # Benchmarks
 
+## Sweep order
+
+Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The figure eights have one crossing and exercise the transition from the planar sweep to the crossing sweep
+
+Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
+
+For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the same four workloads with a reusable triangulator and output buffers
+
+## Triangle quality
+
+Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows highlight the input sizes affected by diagonal selection. The last row includes all sizes
+
 ## Browser
 
 Run `npm run bench:browser` from the repository root and open

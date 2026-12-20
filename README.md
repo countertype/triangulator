@@ -10,15 +10,20 @@ Polygon tessellation for JavaScript, TypeScript and Rust. Triangulator handles h
 
 Each package has its own version and release process. All three have zero runtime dependencies
 
+## Fill rules
+
+Each contour closes automatically from its last vertex to its first. The fill rule determines which regions become triangles
+
+- **Nonzero** (default) fills a region when the total winding around it is nonzero. Opposite windings cancel
+- **Even-odd** toggles the fill each time a ray crosses a contour, regardless of direction
+
+For a square inside another square, both rules leave a hole when the squares wind in opposite directions. If they wind in the same direction, nonzero fills the center and even-odd leaves a hole
+
 ## The algorithm
-
-A contour is closed implicitly. The default fill is according to nonzero winding (used by variable fonts). Optionally, even-odd fill alternates between outside and inside each time a ray crosses a boundary. For a square inside another square, opposite windings give a hole under both rules. With matching windings only even-odd makes a hole
-
-The algorithm has three parts:
 
 1. Fan: a direct test can triangulate a simple contour with at most one reflex vertex
 2. Planar sweep: process points in coordinate order. Each filled interval between active edges carries a chain of pending vertices. As a vertex extends a chain, the sweep cuts off newly convex corners. It also checks edge order and handles coincident vertices together
-3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. An intersection can reuse a vertex already in the input
+3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. Edges meeting at the same point share a vertex. The sweep reuses an existing input vertex when available
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS and TS return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. See the [implementation notes](js/SPEED.md) for details
 
@@ -49,6 +54,28 @@ cargo package --manifest-path rust/Cargo.toml
 ```
 
 The root is private. Each command builds one distribution without publishing it
+
+## Sources
+
+### Triangulation during the sweep
+
+Each region keeps a chain of pending vertices. The sweep cuts triangles from the ends of the chain as it encounters new vertices
+
+- M. R. Garey, D. S. Johnson, F. P. Preparata, R. E. Tarjan. *Triangulating a simple polygon.* Information Processing Letters 7(4), 1978, 175–179
+- S. Hertel, K. Mehlhorn. *Fast triangulation of the plane with respect to simple polygons.* Information and Control 64(1–3), 1985, 52–76
+
+### Detecting and reporting intersections
+
+The planar sweep checks the order of neighboring edges. The crossing sweep queues intersections between neighbors as events
+
+- M. I. Shamos, D. Hoey. *Geometric intersection problems.* 17th Annual Symposium on Foundations of Computer Science, 1976, 208–215
+- J. L. Bentley, T. A. Ottmann. *Algorithms for reporting and counting geometric intersections.* IEEE Transactions on Computers C-28(9), 1979, 643–647
+
+### Self-intersections and fill rules
+
+Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how Triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
+
+- Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
 
 ## License
 

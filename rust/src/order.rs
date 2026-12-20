@@ -171,15 +171,53 @@ pub(crate) fn by_bytes(
     true
 }
 
-/// By comparing: for many vertices with any coordinates
-pub(crate) fn by_comparing(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mut [u32]) {
-    for (v, slot) in order[..n].iter_mut().enumerate() {
-        *slot = v as u32;
+/// Distribute by height before sorting by the original coordinates
+pub(crate) fn by_height(pts: &[[f64; 2]], n: usize, min: f64, max: f64, order: &mut [u32], rank: &mut [u32]) {
+    let pts = &pts[..n];
+    let order = &mut order[..n];
+    // Reuse the rank buffer for stable scatter offsets, aiming for two vertices per bin
+    let counts = &mut rank[..(n / 2).max(1)];
+    let last = counts.len() - 1;
+    let scale = if max > min { last as f64 / (max - min) } else { 0.0 };
+    let row = |y: f64| (((y - min) * scale) as usize).min(last);
+    counts.fill(0);
+    for &[_, y] in pts {
+        counts[row(y)] += 1;
     }
-    order[..n].sort_unstable_by(|&a, &b| {
-        let (pa, pb) = (pts[a as usize], pts[b as usize]);
-        pa[1].partial_cmp(&pb[1]).unwrap().then(pa[0].partial_cmp(&pb[0]).unwrap()).then(a.cmp(&b))
-    });
+    let mut at = 0;
+    for c in counts.iter_mut() {
+        (*c, at) = (at, at + *c);
+    }
+    for (v, &[_, y]) in pts.iter().enumerate() {
+        let slot = &mut counts[row(y)];
+        order[*slot as usize] = v as u32;
+        *slot += 1;
+    }
+    // Resolve the remaining inversions exactly. Bound insertion work on flat or clustered inputs
+    let mut moves = 0;
+    for i in 1..n {
+        let v = order[i];
+        let [x, y] = pts[v as usize];
+        let mut j = i;
+        while j > 0 {
+            let u = order[j - 1];
+            let [ux, uy] = pts[u as usize];
+            if uy < y || (uy == y && ux <= x) {
+                break;
+            }
+            order[j] = u;
+            j -= 1;
+        }
+        order[j] = v;
+        moves += i - j;
+        if moves > 4 * n {
+            order.sort_unstable_by(|&a, &b| {
+                let (pa, pb) = (pts[a as usize], pts[b as usize]);
+                pa[1].partial_cmp(&pb[1]).unwrap().then(pa[0].partial_cmp(&pb[0]).unwrap()).then(a.cmp(&b))
+            });
+            break;
+        }
+    }
     finish(pts, n, order, rank);
 }
 

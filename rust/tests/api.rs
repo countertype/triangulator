@@ -144,3 +144,29 @@ fn reject_nonfinite_before_emitting_a_fan() {
         }
     }
 }
+
+#[test]
+fn crossing_order_after_planar_decline() {
+    let mut t = Triangulator::new();
+    let (mut indices, mut added, mut reference, mut points) = (vec![], vec![], vec![], vec![]);
+    // Alternate workspace sizes, then repeat the closing point to force a fresh sort
+    for n in [128, 129, 513, 37] {
+        let mut data = vec![];
+        for i in 0..n {
+            let a = std::f64::consts::TAU * i as f64 / n as f64;
+            data.extend([a.sin(), (2. * a + 0.25).sin(), 42.]);
+        }
+        for closed in [false, true] {
+            if closed {
+                data.extend_from_within(..3);
+            }
+            for rule in [Rule::EvenOdd, Rule::NonZero] {
+                assert!(!t.planar_only(&data, &[], 3, rule, &mut indices));
+                assert!(t.triangulate(&data, &[], 3, rule, &mut indices, &mut added));
+                assert!(t.crossing_only(&data, &[], 3, rule, &mut reference, &mut points));
+                assert_eq!(indices, reference);
+                assert_eq!(added, points);
+            }
+        }
+    }
+}

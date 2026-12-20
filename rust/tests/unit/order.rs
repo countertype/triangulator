@@ -22,7 +22,7 @@ fn packed_ranks() {
             }
             let mut rank = vec![u32::MAX; n];
             let mut perm = vec![0; n];
-            order::by_comparing(&pts, n, &mut perm, &mut rank);
+            order::by_height(&pts, n, 0., (range - 1) as f64, &mut perm, &mut rank);
             assert_eq!(rank, want);
             rank.fill(u32::MAX);
             let extent = (range - 1) as f64;
@@ -54,5 +54,25 @@ fn packed_ranks() {
             }
             assert_eq!(rank, want);
         }
+    }
+}
+
+#[test]
+fn crowded_height_bins() {
+    // Descending x forces the move limit. Include ties and extreme finite heights
+    let n = 513;
+    let (mut perm, mut rank) = (vec![0; n], vec![0; n]);
+    for height in [0., f64::from_bits(1), 0.125, f64::MAX] {
+        let mut pts: Vec<_> = (0..n).rev().map(|i| [(i / 2) as f64, 0.5 * height]).collect();
+        pts[0][1] = -height;
+        pts[1][1] = height;
+        let mut expected: Vec<u32> = (0..n as u32).collect();
+        expected.sort_by(|&a, &b| {
+            let [x, y] = pts[a as usize];
+            let [u, v] = pts[b as usize];
+            [y, x].partial_cmp(&[v, u]).unwrap()
+        });
+        order::by_height(&pts, n, -height, height, &mut perm, &mut rank);
+        assert_eq!(perm, expected);
     }
 }

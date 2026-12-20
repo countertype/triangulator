@@ -4,6 +4,10 @@ A standalone TypeScript implementation of polygon triangulation, with no runtime
 Contours can touch, overlap or cross themselves. The package ships ES modules and TypeScript
 declarations
 
+```sh
+npm install triangulator-ts
+```
+
 ```ts
 import triangulate, {type FillRule} from 'triangulator-ts';
 
@@ -31,8 +35,7 @@ triangulate(data, holeIndices?, dim = 2, rule = 'nonzero')
 - `holeIndices` gives the vertex index where each subsequent contour starts. Omit it or pass
   `null` for one contour. The last vertex of each contour connects back to its first
 - `dim` is the number of coordinates per vertex. Only x and y determine the geometry
-- `rule` selects the interior. With `'nonzero'`, a nested contour cuts a hole when it cancels
-  the outer winding. With `'evenodd'`, each nested contour toggles the fill regardless of direction
+- `rule` accepts `'nonzero'` (default) or `'evenodd'`
 
 The default and named `triangulate` exports are the same function. The result type is
 `Triangulation<T> | null`, where `T` is the input coordinate container. Check for `null` before
@@ -44,10 +47,19 @@ new intersection points. Extra coordinates of new points are zero
 
 ```ts
 const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
-// The two triangles meet at (2, 2), appended as vertex 4
+// Both triangles use vertex 4, the intersection at (2, 2)
 ```
 
 Scratch storage is reused across calls. Calls must finish before the next starts
+
+## Fill rules
+
+- `'nonzero'` (default) fills regions where the total winding is nonzero. Opposite windings cancel
+- `'evenodd'` toggles the fill each time a ray crosses a contour, regardless of direction
+
+In the square example, the contours wind in opposite directions, so both rules leave a hole. Reverse the inner contour and only `'evenodd'` leaves a hole
+
+[Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
 
 ## Development
 
