@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.0.3 · JavaScript and TypeScript
+
+- Convex rings with 5–128 vertices reuse triangle patterns by vertex count. Each call returns its own copy of the indices
+- Self-intersecting contours triangulate faster by reusing the event queue and checking neighboring edges directly
+- The public API and triangle ordering are unchanged
+
+## 0.0.2 · JavaScript, TypeScript and Rust
+
+- Large polygons with fractional coordinates use height bins to speed up vertex sorting
+- The crossing sweep reuses the planar sweep’s vertex order when both process the same vertices
+- JavaScript and TypeScript choose shorter diagonals for convex quadrilaterals and improve triangle angles with local edge flips in the large planar sweep
+
+## 0.0.1 · JavaScript, TypeScript and Rust
+
+- Initial release with support for holes, touching contours, overlaps and self-intersections under nonzero and even-odd fill rules

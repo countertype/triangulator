@@ -16,6 +16,12 @@ The example crosses at (1, 1). The crossing sweep appends that point to the retu
 2. The dispatcher selects one planar sweep by the vertex count across all contours. Both accept holes and shared vertices. They check the order of neighboring edges as they triangulate. Under nonzero fill they also check whether winding and parity agree
 3. If the selected sweep declines, `crossing.js` handles intersections, overlapping edges and winding changes that require the full algorithm
 
+## Reusing triangle patterns and crossing events
+
+After the convexity and simplicity checks, rings with 5 through 128 vertices reuse a triangle pattern keyed by vertex count. Each call returns its own copy. Larger convex rings use the same doubling stride without retaining the result
+
+The crossing sweep keeps four parallel heap arrays and resets their logical size between calls. A queued pair can become stale when another event splits or separates the edges. The sweep looks up the first edge in `POS` and verifies both neighbors in the active list before accepting the pair
+
 ## Maintaining the planar sweeps
 
 Edit `js/src/planar-fixed.js` and `js/src/planar.js` directly. Both process events in (y, x) order. A regular vertex extends a chain, a start opens or splits a region, and an end closes or merges regions. The point handler groups events at identical coordinates. When changing a geometric predicate or event rule, check the corresponding code in both files
