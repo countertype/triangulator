@@ -9,10 +9,10 @@ npm install triangulator
 ```js
 import triangulate from 'triangulator';
 
-// a square with a square hole: flat x, y coordinates, and the vertex index where the hole starts
+// The inner square starts at vertex 4 and winds in the opposite direction
 const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 8, 8, 8, 8, 2], [4]);
 
-// triangles: [i, j, k, i, j, k, ...], three indices into `vertices` per triangle
+// Each triple in triangles indexes vertices
 ```
 
 ## API
@@ -21,24 +21,24 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 triangulate(data, holeIndices, dim = 2, rule = 'nonzero')
 ```
 
-| argument | |
+| Argument | Meaning |
 |---|---|
 | `data` | flat array of vertex coordinates, `dim` numbers per vertex, x and y first |
-| `holeIndices` | vertex index at which each contour after the first starts; `null` or omitted for one contour |
-| `dim` | numbers per vertex in `data` |
+| `holeIndices` | vertex index at which each contour after the first starts. Omit it or pass `null` for one contour |
+| `dim` | number of coordinates per vertex, at least 2 |
 | `rule` | `'nonzero'` (default) or `'evenodd'` |
 
-Returns `{triangles, vertices}`, or `null` for fewer than three vertices or a coordinate that is not a finite number
+Each contour closes automatically. Supply complete vertices with finite x and y coordinates. The function returns `{triangles, vertices}` on success or `null` on failure
 
 - `triangles` is a plain array of vertex indices, three per triangle
-- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Always index the returned `vertices`
+- `vertices` is `data` itself if no new points are needed. Otherwise it is a new `Float64Array` containing the original vertices followed by the new intersection points. Extra coordinates of new points are zero. Always index the returned `vertices`
 
 ```js
 const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 // Both triangles use vertex 4, the intersection at (2, 2)
 ```
 
-Calls share working memory, so a call must finish before the next one starts. That is always true in ordinary synchronous use
+Calls share working memory. Let each call finish before starting another
 
 ## Batches in Node.js
 
@@ -86,12 +86,14 @@ The benchmark samples 4,000 polygons from a fixture of 119,680 map tile polygons
 
 Times are milliseconds per 1,000 polygons. Lower is better. We ran `npm run bench` in three fresh Node 25.5.0 processes (V8 14.1). Each process recorded the best of 15 passes after two warmups. Each cell shows the median of those three results
 
-| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.4 |
+| Polygon group | Count | earcut | libtess-ts | poly2tri | cdt2d | Delaunator | triangulator 0.0.5 |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.76 | 9.23 | 1.21 | **0.07** |
-| Other single contours, 5–80 vertices | 1,000 | 0.83 | 4.17 | 5.60 | 43.02 | — | **0.80** |
-| Polygons with holes, 5–80 vertices | 1,000 | 5.24 | 11.53 | 16.75 | 150.11 | — | **1.96** |
-| All polygons, 81–512 vertices | 1,000 | 30.18 | 56.03 | 83.83 | 938.28 | — | **11.47** |
+| Strictly convex contours, 5–80 vertices | 1,000 | 0.14 | 1.58 | 1.76 | 9.28 | 1.27 | **0.08** |
+| Other single contours, 5–80 vertices | 1,000 | 0.82 | 4.14 | 5.77 | 43.48 | — | **0.71** |
+| Polygons with holes, 5–80 vertices | 1,000 | 5.15 | 11.47 | 16.81 | 151.38 | — | **2.06** |
+| All polygons, 81–512 vertices | 1,000 | 30.12 | 55.44 | 83.75 | 933.83 | — | **11.40** |
+
+The [small single rings benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#small-single-rings) breaks down the timings by vertex count
 
 After excluding polygons with repeated coordinates, the benchmark selects 1,000 evenly spaced entries per group in fixture order. Before timing, it checks that all indices are in bounds and the total triangle area matches the polygon area minus its holes
 
@@ -104,22 +106,24 @@ After excluding polygons with repeated coordinates, the benchmark selects 1,000 
 
 This separate benchmark uses 20,000 random polygons, most of which cross themselves. Times are milliseconds per group, best of 15 passes on Node 25.5.0. Every pass includes all inputs, including calls that throw
 
-| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.4 |
+| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.5 |
 |---|---|--:|--:|--:|
-| Up to 12 | even-odd | 18,347 | 86.9 | **42.1** |
-| Up to 12 | nonzero | 18,347 | 91.4 | **43.1** |
-| 13 or more | even-odd | 1,653 | 769.8 | **268.7** |
-| 13 or more | nonzero | 1,653 | 826.0 | **254.7** |
+| Up to 12 | even-odd | 18,347 | 87.0 | **42.3** |
+| Up to 12 | nonzero | 18,347 | 88.9 | **42.5** |
+| 13 or more | even-odd | 1,653 | 750.1 | **265.6** |
+| 13 or more | nonzero | 1,653 | 818.9 | **256.2** |
 
 Triangulator passed all area checks under both fill rules. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 
 ### Size
 
+Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, then compressed with Node’s default gzip settings. The bundles export the default function for Triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
+
 | | minified | gzipped |
 |---|--:|--:|
-| triangulator | 25.2 KB | 10.3 KB |
-| earcut 3.2.5 | 9.7 KB | 4.2 KB |
-| libtess-ts 0.1.0 | 24.7 KB | |
+| triangulator 0.0.5 | 26,879 | 11,370 |
+| earcut 3.2.5 | 7,398 | 3,149 |
+| libtess-ts 0.1.0 | 22,870 | 8,941 |
 
 ## Development
 
@@ -130,6 +134,7 @@ npm ci
 npm test -w js                       # rebuild the standalone module and check both fill rules
 npm run build -w js                  # generate js/dist/triangulator.js locally
 npm run bench                        # one JavaScript sample run
+node benchmarks/bench-small.mjs      # single rings by vertex count
 npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers
 ```

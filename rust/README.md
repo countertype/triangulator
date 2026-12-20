@@ -12,22 +12,22 @@ use triangulator::{Rule, Triangulator};
 let mut triangulator = Triangulator::new();
 let (mut triangles, mut added) = (Vec::new(), Vec::new());
 
-// a square with a square hole: flat x, y coordinates, and the vertex index where the hole starts
+// The inner square starts at vertex 4 and winds in the opposite direction
 let data = [0., 0., 10., 0., 10., 10., 0., 10., 2., 2., 2., 8., 8., 8., 8., 2.];
-triangulator.triangulate(&data, &[4], 2, Rule::NonZero, &mut triangles, &mut added);
+assert!(triangulator.triangulate(&data, &[4], 2, Rule::NonZero, &mut triangles, &mut added));
 
 assert_eq!(triangles.len(), 8 * 3); // three vertex indices per triangle
-assert!(added.is_empty());          // x, y of vertices added at crossings; indexed after the input's
+assert!(added.is_empty());
 ```
 
 ## API
 
-`Triangulator::triangulate` takes flat coordinates, the starting vertex index of each additional contour, the number of coordinates per vertex, a fill rule and two output buffers. Pass `&[]` for a single contour
+`Triangulator::triangulate` takes flat coordinates, the starting vertex index of each additional contour, the number of coordinates per vertex, a fill rule and two output buffers. Pass `&[]` for a single contour. Each contour closes automatically. Use a stride of at least two, with finite x and y coordinates first
 
 The method clears both buffers on each call and returns `true` on success. Reuse the same `Triangulator` and buffers across calls to retain their allocations
 
 - `triangles` contains three vertex indices per triangle
-- `added` contains the x and y coordinates of new intersections. Its first point has index `data.len() / dim`
+- `added` contains the x and y coordinates of new intersections. Its first point has index `data.len() / dim`. Each new point occupies two values even when the input stride is larger
 
 For example, the bow tie below crosses at `(2, 2)`. Both triangles use vertex 4
 
@@ -78,6 +78,8 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
+The tables below describe the published crate. The current source also tries two fans on single contours of 7–12 packed xy pairs
+
 Measurements use [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) (commit `78bc368`) on an Apple M2 Max with rustc 1.92.0
 
 The tile comparisons group 119,680 map polygons by vertex count and presence of holes. Each library reuses working memory and output buffers and receives inputs in its own format. Times are milliseconds per group, best of 15 runs. Lower is better
@@ -105,7 +107,7 @@ The Rust and C++ comparisons run separately. Each total sums the best time for e
 | library | version | method | input that crosses itself |
 |---|---|---|---|
 | [earcut](https://crates.io/crates/earcut) | 0.4.12 | ear clipping | not handled |
-| libtess | a Rust port of the GLU tessellator, not published | sweep | handled |
+| [libtess](https://crates.io/crates/libtess) | 0.1.0 | GLU sweep | handled |
 | [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | sweep, `f32` coordinates | handled |
 | [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | sweep | handled |
 | i_triangle, unchecked | 0.53.0 | the same with its validation off | not handled |
@@ -179,7 +181,7 @@ node ../fixtures/export-cases.mjs                    # writes tiles.bin and case
 cargo run --release --example bench_lean -- 15       # native tile benchmark
 cargo run --release --example bench_paths            # convex rings and crossings
 cargo run --release --example bench_batch            # median by thread count
-tools/bench-skia.sh 15                             # Skia m124 on Apple Silicon macOS
+tools/bench-skia.sh 15                               # Skia m124 on Apple Silicon macOS
 tools/bench-earstrip.sh 15                           # optional C++ comparison
 
 # the other Rust crates, and input that crosses itself
@@ -187,9 +189,7 @@ cargo run --release --manifest-path comparisons/Cargo.toml --example bench -- 15
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_crossing -- 15
 ```
 
-Only the optional `comparisons/` crate needs the unpublished libtess crate.
-It expects a sibling checkout of `libtess-ts` next to the monorepo, with the Rust crate in
-`libtess-rs/`. The library, correctness checks and lean benchmark build independently
+The optional `comparisons/` crate uses [libtess 0.1.0](https://crates.io/crates/libtess/0.1.0) from crates.io. The library, correctness checks and lean benchmark build independently
 
 ## Correctness checks
 
@@ -198,11 +198,11 @@ From `rust/`, run
 ```sh
 cargo test
 node ../fixtures/export-cases.mjs
-cargo run --example check        # areas against an independent reference, both fill rules
-cargo run --example check_ring   # 2,000,000 random contours: never accepts one that intersects itself
+cargo run --example check        # compare filled areas under both rules
+cargo run --example check_ring   # check simplicity and area on 2,000,000 rings
 ```
 
-Both are meant to be run in a debug build, where every index is bounds-checked
+Run both examples in a debug build to enable bounds checks in the sweep
 
 ## License
 

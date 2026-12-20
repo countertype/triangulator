@@ -10,21 +10,19 @@ export function adaptive(data, holes, dim, nonzero) {
 }
 
 /**
- * Triangulate an outline made of one or more closed contours. The contours may touch, overlap or cross
- * themselves and each other; `rule` decides what counts as inside. A polygon with holes is the common
- * case: an outer contour followed by its holes
+ * Triangulate one or more closed contours. The fill rule selects the interior
+ * when contours overlap or cross. Each index refers to a vertex in the returned
+ * `vertices`, which is the input itself unless the sweep adds intersection points.
+ * New points follow the original vertices in a Float64Array with the same stride
  *
- * The result indexes `vertices`. This is `data` itself unless new intersection points are needed.
- * In that case a new Float64Array holds the input followed by the added vertices
- *
- * Not re-entrant: the working memory is shared between calls
+ * Calls share scratch space and must finish before another call starts
  *
  * @param {ArrayLike<number>} data flat vertex coordinates, `dim` numbers per vertex (x and y first)
  * @param {ArrayLike<number> | null} [holeIndices] vertex index at which each contour after the first starts
  * @param {number} [dim=2] number of coordinates per vertex in `data`
  * @param {'nonzero' | 'evenodd'} [rule='nonzero'] fill rule
  * @returns {{triangles: number[], vertices: ArrayLike<number>} | null} null for fewer than three vertices
- *     or a coordinate that is not a finite number
+ *     or a nonfinite x or y coordinate
  */
 export function triangulate(data, holeIndices, dim = 2, rule = 'nonzero') {
     if (!(holeIndices && holeIndices.length) && data.length >= 3 * dim) {

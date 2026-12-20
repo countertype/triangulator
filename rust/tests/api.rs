@@ -234,3 +234,48 @@ fn nearly_collinear_crossings() {
     assert_eq!(added.len(), 2);
     assert_eq!(triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
 }
+
+#[test]
+fn aligned_holes_keep_shared_edge_endpoints() {
+    use std::collections::HashMap;
+    let mut t = Triangulator::new();
+    let (mut triangles, mut added) = (vec![], vec![]);
+    let edge = |a: u32, b: u32| (a.min(b), a.max(b));
+    for n in [12u32, 127, 128, 129, 257, 12] {
+        let mut data = vec![0., 0.];
+        for i in 1..=n - 12 {
+            data.extend([i as f64, 0.]);
+        }
+        data.extend([256., 0., 256., 20., 0., 20.]);
+        for x in [2., 6.] {
+            data.extend([x, 2., x, 5., x + 3., 5., x + 3., 2.]);
+        }
+        let holes = [n - 8, n - 4];
+        for rule in [Rule::NonZero, Rule::EvenOdd] {
+            for full in [false, true] {
+                if full {
+                    assert!(t.crossing_only(&data, &holes, 2, rule, &mut triangles, &mut added));
+                    assert!(added.is_empty());
+                } else {
+                    assert!(t.planar_only(&data, &holes, 2, rule, &mut triangles));
+                }
+                assert_eq!(triangles.len(), 3 * (n as usize + 2));
+                let mut counts = HashMap::new();
+                for tri in triangles.chunks_exact(3) {
+                    for i in 0..3 {
+                        *counts.entry(edge(tri[i], tri[(i + 1) % 3])).or_insert(0) += 1;
+                    }
+                }
+                let mut start = 0;
+                for end in [holes[0], holes[1], n] {
+                    for i in start..end {
+                        let j = if i + 1 == end { start } else { i + 1 };
+                        assert_eq!(counts.remove(&edge(i, j)), Some(1), "boundary {i}-{j}");
+                    }
+                    start = end;
+                }
+                assert!(counts.values().all(|&count| count == 2));
+            }
+        }
+    }
+}

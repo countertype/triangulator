@@ -12,7 +12,7 @@ import type {NumericArray} from './types.js';
 //
 // Intervals between consecutive active edges alternate between outside and inside. Each inside interval
 // is a region. A region carries a chain: the vertices on its boundary above the sweep line that are not
-// yet triangulated, left to right. The chain is kept reflex as seen from below, so whenever a new vertex
+// yet triangulated, left to right. The chain keeps straight and reflex corners as seen from below, so whenever a new vertex
 // makes a convex corner at an end of the chain, that corner is cut off as a triangle (`push`)
 //
 // Each vertex is one event, classified by its two edges:
@@ -29,7 +29,7 @@ import type {NumericArray} from './types.js';
 // that cross are adjacent in the active list just before the crossing, and stay adjacent until one of
 // them ends; the vertex where that one ends is then on the wrong side of the other. So it is enough to
 // require, at every event, that the vertex lies strictly between the active edges on either side of it,
-// and that edges meeting at a vertex are not collinear. Any violation returns null
+// and that edges meeting at a vertex do not overlap. Any violation returns null
 //
 // FILL RULE
 //
@@ -202,7 +202,8 @@ function newRegion(v: number) {
 
 /**
  * Append or prepend v. Walk inward over the corners it cuts off, writing v
- * only once at its final position. Collinear corners leave no triangle
+ * only once at its final position. Keep collinear vertices on the chain so a
+ * later triangle cannot span a vertex used by its neighbor
  */
 function push(r: number, right: boolean, v: number) {
     if (right ? rHi[r] === rEnd[r] : rLo[r] === rBase[r]) growRegion(r, 1, 1);
@@ -213,27 +214,25 @@ function push(r: number, right: boolean, v: number) {
         const b = chains[e - d], a = chains[e - 2 * d];
 
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
-        if (!(t >= 0)) break;
-        if (t > 0) {
-            // If the preceding triangle shares a-b, test the other diagonal p-v
-            // The signed areas u and w must both be positive to keep the quad convex
-            let mid = b;
-            const prev = filled - 2;
-            if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
-                const p = o[prev];
-                const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
-                const dx = X[p] - vx, dy = Y[p] - vy;
-                const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
-                // In-circle test translated to v. Keep the original diagonal on a tie
-                if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
-                    o[prev - d] = v;
-                    mid = p;
-                }
+        if (!(t > 0)) break;
+        // If the preceding triangle shares a-b, test the other diagonal p-v
+        // The signed areas u and w must both be positive to keep the quad convex
+        let mid = b;
+        const prev = filled - 2;
+        if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+            const p = o[prev];
+            const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
+            const dx = X[p] - vx, dy = Y[p] - vy;
+            const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
+            // In-circle test translated to v. Keep the original diagonal on a tie
+            if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
+                o[prev - d] = v;
+                mid = p;
             }
-            o[end++] = right ? a : v;
-            o[end++] = mid;
-            o[end++] = right ? v : a;
         }
+        o[end++] = right ? a : v;
+        o[end++] = mid;
+        o[end++] = right ? v : a;
         e -= d;
     }
     filled = end;

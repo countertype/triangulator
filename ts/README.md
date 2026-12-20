@@ -34,7 +34,7 @@ triangulate(data, holeIndices?, dim = 2, rule = 'nonzero')
 - `data` is a flat numeric array, readonly array or typed array. Each vertex starts with x and y
 - `holeIndices` gives the vertex index where each subsequent contour starts. Omit it or pass
   `null` for one contour. The last vertex of each contour connects back to its first
-- `dim` is the number of coordinates per vertex. Only x and y determine the geometry
+- `dim` is the number of coordinates per vertex, at least 2. Only x and y determine the geometry
 - `rule` accepts `'nonzero'` (default) or `'evenodd'`
 
 The default and named `triangulate` exports are the same function. The result type is
@@ -94,13 +94,13 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 Run `npm run bench:wasm` from the repository root with the Rust `wasm32-unknown-unknown` target installed. The compiled TypeScript package and the JavaScript package process the same flat arrays under even-odd fill. Each column shows median milliseconds for the whole group on Node 25.5.0 (V8 14.1), with four warmups and 15 measured passes
 
-| Group | Count | JavaScript 0.0.4 | TypeScript 0.0.4 |
+| Group | Count | JavaScript 0.0.5 | TypeScript 0.0.5 |
 |---|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.065 | 0.066 |
-| Other single rings, 5–80 vertices | 1,000 | 0.647 | 0.643 |
-| With holes, 5–80 vertices | 1,000 | 1.968 | 1.977 |
-| All polygons, 81–512 vertices | 1,000 | 12.575 | 12.261 |
-| Full tile fixture | 119,680 | 124.192 | 124.222 |
+| Strictly convex, 5–80 vertices | 1,000 | 0.070 | 0.069 |
+| Other single rings, 5–80 vertices | 1,000 | 0.579 | 0.578 |
+| With holes, 5–80 vertices | 1,000 | 1.920 | 1.948 |
+| All polygons, 81–512 vertices | 1,000 | 12.436 | 12.199 |
+| Full tile fixture | 119,680 | 119.927 | 119.886 |
 
 The first four groups exclude repeated coordinates. The last row times all map polygons in fixture order. See the [full comparison](https://github.com/countertype/triangulator/blob/main/wasm/README.md#speed) for the WebAssembly builds and other libraries
 

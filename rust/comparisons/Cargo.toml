@@ -10,8 +10,7 @@ triangulator = { path = ".." }
 earcut = "0.4"
 i_triangle = "0.53.0"
 lyon_tessellation = "1.0.23"
-# the GLU tessellator in Rust (not published: expected next to this repository's parent folder)
-libtess = { path = "../../../libtess-ts/libtess-rs" }
+libtess = "=0.1.0"
 
 [profile.release]
 opt-level = 3

@@ -24,28 +24,30 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-Some polygons can be triangulated just by walking around the outline. For others, Triangulator tracks filled intervals along a scanline and emits triangles as it sweeps
+The number of vertices and the turns along the outline determine whether Triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
 
-For a single contour, Triangulator first checks whether it can form a _fan_ from one vertex. This works for simple contours with at most one inward corner, also called a reflex vertex
+In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
-The _planar sweep_ visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
+A single contour with 7–12 vertices and several inward corners may split into [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). The diagonal must separate the two sides of the contour, and each fan must cover its side without folding over itself. Rust and WASM try this split when the input consists of packed xy pairs
 
-If the edges cross or the fill requires tracking winding numbers, the _crossing sweep_ takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
+The planar sweep visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
+
+If the edges cross or the fill requires tracking winding numbers, the crossing sweep takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
 ## Performance
 
-The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
+The WASM timings below use the current source. The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
 
 | Implementation | Milliseconds |
 |---|---:|
-| Triangulator WASM 0.0.1 | 80.965 |
-| Triangulator WASM 0.0.1, compact | 117.398 |
-| Triangulator JS 0.0.4 | 124.192 |
-| Triangulator TS 0.0.4, compiled | 124.222 |
-| Earstrip WASM 0.5.0 | 191.588 |
-| Earcut JS 3.2.5 | 445.298 |
+| Triangulator WASM (unreleased) | 77.418 |
+| Triangulator WASM, compact (unreleased) | 112.556 |
+| Triangulator TS 0.0.5, compiled | 119.886 |
+| Triangulator JS 0.0.5 | 119.927 |
+| Earstrip WASM 0.5.0 | 189.717 |
+| Earcut JS 3.2.5 | 441.216 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
@@ -99,6 +101,7 @@ The planar sweep checks the order of neighboring edges. The crossing sweep queue
 Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how Triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
 
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
+- [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
 ## License
 

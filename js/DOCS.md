@@ -1,8 +1,6 @@
 # How Triangulator works
 
-Imagine drawing a horizontal line through a polygon. Along the line, some intervals lie inside the polygon. As the line moves, an interval can appear, split in two, join another interval or disappear
-
-Triangulator follows those changes. For each filled interval it keeps the part of the boundary above the line that still needs work. As a new vertex comes into view, the sweep can often finish a triangle and shorten that boundary
+The sweep maintains a boundary chain for each filled interval on the scanline. At a vertex, an interval can open, split, merge or close. Each change gives the sweep a chance to cut triangles from the ends of the chain
 
 ## A polygon with a notch
 
@@ -76,7 +74,9 @@ Suppose the right end of a chain is `[…, a, b]` and the next vertex is `v`. Th
 
 For the first triangle above, this gives `6 × 2 − 0 × (−4) = 12`. The area is 6
 
-A positive value means the corner at `b` is convex on the side the sweep is filling. The sweep emits the triangle, replaces the two sides through `b` with the diagonal from `a` to `v`, and tests the next corner inward. At zero it can remove the middle vertex without emitting a triangle. A negative value leaves an inward bend, so the chain waits for another vertex. At the left end the sign test is reversed
+A positive value means the corner at `b` is convex on the side the sweep is filling. The sweep emits the triangle, replaces the two sides through `b` with the diagonal from `a` to `v`, and tests the next corner inward. At the left end the sign test is reversed
+
+A negative value at the right end leaves an inward bend. At zero the three vertices are collinear. In both cases the sweep keeps `b` on the chain. Removing it could leave an edge from `a` to `v` facing two shorter edges that meet at `b`. This T-junction preserves the filled area but leaves the neighboring triangles without a shared edge
 
 In [planar-fixed.js](src/planar-fixed.js) this loop is called `push`. Only the end that received a vertex needs attention. The other corners have already been tested
 
@@ -124,6 +124,17 @@ For a longer ring, the code counts turns in each direction. With one inward corn
 A star drawn by joining every second point of a pentagon also turns the same way at every corner. To distinguish it from a convex ring, the code follows the rays from the candidate vertex to successive vertices. Each successive pair must enclose a triangle with the contour’s orientation, and the rays must stay within one revolution. This checks that the fan covers the contour without folding over itself
 
 For a convex ring the code can choose a different set of diagonals once it has established simplicity. It cuts off alternate vertices, then repeats with every second survivor. The stride doubles at each round. For 5 through 128 vertices the pattern is cached by vertex count. Each ring still goes through the geometric checks and each caller receives its own index array
+
+### Two fans sharing a diagonal
+
+A ring with more than one inward corner may still divide into two fans. For 7 through 12 vertices the code records the inward corners as bits, one per vertex. It considers diagonals that leave at most one inward corner strictly between the endpoints on each side. A corner at either endpoint can change its angle when the ring is divided
+
+The search pairs each vertex with the one halfway around the ring, rounding down when the vertex count is odd. An octagon has four such diagonals. A heptagon has seven, each dividing the outline into arcs of three and four edges. Each candidate has to pass two geometric checks
+
+1. The vertices along one side of the ring must lie strictly on one side of the line through the diagonal. Those on the other side must lie strictly across it. This keeps the interiors of the two fans separate
+2. The rays of each fan must advance in contour order without completing a revolution. The test also rejects a triangle if twice its area is at most 1/128 of the sum of its two squared spoke lengths. Both quantities scale with the square of the coordinates, so the cutoff is independent of the units
+
+If a candidate passes, its two sets of triangles meet along the diagonal and together follow the original outline. If none passes, the planar sweep takes over, as in the notch example
 
 ### A planar sweep
 

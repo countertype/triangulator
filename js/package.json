@@ -1,6 +1,6 @@
 {
   "name": "triangulator",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Triangulate polygons with holes that may touch, overlap or cross themselves, by a sweep",
   "license": "MIT",
   "type": "module",
@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "build": "node scripts/build-single.mjs",
-    "test": "node test/check-fast.mjs"
+    "test": "node test/check-fast.mjs && node test/check-fan.mjs"
   },
   "repository": {
     "type": "git",

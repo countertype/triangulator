@@ -1,7 +1,7 @@
 //! Triangulate polygons with holes that may touch, overlap or cross themselves
 //!
-//! The inside is taken by the even-odd or the nonzero rule. Where edges cross, vertices are added, so the
-//! triangles index the input's vertices followed by any that were added
+//! The fill rule selects the regions to triangulate. Triangle indices refer to the input
+//! vertices followed by any new intersection points
 //!
 //! ```
 //! use triangulator::{Rule, Triangulator};
@@ -15,13 +15,13 @@
 //! assert!(added.is_empty());
 //! ```
 //!
-//! A fan handles simple contours with at most one reflex vertex. The planar sweep handles
-//! shared vertices and holes. Only the full sweep inserts vertices at crossings
+//! A single contour may admit a fan. For 7–12 packed xy pairs, the algorithm also tries
+//! two fans sharing a diagonal. The planar sweep handles holes and shared vertices.
+//! The crossing sweep splits edges and adds intersection points as needed
 //!
 //! Use [`BatchTriangulator`] to process many independent polygons in parallel
 
-/// Read a slot. Bounds are checked in debug builds only: every index comes from the sweeps' own
-/// bookkeeping, and the tests run with the checks on
+/// Callers must keep the index in bounds. Debug builds check this at each access
 macro_rules! at {
     ($slots:expr, $index:expr) => {{
         #[cfg(debug_assertions)]
@@ -38,7 +38,7 @@ macro_rules! at {
     }};
 }
 
-/// Write to a slot; see [`at`]
+/// Mutable access has the same bounds requirement as [`at`]
 macro_rules! at_mut {
     ($slots:expr, $index:expr) => {{
         #[cfg(debug_assertions)]
@@ -87,13 +87,13 @@ impl Triangulator {
 
     /// Triangulate a polygon into `triangles`, three vertex indices for each
     ///
-    /// `data` holds `dim` coordinates per vertex, of which the first two are used. `hole_indices` are the
-    /// vertices at which each contour after the first one starts. The x and y of vertices added where edges
-    /// cross are put in `added`; their indices follow those of the input's vertices. Both `triangles` and
-    /// `added` are cleared first
+    /// Each vertex occupies `dim` values in `data`, with x and y first. Each entry in `hole_indices`
+    /// is the starting vertex index of an additional contour. Both output buffers are cleared
+    /// before each call. New intersections are stored as xy pairs in `added`, starting at vertex
+    /// index `data.len() / dim` regardless of the input stride
     ///
-    /// Returns false, with nothing in `triangles`, if the input can't be made sense of: fewer than three
-    /// vertices, a coordinate that isn't finite, or `data.len()` not a multiple of `dim`
+    /// Returns `true` on success. Supply at least three complete vertices, finite x and y
+    /// coordinates and a stride of at least two. Use the output buffers only on success
     pub fn triangulate(
         &mut self,
         data: &[f64],

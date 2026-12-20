@@ -31,7 +31,7 @@ const SAME: u32 = 1 << 31;
 /// Vertex limit for linear searches and fixed chain rows
 pub(crate) const SMALL: usize = 128;
 
-/// Larger contours in the small sweep are rarely fans on the tile fixture
+/// Limit for the single-fan test outside the packed xy path in `short_ring`
 const FAN_SIZE: usize = 8;
 
 // A region opens or splits on a pair of outgoing edges. There are at most n/2
@@ -208,6 +208,7 @@ impl<const FIXED: bool> Work<'_, FIXED> {
 
     /// The end slot in chains[lo..hi] is reserved for v. Cut corners back from
     /// that end and write v only once, in the last slot that survives
+    /// Keep straight corners so adjacent triangles share edge endpoints
     // Let the WASM optimizer share this loop across call sites
     #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32) -> (u32, u32) {
@@ -220,13 +221,11 @@ impl<const FIXED: bool> Work<'_, FIXED> {
             let (b, a) = (*at!(self.chains, e - d), *at!(self.chains, e - 2 * d));
             let (pb, pa) = (self.p(b), self.p(a));
             let t = sign * ((pb[0] - pa[0]) * (pv[1] - pb[1]) - (pb[1] - pa[1]) * (pv[0] - pb[0]));
-            if !(t >= 0.0) {
+            if !(t > 0.0) {
                 break;
             }
-            if t > 0.0 {
-                let (first, third) = if right { (a, v) } else { (v, a) };
-                self.put(first, b, third);
-            }
+            let (first, third) = if right { (a, v) } else { (v, a) };
+            self.put(first, b, third);
             e -= d;
             count -= 1;
         }
@@ -555,7 +554,11 @@ impl Planar {
             return Err(&[]);
         }
         self.shared = false;
-        if holes.is_empty() && n <= FAN_SIZE {
+        if holes.is_empty() && dim == 2 && (7..=12).contains(&n) {
+            if fan::short_ring(data, out) {
+                return Ok(());
+            }
+        } else if holes.is_empty() && n <= FAN_SIZE {
             let at = |i: usize| (data[i * dim], data[i * dim + 1]);
             let mut turns = Turns::default();
             let (mut a, mut b) = (at(n - 2), at(n - 1));

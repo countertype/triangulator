@@ -9,6 +9,7 @@ The [Earcut](https://github.com/mapbox/earcut) snapshot in `earcut/` includes th
 It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENSE)
 
 - `npm test` compares JS and compiled TS indices and coordinates exactly under each fill rule
+- `topology.mjs` checks that each boundary segment occurs once and each interior edge twice. It covers aligned holes, a self-intersection and the 117,338 tile polygons with distinct input coordinates. Repeated coordinates can have multiple valid vertex indices, so those tiles retain the area and parity checks
 - `npm run fixtures` writes `rust/tiles.bin` and `rust/cases.bin` for the native examples.
   These files are generated locally and ignored by Git
 - Rust checks the filled area, allowing different valid triangulations. Tile areas come from

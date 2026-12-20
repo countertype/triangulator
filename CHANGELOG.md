@@ -1,10 +1,28 @@
 # Changelog
 
+## Unreleased · Rust and WebAssembly
+
+- Single contours of 7–12 xy pairs can split into two fans before the planar sweep. Both WebAssembly profiles use the same Rust implementation
+- The sweeps keep collinear corners on unfinished chains to prevent T-junctions along aligned boundaries. This can change triangle counts and ordering
+
+## 0.0.5 · JavaScript and TypeScript
+
+- Single contours with 7–12 vertices can now split into two fans along a shared diagonal. Each candidate is checked against the current coordinates before the sweep can be skipped
+- The sweeps keep collinear corners on unfinished chains to prevent T-junctions along aligned boundaries. Triangle counts, diagonals and ordering can change. The API and fill rules are unchanged
+
 ## 0.0.1 · WebAssembly
 
 - Initial `triangulator-wasm` package with synchronous default and compact ES modules, TypeScript declarations and a separate loader for both raw binaries
 
-## 0.0.4 · JavaScript and TypeScript
+## 0.0.4 · JavaScript, TypeScript and Rust
+
+### Rust
+
+- `BatchTriangulator` processes independent polygons in parallel and returns meshes in input order. A failed polygon yields `None` in its own slot
+- Strictly convex rings with 9–128 vertices skip sorting by walking both sides in sweep order
+- The planar sweep copies fewer chain entries and writes each incoming vertex once at its final position
+
+### JavaScript and TypeScript
 
 - The crossing sweep reuses split edges to reduce runtime and memory use on self-intersecting contours
 - The optional `triangulator/batch` and `triangulator-ts/batch` entry points process independent polygons in parallel on Node.js. Each batch returns meshes in input order

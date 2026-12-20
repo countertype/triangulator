@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkTopology, checkTileEdges} from '../fixtures/topology.mjs';
 import {readFileSync} from 'node:fs';
 import {readCases, readTilesFixture, randomCases, xy} from '../fixtures/index.mjs';
 import {trianglesArea, filledArea} from '../fixtures/areas.mjs';
@@ -50,8 +51,12 @@ for (const rule of ['nonzero', 'evenodd']) {
         assert.ok(mesh.triangles.every(i => 2 * i < mesh.vertices.length));
         assert.ok(Math.abs(trianglesArea(mesh) - area) <= 1e-7 * Math.max(1, area));
         count++;
+        return mesh;
     }
-    for (const d of tiles) check(d.vertices, d.holes, polygonArea(d));
+    for (const d of tiles) {
+        const mesh = check(d.vertices, d.holes, polygonArea(d));
+        checkTileEdges(d.vertices, d.holes, mesh.triangles, rule + ' tile ' + (count - 1));
+    }
     for (const d of readCases()) {
         const data = xy(d), ref = js(data, d.holes, 2, rule);
         if (ref) check(data, d.holes, trianglesArea(ref));
@@ -64,3 +69,5 @@ for (const rule of ['nonzero', 'evenodd']) {
     check(rings, new Uint32Array([4]), rule === 'nonzero' ? 64 : 48);
     console.log(rule, count, 'area and index checks passed');
 }
+
+for (const run of [triangulate, compact]) checkTopology(run)
