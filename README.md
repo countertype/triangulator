@@ -28,7 +28,7 @@ For a square inside another square, both rules leave a hole when the squares win
 2. Planar sweep: process points in coordinate order. Each filled interval between active edges carries a chain of pending vertices. As a vertex extends a chain, the sweep cuts off newly convex corners. It also checks edge order and handles coincident vertices together
 3. Crossing sweep: if those checks fail, the general sweep finds intersections, splits edges and tracks winding. Edges meeting at the same point share a vertex. The sweep reuses an existing input vertex when available
 
-For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. See the [implementation notes](js/SPEED.md) for details
+For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
 ## Performance
 

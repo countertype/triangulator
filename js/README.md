@@ -76,7 +76,7 @@ The first call starts workers. Small or one-off jobs can be faster with the sync
 
 In the square example, the contours wind in opposite directions, so both rules leave a hole. Reverse the inner contour and only `'evenodd'` leaves a hole
 
-[Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
+[How triangulation works](https://github.com/countertype/triangulator/blob/main/js/DOCS.md) · [Sources](https://github.com/countertype/triangulator#sources)
 
 ## Speed
 
@@ -120,8 +120,6 @@ Triangulator passed all area checks under both fill rules. For polygons with 13 
 | triangulator | 25.2 KB | 10.3 KB |
 | earcut 3.2.5 | 9.7 KB | 4.2 KB |
 | libtess-ts 0.1.0 | 24.7 KB | |
-
-[SPEED.md](https://github.com/countertype/triangulator/blob/main/js/SPEED.md) has further details
 
 ## Development
 

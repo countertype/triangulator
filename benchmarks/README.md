@@ -50,6 +50,19 @@ The first four rows below use the same workloads in JS 0.0.4 and Rust 0.0.4. Bot
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
 
+## JavaScript sweep comparison
+
+Run `node benchmarks/bench-sweeps.mjs` from the root, or `node benchmarks/evaluate-fast.mjs` to benchmark before running the JavaScript tests
+
+The first table counts how often each stage accepts a polygon. The second times the current dispatcher and several alternatives. The [five-stage baseline](baseline/index.mjs) shares the current fan and crossing implementations. The fan-and-crossing variant skips the planar sweeps
+
+These are median milliseconds over seven passes on Node 25.5.0 after four warmups, with even-odd fill and rotating method order. Pass an odd number of rounds to change the default of seven
+
+| Input | Count | Five stages | Fan and crossing | Current dispatcher |
+|---|--:|--:|--:|--:|
+| Map polygons | 119,680 | 142.584 | 238.650 | 117.108 |
+| Bow ties | 1,000 | 4.418 | 3.325 | 3.800 |
+
 ## Triangle quality
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows highlight the input sizes affected by diagonal selection. The last row includes all sizes
