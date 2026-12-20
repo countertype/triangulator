@@ -19,6 +19,10 @@
 //! two fans sharing a diagonal. The planar sweep handles holes and shared vertices.
 //! The crossing sweep splits edges and adds intersection points as needed
 //!
+//! [`Polygon::cdt`] preserves the boundary of the fill and legalizes
+//! interior edges. [`Triangulator::cdt_into`] reuses the same workspace
+//! and output buffers as [`Triangulator::triangulate_into`]
+//!
 //! Use [`BatchTriangulator`] to process many independent polygons in parallel
 
 /// Callers must keep the index in bounds. Debug builds check this at each access
@@ -56,6 +60,7 @@ macro_rules! at_mut {
 }
 
 mod batch;
+mod cdt;
 mod crossing;
 mod fan;
 mod order;
@@ -78,11 +83,18 @@ pub enum Rule {
 pub struct Triangulator {
     planar: planar::Planar,
     crossing: crossing::Crossing,
+    links: Option<Box<cdt::Links>>,
 }
 
 impl Triangulator {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Triangulate the filled region, reusing the output buffers
+    pub fn triangulate_into(&mut self, polygon: Polygon<'_>, mesh: &mut Mesh) -> bool {
+        let Polygon { data, hole_indices, dim, rule } = polygon;
+        self.triangulate(data, hole_indices, dim, rule, &mut mesh.triangles, &mut mesh.added)
     }
 
     /// Triangulate a polygon into `triangles`, three vertex indices for each

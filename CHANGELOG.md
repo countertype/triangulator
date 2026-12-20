@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Rust
+
+- `Polygon::cdt`, `Triangulator::cdt_into` and `BatchTriangulator::cdt` compute a constrained Delaunay triangulation of the filled region under either fill rule
+- `Polygon::triangulate` and `Triangulator::triangulate_into` use the same `Mesh` output for ordinary triangulation
+- The crossing sweep distinguishes nearly coincident edges that diverge from a shared vertex
+
 ## JavaScript, TypeScript and Rust 0.0.5 · WebAssembly 0.0.2
 
 - Single contours with 7–12 vertices can split into two fans along a shared diagonal. Rust and both WebAssembly builds use this path for packed xy pairs

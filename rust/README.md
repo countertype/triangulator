@@ -7,35 +7,51 @@ cargo add triangulator
 ```
 
 ```rust
-use triangulator::{Rule, Triangulator};
+use triangulator::{triangulate, Rule};
 
-let mut triangulator = Triangulator::new();
-let (mut triangles, mut added) = (Vec::new(), Vec::new());
-
-// The inner square starts at vertex 4 and winds in the opposite direction
-let data = [0., 0., 10., 0., 10., 10., 0., 10., 2., 2., 2., 8., 8., 8., 8., 2.];
-assert!(triangulator.triangulate(&data, &[4], 2, Rule::NonZero, &mut triangles, &mut added));
-
-assert_eq!(triangles.len(), 8 * 3); // three vertex indices per triangle
+let square = [0., 0., 10., 0., 10., 10., 0., 10.];
+let (triangles, added) = triangulate(&square, &[], 2, Rule::NonZero).unwrap();
+assert_eq!(triangles.len(), 6);
 assert!(added.is_empty());
 ```
 
 ## API
 
-`Triangulator::triangulate` takes flat coordinates, the starting vertex index of each additional contour, the number of coordinates per vertex, a fill rule and two output buffers. Pass `&[]` for a single contour. Each contour closes automatically. Use a stride of at least two, with finite x and y coordinates first
+The following examples use the current source. The `Polygon` methods and constrained Delaunay triangulation are unreleased
 
-The method clears both buffers on each call and returns `true` on success. Reuse the same `Triangulator` and buffers across calls to retain their allocations
+| Use | Triangulation | Constrained Delaunay |
+|---|---|---|
+| One polygon | `polygon.triangulate()` | `polygon.cdt()` |
+| Reuse buffers | `worker.triangulate_into(polygon, &mut mesh)` | `worker.cdt_into(polygon, &mut mesh)` |
+| Independent polygons | `batch.triangulate(&polygons)` | `batch.cdt(&polygons)` |
 
-- `triangles` contains three vertex indices per triangle
-- `added` contains the x and y coordinates of new intersections. Its first point has index `data.len() / dim`. Each new point occupies two values even when the input stride is larger
-
-For example, the bow tie below crosses at `(2, 2)`. Both triangles use vertex 4
+`Polygon` borrows flat coordinates. Each vertex starts with finite x and y coordinates, followed by any extra values up to the stride `dim`. Each entry in `hole_indices` is the first vertex index of an additional contour. Each contour closes automatically
 
 ```rust
-let bow = [0., 0., 4., 4., 0., 4., 4., 0.];
-assert!(triangulator.triangulate(&bow, &[], 2, Rule::NonZero, &mut triangles, &mut added));
-assert_eq!(added, [2., 2.]);
+use triangulator::{Mesh, Polygon, Triangulator};
+
+let data = [0., 0., 10., 0., 10., 10., 0., 10., 2., 2., 2., 8., 8., 8., 8., 2.];
+let polygon = Polygon { hole_indices: &[4], ..Polygon::new(&data) };
+let mut worker = Triangulator::new();
+let mut mesh = Mesh::default();
+assert!(worker.cdt_into(polygon, &mut mesh));
+assert_eq!(mesh.triangles.len(), 8 * 3);
+
+let bow = Polygon::new(&[0., 0., 4., 4., 0., 4., 4., 0.]);
+assert!(worker.triangulate_into(bow, &mut mesh));
+assert_eq!(mesh.added, [2., 2.]);
 ```
+
+One-shot calls return `Option<Mesh>`. Both `_into` methods clear the output buffers and return `true` on success. The original `Triangulator::triangulate` method accepts separate index and intersection buffers
+
+- `mesh.triangles` contains three vertex indices per triangle
+- `mesh.added` contains new intersections as xy pairs regardless of the input stride. Their indices start at `data.len() / dim`. Both triangles of the bow tie above use vertex 4
+
+### Constrained Delaunay triangulation
+
+`cdt()` preserves the boundary of the region selected by the fill rule. A contour inside a solid region can disappear under nonzero fill. The method adds vertices at crossings as needed and introduces no other points. It accepts polygon contours rather than an arbitrary list of internal constraints
+
+The planar sweep records the neighboring triangle along each unfinished edge. When contours cross, the full sweep resolves the fill first and neighbors are matched by vertex index. Both paths flip interior edges that violate the local Delaunay condition. Cocircular points retain their existing diagonal. The in-circle test falls back to exact arithmetic on the stored coordinates when the floating-point sign is uncertain. Intersection coordinates themselves are still rounded to `f64`
 
 ### Independent polygons
 
@@ -78,9 +94,26 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-The tables below describe the published crate. The current source also tries two fans on single contours of 7–12 packed xy pairs
+### Native CDT
 
-Measurements use [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) (commit `78bc368`) on an Apple M2 Max with rustc 1.92.0
+The unreleased Rust implementation and five comparison paths processed the same 117,005 map polygons. Times are milliseconds for the complete set on an Apple M2 Max with rustc 1.92.0. The table uses the median of three runs. Each run rotates method order over four warmups and nine timed passes and reports the median
+
+| Method | Milliseconds |
+|---|---:|
+| Triangulator CDT | **68.100** |
+| Triangulator + earcut refiner | 85.499 |
+| earcut 0.4.12 + earcut refiner | 134.832 |
+| iTriangle 0.53.0, prepared input with earcut enabled | 150.051 |
+| iTriangle 0.53.0, prepared input | 164.096 |
+| iTriangle 0.53.0, input validation enabled | 261.015 |
+
+All iTriangle runs enable Delaunay triangulation. Input conversion happens before timing. Each method reuses its buffers. The benchmark checks triangle count, area, edge pairing, boundary segments and local Delaunay legality with integer arithmetic before timing
+
+Of 117,338 polygons with distinct coordinates, Triangulator CDT passed every check. The triangle count differed from the count for an unsimplified boundary on 268 inputs for earcut and 76 for iTriangle with validation. Timings exclude the union of those inputs
+
+### Standard triangulation
+
+The following measurements use [triangulator 0.0.4](https://crates.io/crates/triangulator/0.0.4) (commit `78bc368`) on an Apple M2 Max with rustc 1.92.0
 
 The tile comparisons group 119,680 map polygons by vertex count and presence of holes. Each library reuses working memory and output buffers and receives inputs in its own format. Times are milliseconds per group, best of 15 runs. Lower is better
 
@@ -185,6 +218,7 @@ tools/bench-skia.sh 15                               # Skia m124 on Apple Silico
 tools/bench-earstrip.sh 15                           # optional C++ comparison
 
 # the other Rust crates, and input that crosses itself
+cargo run --release --manifest-path comparisons/Cargo.toml --example bench_cdt
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench -- 15
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_crossing -- 15
 ```
@@ -198,7 +232,7 @@ From `rust/`, run
 ```sh
 cargo test
 node ../fixtures/export-cases.mjs
-cargo run --example check        # compare filled areas under both rules
+cargo run --example check        # check areas with and without CDT under both rules
 cargo run --example check_ring   # check simplicity and area on 2,000,000 rings
 ```
 

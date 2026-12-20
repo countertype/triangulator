@@ -22,6 +22,7 @@
 //! Both sizes use this event loop. A const parameter lets the compiler remove
 //! hint maintenance and chain growth for small inputs
 
+use crate::cdt::{Adjacency, Links, BOUNDARY};
 use crate::fan::{self, Turns};
 use crate::order;
 
@@ -110,7 +111,7 @@ pub(crate) struct Planar {
     pub(crate) shared: bool,
 }
 
-impl<const FIXED: bool> Work<'_, FIXED> {
+impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
     #[inline(always)]
     fn p(&self, v: u32) -> [f64; 2] {
         *at!(self.pts, v)
@@ -211,7 +212,7 @@ impl<const FIXED: bool> Work<'_, FIXED> {
     /// Keep straight corners so adjacent triangles share edge endpoints
     // Let the WASM optimizer share this loop across call sites
     #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
-    fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32) -> (u32, u32) {
+    fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32, mut incoming: u32) -> (u32, u32) {
         let d: isize = if right { 1 } else { -1 };
         let sign = d as f64;
         let mut e = (if right { hi - 1 } else { lo }) as isize;
@@ -225,9 +226,20 @@ impl<const FIXED: bool> Work<'_, FIXED> {
                 break;
             }
             let (first, third) = if right { (a, v) } else { (v, a) };
+            if let Some(links) = self.adjacency.links() {
+                // The base and incoming side are consumed. Edge 2 faces the next corner
+                let edge = 3 * self.s.triangles as u32;
+                let base = links.sides[(if right { e - 2 } else { e + 1 }) as usize];
+                links.attach(base, edge + !right as u32);
+                links.attach(incoming, edge + right as u32);
+                incoming = edge + 2;
+            }
             self.put(first, b, third);
             e -= d;
             count -= 1;
+        }
+        if let Some(links) = self.adjacency.links() {
+            links.sides[e as usize - right as usize] = incoming;
         }
         *at_mut!(self.chains, e) = v;
         if right {
@@ -266,6 +278,9 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         let (before, after) = (len + left + 8, len + right + 8);
         let base = self.room(before + len + after);
         let end = base + before + len + after;
+        if let Some(links) = self.adjacency.links() {
+            links.copy(region.lo, base + before, len - 1);
+        }
         self.chains.copy_within(region.lo as usize..region.hi as usize, (base + before) as usize);
         self.regions[r as usize] =
             Region { lo: base + before, hi: base + before + len, last: region.last - region.lo + base + before, base, end };
@@ -275,8 +290,9 @@ impl<const FIXED: bool> Work<'_, FIXED> {
     /// Reborrow the slices for an out-of-line call. Passing Work by value lets
     /// the hot loop keep its pointers in registers. Only State comes back
     #[inline(always)]
-    fn again(&mut self) -> Work<'_, FIXED> {
+    fn again(&mut self) -> Work<'_, FIXED, A> {
         Work {
+            adjacency: self.adjacency,
             pts: self.pts,
             events: self.events,
             spans: self.spans,
@@ -349,7 +365,7 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         let (lo, hi) = (region.lo, region.hi);
         let (lo, hi) = if right { (lo, hi + 1) } else { (lo - 1, hi) };
         debug_assert!(lo >= region.base && hi <= region.end);
-        let (lo, hi) = self.cut(lo, hi, right, v);
+        let (lo, hi) = self.cut(lo, hi, right, v, BOUNDARY);
         let region = at_mut!(self.regions, r);
         (region.lo, region.hi, region.last) = (lo, hi, if right { hi - 1 } else { lo });
     }
@@ -380,10 +396,16 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         debug_assert!(start + 1 + moved <= at!(self.regions, b).end);
         debug_assert!(last + 1 < end);
         self.copy(last, start + 1, moved);
-        let (b_lo, b_hi) = self.cut(start, start + 1 + moved, false, v_right);
+        let diagonal = if let Some(links) = self.adjacency.links() {
+            links.copy(last, start + 1, moved - 1);
+            links.split()
+        } else {
+            BOUNDARY
+        };
+        let (b_lo, b_hi) = self.cut(start, start + 1 + moved, false, v_right, diagonal);
         let child = at_mut!(self.regions, b);
         (child.lo, child.hi, child.last) = (b_lo, b_hi, b_lo);
-        let (a_lo, a_hi) = self.cut(lo, last + 2, true, v_left);
+        let (a_lo, a_hi) = self.cut(lo, last + 2, true, v_left, diagonal);
         *at_mut!(self.regions, a) = Region { lo: a_lo, hi: a_hi, last: a_hi - 1, base, end };
         b
     }
@@ -412,6 +434,9 @@ impl<const FIXED: bool> Work<'_, FIXED> {
         }
         let region = *at!(self.regions, a);
         debug_assert!(region.hi + moved.max(4) <= region.end);
+        if let Some(links) = self.adjacency.links() {
+            links.copy(b_lo, region.hi - 1, moved);
+        }
         self.copy(b_lo + 1, region.hi, moved);
         *at_mut!(self.regions, a) = Region { hi: region.hi + moved, last: region.hi - 1, ..region };
     }
@@ -574,13 +599,30 @@ impl Planar {
             }
         }
         if n <= SMALL {
-            self.sweep::<true>(data, holes, dim, n, nonzero, out)
+            self.sweep::<true>(data, holes, dim, n, nonzero, out, &mut ())
         } else {
-            self.sweep::<false>(data, holes, dim, n, nonzero, out)
+            self.sweep::<false>(data, holes, dim, n, nonzero, out, &mut ())
         }
     }
 
-    fn sweep<const FIXED: bool>(&mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool, out: &mut Vec<u32>) -> Result<(), &[u32]> {
+    pub(crate) fn cdt(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, out: &mut Vec<u32>, links: &mut Links) -> bool {
+        let n = data.len() / dim;
+        // The high bit of a half-edge index is reserved for unresolved splits
+        if !(3..=(i32::MAX as usize - 16) / 9).contains(&n) || holes.len() >= n / 3 {
+            return false;
+        }
+        let done = if n <= SMALL {
+            self.sweep::<true>(data, holes, dim, n, nonzero, out, links).is_ok()
+        } else {
+            self.sweep::<false>(data, holes, dim, n, nonzero, out, links).is_ok()
+        };
+        done && links.legalize(&self.pts[..n], out)
+    }
+
+    fn sweep<const FIXED: bool>(
+        &mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool,
+        out: &mut Vec<u32>, adjacency: &mut impl Adjacency,
+    ) -> Result<(), &[u32]> {
         if n > self.size {
             self.resize(n);
         }
@@ -608,7 +650,7 @@ impl Planar {
             }
         }
         // Each turn subtracts two products bounded by the area of the box
-        if FIXED && n >= 9 && holes.is_empty() && convex_prefix(&self.pts)
+        if adjacency.links().is_none() && FIXED && n >= 9 && holes.is_empty() && convex_prefix(&self.pts)
             && (max[0] - min[0]) * (max[1] - min[1]) < f64::MAX / 2.
             && convex_ring(&self.pts[..n], out)
         {
@@ -693,7 +735,11 @@ impl Planar {
             self.chains.resize(required, 0);
         }
         loop {
-            let work = Work::<FIXED> {
+            if let Some(links) = adjacency.links() {
+                links.begin(n, self.chains.len(), small && max[0] - min[0] <= 4096. && max[1] - min[1] <= 4096.);
+            }
+            let work = Work::<FIXED, _> {
+                adjacency,
                 pts: &self.pts,
                 events: &self.events,
                 spans: &self.spans,
@@ -734,7 +780,8 @@ impl Planar {
 /// active edges, regions and chains. The rows are borrowed as they are for the time it takes, and all of
 /// it is handed from routine to routine as it is, so that where each row is doesn't have to be read again
 /// after every write to another
-struct Work<'a, const FIXED: bool> {
+struct Work<'a, const FIXED: bool, A> {
+    adjacency: &'a mut A,
     pts: &'a [[f64; 2]],
     events: &'a [Event],
     spans: &'a [Span],
@@ -753,7 +800,7 @@ struct Work<'a, const FIXED: bool> {
     s: State,
 }
 
-impl<const FIXED: bool> Work<'_, FIXED> {
+impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
     /// Go through the n vertices in order. Returns what has changed, and false if the polygon isn't one to
     /// take or if room for chains ran out (`full`)
     #[inline(always)]
@@ -781,6 +828,9 @@ impl<const FIXED: bool> Work<'_, FIXED> {
             }
             let Event { vertex: v, prev: p, kind } = *at!(self.events, k);
             if v & SAME != 0 {
+                if self.adjacency.links().is_some() {
+                    return false;
+                }
                 // several vertices at one point: all of them at once
                 self.s.shared = true;
                 let mut end = k + 1;

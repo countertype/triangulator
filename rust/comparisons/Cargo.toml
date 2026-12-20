@@ -7,7 +7,7 @@ description = "Benchmarks of triangulator against other crates, kept apart so th
 
 [dev-dependencies]
 triangulator = { path = ".." }
-earcut = "0.4"
+earcut = "0.4.12"
 i_triangle = "0.53.0"
 lyon_tessellation = "1.0.23"
 libtess = "=0.1.0"

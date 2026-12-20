@@ -36,6 +36,10 @@ If the edges cross or the fill requires tracking winding numbers, the crossing s
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
+## Constrained Delaunay triangulation
+
+The unreleased Rust API offers `polygon.cdt()` alongside `polygon.triangulate()`. Both use the same fill rules and return the same mesh type. The [native CDT benchmark](rust/README.md#native-cdt) measured **68.10 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
+
 ## Performance
 
 The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies

@@ -18,6 +18,16 @@ The four samples exclude repeated coordinates. The full fixture includes triangl
 
 For the JS library table, run `npm run bench` three times. Each run reports the best of 15 passes after two warmups. The table uses the median of the three results per cell. On the other single rings sample, Triangulator recorded 0.76, 0.71 and 0.66 ms and Earcut recorded 0.86, 0.82 and 0.81 ms
 
+## Native constrained Delaunay triangulation
+
+The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 68.10 ms. Running the ordinary sweep followed by the earcut refiner took 85.50 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
+
+```sh
+cargo run --release --manifest-path comparisons/Cargo.toml --example bench_cdt
+```
+
+The [benchmark](../rust/comparisons/examples/bench_cdt.rs) checks each method on all distinct-coordinate inputs before selecting the common set. Each boundary edge must appear once. Each interior edge must pair with its reverse and pass the in-circle test. The verifier uses `i128` arithmetic on integer tile coordinates
+
 ## Node worker batches
 
 Run `npm run bench:batch -- 8` for the JS 0.0.5 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer

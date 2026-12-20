@@ -74,7 +74,7 @@ fn put(list: &mut Vec<i32>, k: usize, value: i32) {
 #[derive(Default)]
 pub(crate) struct Crossing {
     cap: usize, // input vertices and edges
-    pts: Vec<[f64; 2]>, // input vertices followed by crossings, in output order
+    pub(crate) pts: Vec<[f64; 2]>, // input vertices followed by crossings, in output order
     verts: Vec<Vertex>,
     edges: Vec<Edge>,
     order: Vec<i32>, // input vertices in sweep order
@@ -226,7 +226,14 @@ impl Crossing {
     #[inline(always)]
     fn bends(&self, a: i32, b: i32, c: i32) -> f64 {
         let (a, b, c) = (self.p(a), self.p(b), self.p(c));
-        (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        let turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        if turn == 0.0 && (a[0] - c[0]).abs() + (a[1] - c[1]).abs()
+            < f64::EPSILON * ((a[0] - b[0]).abs() + (a[1] - b[1]).abs()) {
+            // When a and c are close, subtracting b can erase their separation
+            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        } else {
+            turn
+        }
     }
 
     #[inline(always)]
@@ -372,6 +379,13 @@ impl Crossing {
     fn note_crossing(&mut self, e: i32, f: i32, a: i32, b: i32, e_first: bool, s: f64, px: f64, py: f64, leaving: bool) {
         let first = self.p(if e_first { a } else { b });
         if s == 0.0 {
+            // Two edges with a common origin can meet again only if they
+            // overlap. Resolve a rounded direction tie at their lower ends
+            if leaving && self.p(self.edges[e as usize].top) == self.p(self.edges[f as usize].top)
+                && self.leaves_left(e, f)
+            {
+                return;
+            }
             // the end is on the other edge: that edge has to be taken there too, when the end is reached
             self.push_crossing(first[0], first[1], e, f);
             return;
@@ -407,7 +421,12 @@ impl Crossing {
     fn leaves_left(&self, a: i32, b: i32) -> bool {
         let (ea, eb) = (at!(self.edges, a), at!(self.edges, b));
         let (a1, a2, b1, b2) = (self.p(ea.top), self.p(ea.lo), self.p(eb.top), self.p(eb.lo));
-        (a2[0] - a1[0]) * (b2[1] - b1[1]) - (a2[1] - a1[1]) * (b2[0] - b1[0]) < 0.0
+        let turn = (a2[0] - a1[0]) * (b2[1] - b1[1]) - (a2[1] - a1[1]) * (b2[0] - b1[0]);
+        if turn == 0.0 && a1 == b1 {
+            (a2[0] - a1[0]) * (b2[1] - a2[1]) < (a2[1] - a1[1]) * (b2[0] - a2[0])
+        } else {
+            turn < 0.0
+        }
     }
 
     /// move the active edges at [from, end) to start at `to`, keeping where each one is up to date
