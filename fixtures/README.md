@@ -15,3 +15,5 @@ It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENS
   the outline minus its holes. For regression and random cases, `areas.mjs` integrates filled
   widths between successive event heights. Above 3,000 vertices the exporter uses the JS
   result as a practical reference
+
+For the Skia comparison, run `node fixtures/export-cases.mjs 30000 --f32` from the repository root. This rounds each coordinate to the nearest single-precision value before computing reference areas. The files in `rust/target/skia/` use the same binary format as the native fixtures and leave the original files intact

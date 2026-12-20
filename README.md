@@ -43,7 +43,7 @@ The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per po
 | Earstrip WASM 0.5.0 | 191.588 |
 | Earcut JS 3.2.5 | 445.298 |
 
-[Native Rust and C++](rust/README.md#speed) use preallocated buffers. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 

@@ -63,6 +63,10 @@ These are median milliseconds over seven passes on Node 25.5.0 after four warmup
 | Map polygons | 119,680 | 142.584 | 238.650 | 117.108 |
 | Bow ties | 1,000 | 4.418 | 3.325 | 3.800 |
 
+## Skia
+
+The [native Skia comparison](skia.md) measures CPU triangulation with and without expanding the Rust output into float vertices. It also reports triangle angles, zero-area triangles, output memory and area checks under both fill rules
+
 ## Triangle quality
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows highlight the input sizes affected by diagonal selection. The last row includes all sizes
@@ -79,6 +83,7 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
 | `npm run bench:wasm` | JS, compiled TS, WASM, Earcut and Earstrip on four samples and the full fixture |
 | `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |
+| `npm run bench:skia` | Skia m124 and native Rust on Apple Silicon (macOS) |
 | `npm run bench:rust` | Rust and the earcut crate on the full tile fixture |
 
 The [Rust README](../rust/README.md#reproducing) lists commands for native Rust, C++, batch and self-intersection comparisons. Run `npm test` to compare the JS and compiled TS meshes under both fill rules
