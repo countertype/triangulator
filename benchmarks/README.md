@@ -190,7 +190,7 @@ The comparison uses even-odd fill on the same 1,247 map polygons with at least 1
 | Native Rust | Mean minimum angle | Below 1° | Below 5° | Time |
 |---|---:|---:|---:|---:|
 | 0.0.7 | 15.86° | 7.96% | 28.34% | 19.83 ms |
-| With the pending diagonal | 16.17° | 5.54% | 26.81% | 20.65 ms |
+| 0.0.8 | 16.17° | 5.54% | 26.81% | 20.65 ms |
 
 The full fixture took 46.98 ms and 48.02 ms respectively. Each time is the median of five process medians on an Apple M2 Max with rustc 1.92.0, optimization level 3 and link-time optimization. Each process alternated both implementations over five warmups and 15 timed passes with reusable output buffers
 

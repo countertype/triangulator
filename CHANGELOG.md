@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · Rust
+## Rust 0.0.8
 
 - The native planar sweep can replace a diagonal shared by a thin triangle and its neighbor on inputs above 128 vertices
 - The integer radix sort skips unused high bytes and limits the final pass to reachable buckets
