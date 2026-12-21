@@ -75,6 +75,7 @@ const rLast = new Int32Array(SIZE + 2);
 const chains = new Uint8Array(STRIDE * SIZE);
 
 let numRegions = 0;
+let links = null;
 // The result is a slice of this array of zeros, taken at its expected length: much cheaper in V8 than
 // growing an array by pushing
 /** @type {number[]} */
@@ -134,7 +135,7 @@ function newRegion(v) {
  * only once at its final position. Keep collinear vertices on the chain so a
  * later triangle cannot span a vertex used by its neighbor
  */
-function push(r, right, v) {
+function push(r, right, v, incoming) {
     const d = right ? 1 : -1, vx = X[v], vy = Y[v], lo = rLo[r], hi = rHi[r];
     let e = right ? hi : lo - 1;
     for (let count = hi - lo; count >= 2; count--) {
@@ -146,6 +147,7 @@ function push(r, right, v) {
         out[filled++] = right ? v : a;
         e -= d;
     }
+    if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
     chains[e] = v;
     rLast[r] = e;
     if (right) rHi[r] = e + 1; else rLo[r] = e;
@@ -172,9 +174,10 @@ function split(a, vLeft, vRight) {
     // Copy before pushing either end, since a push can replace the pivot
     for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
     rLo[b] = start + 1; rHi[b] = start + 1 + moved;
-    push(b, false, vRight);
+    const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+    push(b, false, vRight, diagonal);
     rHi[a] = last + 1;
-    push(a, true, vLeft);
+    push(a, true, vLeft, diagonal);
     return b;
 }
 
@@ -195,6 +198,7 @@ function merge(a, b, va, vb) {
     const from = rLo[b] + 1, moved = rHi[b] - from;
     const hi = rHi[a];
     for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
+    if (links) links.copy(from - 1, hi - 1, moved);
     rHi[a] = hi + moved; rLast[a] = hi - 1;
 }
 
@@ -276,33 +280,35 @@ function point(from, to, leftFence, nonzero) {
     }
     // Intervals alternate between inside and outside from l to r, before and after the point.
     // `insideLeft` is the state of the interval just right of l
+    // CDT pairs both sides of a diagonal by index. Use one representative
+    // for every chain that meets here, leaving the edge records intact
     const insideLeft = RSIDE[l] === 0;
     if (m > 0) {
         for (let i = 0; i < m; i++) if ((RSIDE[ends[i]] === 1) !== (insideLeft !== ((i & 1) === 1))) return false;
         // every region between two ending edges closes here
-        for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], LO[ends[i]])) return false;
+        for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], links ? v0 : LO[ends[i]])) return false;
         // The regions left of the run (a) and right of it (b), if any, continue below the point with a
         // starting edge as their new boundary. If no edge starts, they merge
         const a = REGION[ends[0]], b = REGION[ends[m - 1]], insideRight = RSIDE[ends[m - 1]] === 0;
         if (t === 0) {
             if (insideLeft) {
-                merge(a, b, LO[ends[0]], LO[ends[m - 1]]);
+                merge(a, b, links ? v0 : LO[ends[0]], links ? v0 : LO[ends[m - 1]]);
                 REGION[r] = a;
             }
         } else {
             if (insideLeft) {
-                push(a, true, UP[starts[0]]);
+                push(a, true, links ? v0 : UP[starts[0]]);
                 REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
             }
             if (insideRight) {
-                push(b, false, UP[starts[t - 1]]);
+                push(b, false, links ? v0 : UP[starts[t - 1]]);
                 REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
             }
         }
     } else if (insideLeft) {
         // Edges start inside a region and none end: the region splits. Its left part is bounded by the
         // first starting edge, the new right part by the last
-        const a = REGION[l], b = split(a, UP[starts[0]], UP[starts[t - 1]]);
+        const a = REGION[l], b = split(a, links ? v0 : UP[starts[0]], links ? v0 : UP[starts[t - 1]]);
         REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
         REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
         REGION[r] = b;
@@ -312,7 +318,7 @@ function point(from, to, leftFence, nonzero) {
     for (let j = 0; j < t; j++) {
         const s = starts[j];
         if (j + 1 < t) {
-            if (!inside) open(s, starts[j + 1], UP[s]);
+            if (!inside) open(s, starts[j + 1], links ? v0 : UP[s]);
             else if (nonzero && sameDirection(before, s)) return false;
         }
         LEFT[s] = before;
@@ -336,7 +342,8 @@ export const fixedOrder = () => ORDER;
  * @returns {number[] | null} triangle vertex indices, or null if the input crosses or overlaps itself,
  *     has fewer than 3 vertices in a contour, or has a coordinate that is not a finite number
  */
-export default function planarFixed(data, holeIndices, dim, nonzero) {
+export default function planarFixed(data, holeIndices, dim, nonzero, adjacency = null) {
+    links = adjacency;
     const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
     if (!(n >= 3 && n <= SIZE) || n !== (n | 0)) return null;
 
@@ -388,6 +395,7 @@ export default function planarFixed(data, holeIndices, dim, nonzero) {
     const left = SIZE, right = SIZE + 1;
     LEFT[right] = left; RIGHT[left] = right;
 
+    if (links) links.begin(n, chains.length);
     numRegions = 0;
     // n + 2 * holes - 2 triangles if no vertex is shared; `out` grows by itself if there are more
     const most = 3 * (n + 2 * numHoles - 2);

@@ -1,12 +1,13 @@
 {
   "name": "triangulator",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Triangulate polygons with holes that may touch, overlap or cross themselves, by a sweep",
   "license": "MIT",
   "type": "module",
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./cdt": "./src/cdt.js",
     "./batch": {
       "types": "./src/batch.d.ts",
       "import": "./src/batch.js"

@@ -1,6 +1,6 @@
 # triangulator
 
-Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. Triangulator handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
+Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. It handles holes, shared vertices, overlaps and self-intersections. Choose nonzero or even-odd fill to determine which regions to triangulate
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-The number of vertices and the turns along the outline determine whether Triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
+The number of vertices and the turns along the outline determine whether triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
 
 In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
@@ -36,20 +36,25 @@ If the edges cross or the fill requires tracking winding numbers, the crossing s
 
 For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
 
+## Constrained Delaunay triangulation
+
+Version 0.0.6 provides `triangulator/cdt` in JavaScript, `triangulator-ts/cdt` in TypeScript and `polygon.cdt()` in Rust. These entry points use the standard fill rules and mesh formats. Only the boundary of the selected fill is constrained. See [how CDT works](js/DOCS.md#constrained-delaunay-triangulation) for the edge and precision checks
+
+The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
+
 ## Performance
 
-The [V8 comparison](benchmarks/README.md#v8-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
+The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-| Implementation | Milliseconds |
-|---|---:|
-| Triangulator WASM 0.0.2 | 77.418 |
-| Triangulator WASM 0.0.2, compact | 112.556 |
-| Triangulator TS 0.0.5, compiled | 119.886 |
-| Triangulator JS 0.0.5 | 119.927 |
-| Earstrip WASM 0.5.0 | 189.717 |
-| Earcut JS 3.2.5 | 441.216 |
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) measure triangulator-wasm 0.0.3 on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
-[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, Triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+| Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
+|---|---:|---:|
+| triangulator WASM | 2.912 | 75.169 |
+| triangulator WASM, compact | 2.842 | 105.377 |
+| Earstrip WASM 0.5.0 | 4.334 | 191.029 |
+
+[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 
@@ -57,7 +62,7 @@ Use Node.js 22 or newer, npm and a recent stable Rust toolchain. Run from the re
 
 ```sh
 npm ci
-npm run build       # optional standalone JS module and compiled TypeScript
+npm run build       # standalone JS modules and compiled TypeScript
 npm test            # JS and TS tests, then exact mesh comparisons
 npm run test:rust   # export fixtures, run Cargo tests and the geometry checks
 rustup target add wasm32-unknown-unknown
@@ -98,11 +103,19 @@ The planar sweep checks the order of neighboring edges. The crossing sweep queue
 
 ### Self-intersections and fill rules
 
-Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how Triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
+Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
 
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
 - [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
+### Delaunay edge legalization
+
+The planar sweep carries a neighboring triangle index along each unfinished edge. This gives the legalization pass its starting edges without rebuilding adjacency. [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. Here we defer flips until the sweep ends, so a flip cannot invalidate an unfinished chain
+
+- [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) describes diagonal flips. [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) informed the use of flat triangle indices, paired edges and a stack of pending checks
+- [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) inspired the separation of triangulation and legalization, local propagation after a flip and the use of coordinate bounds to choose arithmetic precision. triangulator works directly with the supplied coordinates
+- [Shewchuk (1997)](https://doi.org/10.1007/PL00009321) describes how to use a floating-point error bound to decide when a geometric predicate needs more precision. The Rust CDT implementation also draws on [Trueform’s predicate selection](https://github.com/polydera/trueform/blob/9c39e59e9ded5a0c5941026930601a882f99aefe/include/trueform/topology/cdt/build_delaunay_topology.hpp). For uncertain signs it sums the determinant terms exactly using the binary representation of each coordinate
+
 ## License
 
-[MIT](LICENSE). The [third-party fixtures and benchmark code](fixtures/README.md) retain their ISC license
+[MIT](LICENSE). The [Earcut fixtures and benchmark code](fixtures/README.md) retain their ISC license. See [LICENSE_THIRD_PARTY](LICENSE_THIRD_PARTY) for the test and benchmark notices

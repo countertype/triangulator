@@ -19,5 +19,6 @@ export interface BatchResults extends Iterable<Mesh | null> {
 export class BatchTriangulator {
     constructor(threads?: number);
     triangulate(polygons: readonly Polygon[]): Promise<BatchResults>;
+    cdt(polygons: readonly Polygon[]): Promise<BatchResults>;
     close(): Promise<void>;
 }

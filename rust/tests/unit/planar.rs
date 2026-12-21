@@ -27,8 +27,8 @@ fn fixed_and_growing_chains_agree() {
         for nonzero in [false, true] {
             a.clear();
             b.clear();
-            let fixed = sweep.sweep::<true>(&data, holes, 2, n, nonzero, &mut a).is_ok();
-            let general = sweep.sweep::<false>(&data, holes, 2, n, nonzero, &mut b).is_ok();
+            let fixed = sweep.sweep::<true>(&data, holes, 2, n, nonzero, &mut a, &mut ()).is_ok();
+            let general = sweep.sweep::<false>(&data, holes, 2, n, nonzero, &mut b, &mut ()).is_ok();
             assert_eq!(fixed, general, "case {i}");
             assert_eq!(a, b, "case {i}");
             if i % 2 == 0 {
@@ -49,7 +49,7 @@ fn convex_walk_matches_general_sweep() {
             }).collect();
             let (mut fast, mut reference) = (vec![], vec![]);
             assert!(super::convex_ring(&p, &mut fast));
-            assert!(sweep.sweep::<false>(p.as_flattened(), &[], 2, n, true, &mut reference).is_ok());
+            assert!(sweep.sweep::<false>(p.as_flattened(), &[], 2, n, true, &mut reference, &mut ()).is_ok());
             assert_eq!(fast, reference);
         }
     }
@@ -76,7 +76,9 @@ fn two_fans_in_both_directions() {
             points.rotate_left(1);
             let data: Vec<_> = points.iter().flatten().copied().collect();
             let mut out = vec![99];
-            assert!(crate::fan::short_ring(&data, &mut out));
+            let mut convex = false;
+            assert!(crate::fan::short_ring(&data, &mut out, &mut convex));
+            assert!(!convex);
             assert_eq!(out[0], 99);
             assert_eq!(out.len(), 19);
             let mut area = 0.;
@@ -98,7 +100,9 @@ fn declined_split_preserves_output() {
         [0., 0., 6., 0., 6., 5., 4., 5., 4., 2., 2., 2., 2., 5., 0., 5.],
         [0., 0., 8., 0., 7., 2., 8., 4., 8., 8., 0., 8., 0.001, 7.999, 0., 4.],
     ] {
-        assert!(!crate::fan::short_ring(&data, &mut out));
+        let mut convex = false;
+        assert!(!crate::fan::short_ring(&data, &mut out, &mut convex));
+        assert!(!convex);
         assert_eq!(out, [99]);
     }
 }

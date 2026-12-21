@@ -1,6 +1,6 @@
 {
   "name": "triangulator-wasm",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Polygon triangulation in WebAssembly with holes, self-intersections and nonzero or even-odd fill",
   "license": "MIT",
   "type": "module",
@@ -36,6 +36,7 @@
   ],
   "scripts": {
     "build": "cargo build --release --target wasm32-unknown-unknown && cargo build --profile compact --target wasm32-unknown-unknown && node build.mjs",
+    "build:cdt-bench": "cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --release && cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --profile compact",
     "prepack": "npm run build",
     "test": "npm run build && node test.mjs && node test/package.mjs"
   },

@@ -1,6 +1,6 @@
 # CPU path triangulation in Skia and Rust
 
-On 119,680 map polygons, Triangulator processed about **5.1 times as many polygons per second** as Skia m124’s `GrTriangulator::PathToTriangles` when both returned triangle lists of single-precision xy coordinates
+On 119,680 map polygons, triangulator processed about **5.1 times as many polygons per second** as Skia m124’s `GrTriangulator::PathToTriangles` when both returned triangle lists of single-precision xy coordinates
 
 This measures one CPU geometry routine in Skia’s Ganesh backend. It excludes drawing, antialiasing, GPU submission, path construction and renderer caches. Skia can use several other strategies to draw a path
 
@@ -42,7 +42,7 @@ Each nondegenerate triangle contributes its smallest angle to the mean. The perc
 | Random, nonzero | Skia | 1,716,292 | 1,760 | 21.79° | 13.52% | 41,191,008 |
 | Random, nonzero | Rust indexed | 745,253 | 779 | 15.55° | 31.92% | 23,927,724 |
 
-The nonzero case illustrates a difference in how the two sweeps treat winding. [Skia m124](https://github.com/aseprite/skia/blob/m124-08a5439a6b/src/gpu/ganesh/geometry/GrTriangulator.cpp) can triangulate adjacent intervals with different nonzero windings separately. Triangulator keeps one region across an edge when both sides are filled. This can leave fewer triangles spanning longer distances
+The nonzero case illustrates a difference in how the two sweeps treat winding. [Skia m124](https://github.com/aseprite/skia/blob/m124-08a5439a6b/src/gpu/ganesh/geometry/GrTriangulator.cpp) can triangulate adjacent intervals with different nonzero windings separately. triangulator keeps one region across an edge when both sides are filled. This can leave fewer triangles spanning longer distances
 
 The buffers are reused. After the map pass Skia’s vertex buffer held 371,976 bytes of capacity. Rust’s index and intersection buffers held 687,104 bytes, with a further 537,600 bytes for the optional expansion. These figures cover output storage only. They exclude internal workspace, temporary allocations and the input paths
 

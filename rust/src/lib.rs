@@ -19,6 +19,10 @@
 //! two fans sharing a diagonal. The planar sweep handles holes and shared vertices.
 //! The crossing sweep splits edges and adds intersection points as needed
 //!
+//! [`Polygon::cdt`] preserves the boundary of the fill and legalizes
+//! interior edges. [`Triangulator::cdt_into`] reuses the same workspace
+//! and output buffers as [`Triangulator::triangulate_into`]
+//!
 //! Use [`BatchTriangulator`] to process many independent polygons in parallel
 
 /// Callers must keep the index in bounds. Debug builds check this at each access
@@ -56,6 +60,7 @@ macro_rules! at_mut {
 }
 
 mod batch;
+mod cdt;
 mod crossing;
 mod fan;
 mod order;
@@ -78,11 +83,29 @@ pub enum Rule {
 pub struct Triangulator {
     planar: planar::Planar,
     crossing: crossing::Crossing,
+    links: Option<Box<cdt::Links>>,
 }
 
 impl Triangulator {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Triangulate the filled region, reusing the output buffers
+    pub fn triangulate_into(&mut self, polygon: Polygon<'_>, mesh: &mut Mesh) -> bool {
+        let Polygon { data, hole_indices, dim, rule } = polygon;
+        self.triangulate(data, hole_indices, dim, rule, &mut mesh.triangles, &mut mesh.added)
+    }
+
+    /// The WASM loader can return a fresh array literal for a known convex
+    /// pattern. A zero length asks it to read the ordinary output buffer
+    #[doc(hidden)]
+    pub fn triangulate_wasm(&mut self, polygon: Polygon<'_>, mesh: &mut Mesh) -> Option<usize> {
+        self.planar.convex = false;
+        if !self.triangulate_into(polygon, mesh) {
+            return None;
+        }
+        Some(if self.planar.convex { polygon.data.len() / 2 } else { 0 })
     }
 
     /// Triangulate a polygon into `triangles`, three vertex indices for each
@@ -113,9 +136,10 @@ impl Triangulator {
         if n * dim != data.len() {
             return false;
         }
-        // Triangles and quads have direct tests. The small sweep checks fans
-        // for itself. A large fan is worth catching before sorting
-        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > planar::SMALL) && fan::fan(data, dim, triangles) {
+        // The small sweep checks short rings itself. On WASM try the direct
+        // fan on longer rings before paying for compilation of either sweep
+        let fan_limit = if cfg!(target_arch = "wasm32") { *fan::SHORT.end() } else { planar::SMALL };
+        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > fan_limit) && fan::fan(data, dim, triangles) {
             return true;
         }
         let nonzero = rule == Rule::NonZero;
