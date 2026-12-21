@@ -7,6 +7,9 @@ import {polygonArea} from '../benchmarks/sample.mjs';
 import js from '../js/src/index.js';
 import {createTriangulator} from './index.js';
 import triangulate from './dist/triangulator.js';
+import standalone, {triangulate as named} from '../standalone/triangulator-wasm.js';
+
+assert.equal(standalone, named);
 
 const bytes = readFileSync(new URL('./dist/triangulator.wasm', import.meta.url));
 const module = new WebAssembly.Module(bytes);
@@ -17,6 +20,7 @@ const expected = [...bow, 2, 2, 0];
 const first = triangulate(bow, [], 3);
 assert.deepEqual([...first.vertices], expected);
 assert.deepEqual(raw(bow, [], 3), first);
+assert.deepEqual(standalone(bow, [], 3), first);
 assert.deepEqual(createTriangulator(bytes)(bow, [], 3), first);
 const saved = first.triangles.slice();
 assert.equal(triangulate([1, 0, 0, 2]), null);
@@ -84,6 +88,8 @@ for (const rule of ['nonzero', 'evenodd']) {
         const mesh = triangulate(vertices, holes, 2, rule);
         assert.ok(mesh);
         assert.deepEqual(raw(vertices, holes, 2, rule), mesh);
+        // Different Rust versions can produce different binaries for the same mesh
+        assert.deepEqual(standalone(vertices, holes, 2, rule), mesh);
         assert.equal(mesh.triangles.length % 3, 0);
         assert.ok(mesh.triangles.every(i => 2 * i < mesh.vertices.length));
         assert.ok(Math.abs(trianglesArea(mesh) - area) <= 1e-7 * Math.max(1, area));
@@ -109,3 +115,4 @@ for (const rule of ['nonzero', 'evenodd']) {
 
 checkTopology(triangulate);
 checkTopology(raw);
+checkTopology(standalone);

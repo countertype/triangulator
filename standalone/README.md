@@ -1,11 +1,12 @@
-# Standalone JavaScript
+# Standalone ES modules
 
-Copy either ES module into your project. Each file includes its own implementation and MIT license, with no imports or build step
+Copy one file into your project. Each module includes its implementation and MIT license, with no dependencies or build step
 
 | File | Use |
 |---|---|
 | [triangulator.js](triangulator.js) | Triangulate the filled region of one or more contours |
 | [triangulator-cdt.js](triangulator-cdt.js) | Choose constrained Delaunay diagonals within the same region |
+| [triangulator-wasm.js](triangulator-wasm.js) | Run the Rust triangulator using the embedded WebAssembly binary |
 
 ```js
 import triangulate from './triangulator.js';
@@ -16,17 +17,29 @@ const mesh = triangulate(outline);
 
 The outline crosses at `(2, 2)`. Both triangles use the new point at index 4, so read coordinates from `mesh.vertices`. Each group of three indices in `mesh.triangles` describes one triangle
 
-For constrained Delaunay triangulation, change the import to `import triangulate from './triangulator-cdt.js'`. Both modules accept the same [arguments and fill rules](../js/README.md#api) and return `null` on failure
+To change implementations, replace the filename in the import. All three accept the same [arguments and fill rules](../js/README.md#api) and return `null` on failure. The two standard implementations can choose different valid diagonals
+
+The [WebAssembly module](../wasm/README.md) initializes synchronously on import. It requires WebAssembly SIMD and permission to compile WebAssembly. There is no separate file to fetch
 
 To keep a copy tied to a particular revision, open the file on GitHub and press `y` to get a permalink
 
 ## Updating the files
 
-Edit the sources in `js/src/` or [the generator](../js/scripts/build-single.mjs), then run these commands from the repository root after `npm ci`
+Run the commands for the implementation you changed from the repository root after `npm ci`
+
+For the [JavaScript modules](../js/scripts/build-single.mjs) edit `js/src/` and run
 
 ```sh
 npm run build -w js
 npm test -w js
 ```
 
-Commit both generated files with the source changes. The tests rebuild them in `js/dist/` and check that the copies here match
+For the [WebAssembly module](../wasm/build.mjs) edit the Rust sources or the loader in `wasm/index.js` and run
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm run build:wasm
+npm run test:wasm
+```
+
+Commit the regenerated files with the source changes. The JavaScript tests compare the files byte for byte. Rust toolchains can produce different binaries, so the WebAssembly tests compare meshes instead
