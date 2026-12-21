@@ -49,17 +49,15 @@ The [web adapters](web.mjs) include the cost of moving data between JavaScript a
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
 | triangulator WASM | 0.078 | 0.423 | 1.378 | 6.723 |
-| triangulator WASM compact | 0.125 | 0.672 | 2.158 | 9.745 |
 | Earstrip WASM | 0.117 | 0.503 | 2.898 | 14.838 |
 
 ### WebAssembly CDT
 
-The triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT. The adapters mark all boundary edges for Triangle and Trueform. Triangle also needs a point inside each hole. Trueform returns its own point numbering, which the adapter maps back to the input before validation
+The triangulator WASM CDT row uses an experimental build of the Rust implementation. The published WASM entry points do not expose CDT. The adapters mark all boundary edges for Triangle and Trueform. Triangle also needs a point inside each hole. Trueform returns its own point numbering, which the adapter maps back to the input before validation
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
 | triangulator WASM CDT | 0.765 | 1.737 | 5.561 | 23.882 |
-| triangulator WASM compact CDT | 1.042 | 2.358 | 7.773 | 33.512 |
 | Trueform WASM | 49.328 | 63.624 | 108.341 | 295.161 |
 | Triangle WASM | 6.337 | 14.295 | 34.935 | 138.732 |
 
@@ -116,7 +114,7 @@ The extra npm packages and Rust dependencies are confined to the comparison tool
 
 ## Library selection and versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The comparison uses triangulator 0.0.6 for JavaScript, TypeScript and Rust and triangulator-wasm 0.0.3 for standard WebAssembly triangulation. The two WASM CDT profiles are benchmark builds
+The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The comparison uses triangulator 0.0.6 for JavaScript, TypeScript and Rust and triangulator-wasm 0.0.3 for standard WebAssembly triangulation. The WASM CDT build is for benchmarking only
 
 The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
 

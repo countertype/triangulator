@@ -7,7 +7,6 @@ import {polygonArea} from '../benchmarks/sample.mjs';
 import js from '../js/src/index.js';
 import {createTriangulator} from './index.js';
 import triangulate from './dist/triangulator.js';
-import compact from './dist/triangulator.compact.js';
 
 const bytes = readFileSync(new URL('./dist/triangulator.wasm', import.meta.url));
 const module = new WebAssembly.Module(bytes);
@@ -49,7 +48,7 @@ for (const n of [5, 6, 7, 8, 9, 12, 13, 31, 32, 33]) {
         }).flat();
         const mesh = triangulate(vertices);
         assert.equal(mesh.triangles.length, 3 * (n - 2));
-        assert.deepEqual(compact(vertices), mesh);
+        assert.deepEqual(raw(vertices), mesh);
         const indices = binaryIndices(vertices);
         assert.deepEqual(mesh.triangles, indices);
         const changed = triangulate(vertices);
@@ -84,7 +83,7 @@ for (const rule of ['nonzero', 'evenodd']) {
     function check(vertices, holes, area) {
         const mesh = triangulate(vertices, holes, 2, rule);
         assert.ok(mesh);
-        assert.deepEqual(compact(vertices, holes, 2, rule), mesh);
+        assert.deepEqual(raw(vertices, holes, 2, rule), mesh);
         assert.equal(mesh.triangles.length % 3, 0);
         assert.ok(mesh.triangles.every(i => 2 * i < mesh.vertices.length));
         assert.ok(Math.abs(trianglesArea(mesh) - area) <= 1e-7 * Math.max(1, area));
@@ -108,4 +107,5 @@ for (const rule of ['nonzero', 'evenodd']) {
     console.log(rule, count, 'area and index checks passed');
 }
 
-for (const run of [triangulate, compact]) checkTopology(run)
+checkTopology(triangulate);
+checkTopology(raw);

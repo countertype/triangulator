@@ -7,7 +7,6 @@ import {groupTiles, sample} from './sample.mjs';
 
 const modules = {
     triangulator: '../wasm/dist/triangulator.js',
-    compact: '../wasm/dist/triangulator.compact.js',
     Earstrip: 'earstrip'
 };
 

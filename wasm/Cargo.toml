@@ -22,7 +22,3 @@ codegen-units = 1
 lto = true
 panic = "abort"
 strip = true
-
-[profile.compact]
-inherits = "release"
-opt-level = "z"

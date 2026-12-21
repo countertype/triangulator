@@ -6,17 +6,17 @@
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Both triangulator builds use even-odd fill
+The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
-| Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
-|---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.071 | 0.118 | 0.116 |
-| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.657 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.309 | 2.085 | 2.782 |
-| Large, 81–512 vertices | 1,000 | 6.992 | 9.895 | 14.855 |
-| Full fixture | 119,680 | 75.169 | 105.377 | 191.029 |
+| Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
+|---|---:|---:|---:|
+| Convex, 5–80 vertices | 1,000 | 0.068 | 0.110 |
+| Other single rings, 5–80 vertices | 1,000 | 0.388 | 0.473 |
+| With holes, 5–80 vertices | 1,000 | 1.312 | 2.768 |
+| Large, 81–512 vertices | 1,000 | 6.314 | 14.200 |
+| Full fixture | 119,680 | 75.449 | 190.025 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -28,11 +28,10 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.499 | 0.204 | 1.375 | 2.912 |
-| Compact WASM | 1.831 | 0.188 | 1.006 | 2.842 |
-| Earstrip WASM 0.5.0 | 2.784 | 0.544 | 1.516 | 4.334 |
+| triangulator WASM | 1.518 | 0.201 | 1.366 | 2.880 |
+| Earstrip WASM 0.5.0 | 2.728 | 0.543 | 1.529 | 4.271 |
 
-Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for the default build and during import for compact and Earstrip. The total includes both phases
+Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for triangulator and during import for Earstrip. The total includes both phases
 
 To see how short timings change after warmup, run `node benchmarks/bench-wasm.mjs --convex-warmup`. It times the convex group once per pass, then 64 times per pass, then once again. This diagnostic validates the sample before timing, so it excludes first calls
 
@@ -136,7 +135,7 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `node benchmarks/bench-vs-earcut.mjs` | JS and Earcut on the full tile fixture |
 | `node benchmarks/bench-small.mjs` | Single rings with 3–16 vertices, grouped and by individual size |
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
-| `npm run bench:wasm` | Both triangulator WASM builds and Earstrip on four samples and the full fixture |
+| `npm run bench:wasm` | triangulator WASM and Earstrip on four samples and the full fixture |
 | `npm run bench:wasm:startup` | Import, first call and first 1,000 convex polygons in fresh Node processes |
 | `node benchmarks/bench-wasm.mjs --convex-warmup` | Short and repeated passes over the convex sample after `npm run build:wasm` |
 | `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |

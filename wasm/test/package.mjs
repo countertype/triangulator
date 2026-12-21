@@ -18,11 +18,11 @@ function npm(cwd, ...args) {
 }
 
 try {
-    // The test script already built both profiles. Package exactly the files just tested
+    // Package exactly the files just tested
     const [pkg] = JSON.parse(npm(root, 'pack', '--json', '--pack-destination', dir));
     assert.equal(pkg.name, 'triangulator-wasm');
     assert.deepEqual(pkg.files.map(f => f.path).sort(), [
-        'LICENSE', 'README.md', 'dist/triangulator.compact.js', 'dist/triangulator.compact.wasm',
+        'LICENSE', 'README.md',
         'dist/triangulator.js', 'dist/triangulator.wasm', 'embedded.d.ts', 'index.d.ts', 'index.js', 'package.json'
     ]);
     writeFileSync(join(dir, 'package.json'), '{"private":true,"type":"module"}');
