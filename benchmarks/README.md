@@ -64,7 +64,7 @@ Three additional cases double the number of holes along a collinear boundary, st
 
 Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
 
-For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the first four workloads with a reusable triangulator and output buffers, plus regular convex rings, octagons, single rings of 100–300 vertices and stars
+For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the first four workloads with a reusable triangulator and output buffers, plus touching squares, explicitly closed contours, fractional inputs, convex rings and stars. Add `-- --cdt` to measure constrained Delaunay triangulation. The CDT benchmark reports declined inputs before timing the remaining polygons
 
 The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
 
@@ -78,6 +78,22 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 | Convex octagons | 45,000 | — | 1.408 |
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
+
+### Native Rust shared corners and sweep order
+
+When two contours meet where one region closes and another opens, the planar sweep can replace both edges directly. CDT uses one vertex index for the shared point. For a crossing, the sweep reuses the ranks computed by the planar pass even when it drops a repeated closing vertex
+
+The table compares the Rust source at `1d42ce3` with these changes and the new height sort for fractional coordinates. Times are median milliseconds across three runs with rustc 1.92.0 on Apple Silicon. Each run alternated the two implementations for four warmups and seven timed passes using nonzero fill. The synthetic rows repeat one input per group. The map row includes all 119,680 polygons, including crossings and repeated coordinates where present
+
+| Workload | Calls | Previous | Current | Previous CDT | Current CDT |
+|---|---:|---:|---:|---:|---:|
+| Touching squares, 112 vertices | 1,000 | 2.193 | 1.755 | 19.438 | 2.048 |
+| Touching squares, 1,024 vertices | 100 | 2.248 | 1.746 | 18.561 | 2.259 |
+| Closed figure eight, 101 vertices | 1,000 | 6.848 | 3.515 | 12.724 | 9.421 |
+| Closed figure eight, 501 vertices | 200 | 4.011 | 3.291 | 10.755 | 10.124 |
+| Original tiles | 119,680 | 47.793 | 47.884 | 160.726 | 155.714 |
+
+The figure eights in `bench_paths` vary the phase of the curve. In the four figure-eight groups, the previous and current versions declined the same 223 of 4,900 inputs for CDT. Both completed every polygon in the map fixture
 
 ### Small polygon ordering and shared corners
 

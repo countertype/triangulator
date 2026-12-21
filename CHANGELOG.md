@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Rust and WebAssembly
+
+- The planar sweep handles shared corners where one filled region closes and another opens, including constrained Delaunay meshes in Rust
+- The crossing sweep reuses vertex order after removing duplicates and short contours
+- Small fractional inputs use packed height prefixes in native Rust and height bins in WebAssembly. Both resolve ties with the original coordinates
+
 ## JavaScript 0.0.7 · WebAssembly 0.0.4
 
 ### WebAssembly

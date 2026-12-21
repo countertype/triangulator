@@ -418,3 +418,56 @@ fn overlap_cancellation_and_workspace_recovery() {
 
 #[path = "cdt/datasets.rs"]
 mod datasets;
+
+#[test]
+fn touching_squares_share_one_index_at_each_join() {
+    let mut worker = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for count in [2, 28, 32, 33, 256, 4] {
+        let holes: Vec<u32> = (1..count).map(|i| 4 * i).collect();
+        let mut points = Vec::new();
+        for i in 0..count {
+            let x = i as f64 - count as f64 / 2.;
+            let y = i as f64;
+            points.extend([[x, y], [x + 1., y], [x + 1., y + 1.], [x, y + 1.]]);
+        }
+        // Reverse both the contour order and the direction of each ring
+        for _ in 0..2 {
+            points.reverse();
+            for rule in [Rule::EvenOdd, Rule::NonZero] {
+                let p = Polygon { rule, hole_indices: &holes, ..Polygon::new(points.as_flattened()) };
+                assert!(worker.cdt_into(p, &mut mesh));
+                assert!(mesh.added.is_empty());
+                assert_eq!(mesh.triangles.len(), 6 * count as usize);
+                assert_eq!(area(p, &mesh), count as f64);
+                let mut used = mesh.triangles.clone();
+                used.sort_unstable();
+                used.dedup();
+                assert_eq!(used.len(), 3 * count as usize + 1);
+            }
+        }
+    }
+}
+
+#[test]
+fn crossing_after_filtering_ranks() {
+    let mut worker = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for n in [128, 129, 257, 64] {
+        // Duplicate a point and the closing vertex. Short contours at the
+        // crossing must not take the place of the new intersection vertex
+        let mut data = vec![-4., -4., -4., -4., 4., 4., -4., 4., 4., -4., -4., -4.];
+        let holes = [6, n - 1];
+        data.resize(2 * n as usize, 0.);
+        for rule in [Rule::EvenOdd, Rule::NonZero] {
+            let p = Polygon { rule, hole_indices: &holes, ..Polygon::new(&data) };
+            for cdt in [false, true] {
+                assert!(if cdt { worker.cdt_into(p, &mut mesh) } else { worker.triangulate_into(p, &mut mesh) });
+                assert_eq!(mesh.added, [0., 0.]);
+                assert_eq!(mesh.triangles.len(), 6);
+                assert_eq!(mesh.triangles.iter().filter(|&&i| i == n).count(), 2);
+                assert_eq!(area(p, &mesh), 32.);
+            }
+        }
+    }
+}

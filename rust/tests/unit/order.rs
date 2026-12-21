@@ -50,7 +50,7 @@ fn packed_ranks() {
             if n <= order::POINTS {
                 order::by_counting_points(&pts, n, &mut rank);
             } else {
-                order::by_insertion(&pts, n, &mut perm, &mut rank);
+                order::by_prefix(&pts, n, &mut perm, &mut rank);
             }
             assert_eq!(rank, want);
         }
@@ -74,5 +74,28 @@ fn crowded_height_bins() {
         });
         order::by_height(&pts, n, -height, height, &mut perm, &mut rank);
         assert_eq!(perm, expected);
+    }
+}
+
+#[test]
+fn height_prefixes_preserve_full_precision_order() {
+    let tiny = f64::from_bits(1);
+    let heights = [
+        -0., 0., tiny, -tiny, 1., 1. + f64::EPSILON, -1., -1. - f64::EPSILON,
+        1e50, -1e50, f64::MAX, -f64::MAX,
+    ];
+    let pts: Vec<_> = (0..SMALL).map(|i| [(i % 7) as f64, heights[i % heights.len()]]).collect();
+    let mut expected: Vec<_> = (0..SMALL as u32).collect();
+    expected.sort_by(|&a, &b| {
+        let [x, y] = pts[a as usize];
+        let [u, v] = pts[b as usize];
+        [y, x].partial_cmp(&[v, u]).unwrap()
+    });
+    let (mut perm, mut rank) = (vec![0; SMALL], vec![0; SMALL]);
+    order::by_prefix(&pts, SMALL, &mut perm, &mut rank);
+    assert_eq!(perm, expected);
+    for (i, &v) in perm.iter().enumerate() {
+        let same = i + 1 < SMALL && pts[v as usize] == pts[perm[i + 1] as usize];
+        assert_eq!(rank[v as usize], 2 * i as u32 + same as u32);
     }
 }

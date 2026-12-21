@@ -239,7 +239,8 @@ Run these commands from `rust/`. The Node script reads the shared fixtures and J
 node ../fixtures/export-cases.mjs                    # writes tiles.bin and cases.bin
 
 cargo run --release --example bench_lean -- 15       # native tile benchmark
-cargo run --release --example bench_paths            # convex rings and crossings
+cargo run --release --example bench_paths            # shared corners, fractional inputs and crossings
+cargo run --release --example bench_paths -- --cdt   # same workloads with CDT
 cargo run --release --example bench_batch            # median by thread count
 tools/bench-skia.sh 15                               # Skia m124 on Apple Silicon macOS
 tools/bench-earstrip.sh 15                           # optional C++ comparison

@@ -32,12 +32,13 @@ impl Triangulator {
         }
         let links = self.links.get_or_insert_with(Box::default);
         let nonzero = rule == Rule::NonZero;
-        if self.planar.cdt(data, hole_indices, dim, nonzero, triangles, links) {
-            return true;
-        }
+        let ranks = match self.planar.cdt(data, hole_indices, dim, nonzero, triangles, links) {
+            Ok(()) => return true,
+            Err(ranks) => ranks,
+        };
         if self
             .crossing
-            .run(data, hole_indices, dim, nonzero, triangles, added, &[])
+            .run(data, hole_indices, dim, nonzero, triangles, added, ranks)
             && links.rebuild(&self.crossing.pts, triangles)
         {
             return true;
