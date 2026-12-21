@@ -1,12 +1,10 @@
 import crossing from './crossing.js';
 import fan from './fan.js';
-import fixed, {SIZE, fixedOrder} from './planar-fixed.js';
 import planar, {planarOrder} from './planar.js';
 
-// The two planar sweeps accept the same geometry. Pick one by total vertex
-// count. A decline goes straight to the sweep that can add intersections
+// The planar pass either returns indices into the input or declines
 export function adaptive(data, holes, dim, nonzero) {
-    return data.length <= SIZE * dim ? fixed(data, holes, dim, nonzero) : planar(data, holes, dim, nonzero);
+    return planar(data, holes, dim, nonzero);
 }
 
 /**
@@ -31,7 +29,7 @@ export function triangulate(data, holeIndices, dim = 2, rule = 'nonzero') {
     }
     const triangles = adaptive(data, holeIndices, dim, rule === 'nonzero');
     if (triangles) return {triangles, vertices: data};
-    const order = data.length <= SIZE * dim ? fixedOrder() : planarOrder();
+    const order = planarOrder(data.length / dim);
     return crossing(data, holeIndices, dim, rule, order);
 }
 

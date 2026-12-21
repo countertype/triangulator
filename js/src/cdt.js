@@ -2,7 +2,6 @@
 // segment remembers the triangle facing it. Flips wait until the sweep
 // finishes so they cannot invalidate a reference held by an active chain
 import crossing from './crossing.js';
-import fixed, {SIZE, fixedOrder} from './planar-fixed.js';
 import planar, {planarOrder} from './planar.js';
 
 let twin = new Int32Array(0), stack = new Int32Array(0), queued = new Uint8Array(0);
@@ -360,11 +359,10 @@ export function cdt(data, holeIndices, dim = 2, rule = 'nonzero') {
         const fan = directFan(data, dim, n);
         if (fan && legalize(fan, data, dim, true, false)) return {triangles: fan, vertices: data};
     }
-    const sweep = n <= SIZE ? fixed : planar;
-    const t = sweep(data, holeIndices, dim, rule === 'nonzero', adjacency);
+    const t = planar(data, holeIndices, dim, rule === 'nonzero', adjacency);
     if (t && legalize(t, data, dim, grid, false)) return {triangles: t, vertices: data};
 
-    const order = n <= SIZE ? fixedOrder() : planarOrder();
+    const order = planarOrder(n);
     const result = crossing(data, holeIndices, dim, rule, order);
     if (!result) return null;
     const {triangles, vertices} = result;

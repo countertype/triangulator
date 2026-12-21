@@ -7,8 +7,7 @@ import {checkTopology} from '../../fixtures/topology.mjs';
 import {readCases, readTilesFixture, randomCases, xy} from '../../fixtures/index.mjs';
 import {trianglesArea, filledArea} from '../../fixtures/areas.mjs';
 import baseline from '../../benchmarks/baseline/index.mjs';
-import {SIZE, fixedOrder} from '../src/planar-fixed.js';
-import planar, {planarOrder} from '../src/planar.js';
+import {general as planar, planarOrder} from '../src/planar.js';
 import crossing from '../src/crossing.js';
 import fan from '../src/fan.js';
 import {default as fast, adaptive} from '../src/index.js';
@@ -37,7 +36,7 @@ function ring(n, step) {
 }
 
 for (const fn of [fast, standalone]) {
-    for (const n of [5, 6, 7, 8, 127, 128, 129]) {
+    for (const n of [5, 6, 7, 8, 9, 127, 128, 129]) {
         const c = ring(n, 1);
         const first = fn(c).triangles, expected = first.slice();
         assert.equal(first.length, 3 * (n - 2));
@@ -218,7 +217,7 @@ for (const n of [128, 129, 513, 180, 64]) {
     }
     for (const c of [figure, flat, wedges, [...figure, figure[0], figure[1]]]) {
         const result = adaptive(c, [], 2, true);
-        const order = c.length <= 2 * SIZE ? fixedOrder() : planarOrder();
+        const order = planarOrder(c.length / 2);
         const expected = Array.from({length: c.length / 2}, (_, i) => i);
         expected.sort((a, b) => c[2 * a + 1] - c[2 * b + 1] || c[2 * a] - c[2 * b] || a - b);
         assert.deepEqual(expected.map((_, i) => order[i] & 0x7fffffff), expected);
@@ -229,6 +228,20 @@ for (const n of [128, 129, 513, 180, 64]) {
             assert.deepEqual(fast(c, [], 2, rule), reference);
             assert.deepEqual(standalone(c, [], 2, rule), reference);
         }
+    }
+}
+
+// Equal height prefixes can span negative zero, subnormals, near ties and
+// finite doubles that overflow a Float32. The sweep still uses exact y, x, index order
+const heights = [-0, 0, -Number.MIN_VALUE, Number.MIN_VALUE, -1, 1, 1 + Number.EPSILON,
+    -1 - Number.EPSILON, 1e50, -1e50, 1e51, -1e51, 2 ** -120, -(2 ** -120)];
+for (const n of [3, 7, 128, 127, 25, 128]) {
+    for (const y of [i => heights[i % heights.length], i => 1 - i * Number.EPSILON, () => -0]) {
+        const data = Array.from({length: n}, (_, i) => [n - i, y(i)]).flat();
+        adaptive(data, [], 2, true);
+        const indices = Array.from({length: n}, (_, i) => i);
+        indices.sort((a, b) => data[2*a+1] - data[2*b+1] || data[2*a] - data[2*b] || a - b);
+        assert.deepEqual([...planarOrder(n).subarray(0, n)], indices);
     }
 }
 

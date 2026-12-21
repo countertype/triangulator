@@ -79,6 +79,22 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
 
+### Small polygon ordering
+
+The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. The following comparison with `2f7e8cf` also includes the array literals for convex rings of 5–8 vertices. Times are median milliseconds from `bench-paths.mjs` on Node 25.5.0 (V8 14.1)
+
+| Input | Polygons | Previous JS | Packed prefixes |
+|---|---:|---:|---:|
+| Figure eights, 16–128 vertices | 3,000 | 22.31 | 19.95 |
+| Figure eights, 129–368 vertices | 700 | 16.37 | 16.54 |
+| Scaled tiles, 129+ vertices | 1,247 | 56.93 | 57.38 |
+| Original tiles | 119,680 | 121.84 | 118.22 |
+| Touching squares, 112 vertices | 1,000 | 6.90 | 7.34 |
+| Touching squares, 1,024 vertices | 100 | 6.37 | 6.46 |
+| Closed figure eights, 501 vertices | 200 | 11.88 | 11.43 |
+
+The 112-vertex row of squares has many equal heights and arrives nearly in sweep order, a favorable case for the previous insertion sort
+
 ### Repeated splits along a long chain
 
 The [synthetic fixture](../fixtures/index.mjs) places a row of diamond-shaped holes beside a boundary with many collinear vertices. Doubling the number of holes also doubles the length of that boundary. The previous planar sweep copied much of the chain twice per hole. The [linked representation](../js/DOCS.md#representation-and-cost) keeps those vertices in place
