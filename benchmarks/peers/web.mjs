@@ -16,7 +16,6 @@ import tsCdt from 'triangulator-ts/cdt';
 import js from '../../js/src/index.js';
 import ts from '../../ts/dist/index.js';
 import wasm from '../../wasm/dist/triangulator.js';
-import compact from '../../wasm/dist/triangulator.compact.js';
 import {createTriangulator} from '../../wasm/index.js';
 
 // The Triangle loader predates Node's fetch and needs its filesystem path
@@ -29,8 +28,8 @@ try {
     globalThis.fetch = fetch;
 }
 
-function cdtBuild(profile) {
-    const file = '../../wasm/target/peers/wasm32-unknown-unknown/' + profile + '/triangulator_wasm.wasm';
+function cdtBuild() {
+    const file = '../../wasm/target/peers/wasm32-unknown-unknown/release/triangulator_wasm.wasm';
     return createTriangulator(readFileSync(new URL(file, import.meta.url)));
 }
 
@@ -141,11 +140,11 @@ const groupsByRuntime = [
         constrained, poly2tri: poly2triIndices, cdt2d: cdtIndices
     }],
     ['WebAssembly', false, {
-        WASM: from(wasm), compact: from(compact),
+        WASM: from(wasm),
         earstrip: d => earstrip(d.vertices, d.holes)
     }],
     ['WebAssembly', true, {
-        WASM: from(cdtBuild('release')), compact: from(cdtBuild('compact')), trueform, triangle
+        WASM: from(cdtBuild()), trueform, triangle
     }]
 ];
 

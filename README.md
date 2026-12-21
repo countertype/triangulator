@@ -6,7 +6,7 @@ Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. It handle
 | --- | --- | --- |
 | JavaScript | [`triangulator`](https://www.npmjs.com/package/triangulator) [![triangulator on npm](https://img.shields.io/npm/v/triangulator.svg?label=npm)](https://www.npmjs.com/package/triangulator) | [API and JS benchmarks](js/README.md) |
 | TypeScript | [`triangulator-ts`](https://www.npmjs.com/package/triangulator-ts) [![triangulator-ts on npm](https://img.shields.io/npm/v/triangulator-ts.svg?label=npm)](https://www.npmjs.com/package/triangulator-ts) | [Typed API and benchmarks](ts/README.md) |
-| WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [Speed and compact builds](wasm/README.md) |
+| WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [API and WASM benchmarks](wasm/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [API and native benchmarks](rust/README.md) |
 
 Each package has its own release cycle and zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
@@ -46,13 +46,12 @@ The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 
 
 The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) measure triangulator-wasm 0.0.3 on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) measure triangulator-wasm 0.0.4 on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
 | Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
 |---|---:|---:|
-| triangulator WASM | 2.912 | 75.169 |
-| triangulator WASM, compact | 2.842 | 105.377 |
-| Earstrip WASM 0.5.0 | 4.334 | 191.029 |
+| triangulator WASM | 2.880 | 75.449 |
+| Earstrip WASM 0.5.0 | 4.271 | 190.025 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
@@ -66,7 +65,7 @@ npm run build       # standalone JS modules and compiled TypeScript
 npm test            # JS and TS tests, then exact mesh comparisons
 npm run test:rust   # export fixtures, run Cargo tests and the geometry checks
 rustup target add wasm32-unknown-unknown
-npm run test:wasm   # build both profiles, verify the geometry and test the npm tarball
+npm run test:wasm   # build WASM, verify the geometry and test the npm tarball
 npm run test:all    # all suites
 ```
 

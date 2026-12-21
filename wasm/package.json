@@ -1,6 +1,6 @@
 {
   "name": "triangulator-wasm",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Polygon triangulation in WebAssembly with holes, self-intersections and nonzero or even-odd fill",
   "license": "MIT",
   "type": "module",
@@ -11,23 +11,16 @@
       "types": "./embedded.d.ts",
       "import": "./dist/triangulator.js"
     },
-    "./compact": {
-      "types": "./embedded.d.ts",
-      "import": "./dist/triangulator.compact.js"
-    },
     "./loader": {
       "types": "./index.d.ts",
       "import": "./index.js"
     },
-    "./triangulator.wasm": "./dist/triangulator.wasm",
-    "./triangulator.compact.wasm": "./dist/triangulator.compact.wasm"
+    "./triangulator.wasm": "./dist/triangulator.wasm"
   },
   "sideEffects": false,
   "files": [
     "dist/triangulator.js",
-    "dist/triangulator.compact.js",
     "dist/triangulator.wasm",
-    "dist/triangulator.compact.wasm",
     "index.js",
     "index.d.ts",
     "embedded.d.ts",
@@ -35,8 +28,8 @@
     "README.md"
   ],
   "scripts": {
-    "build": "cargo build --release --target wasm32-unknown-unknown && cargo build --profile compact --target wasm32-unknown-unknown && node build.mjs",
-    "build:cdt-bench": "cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --release && cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --profile compact",
+    "build": "cargo build --release --target wasm32-unknown-unknown && node build.mjs",
+    "build:cdt-bench": "cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --release",
     "prepack": "npm run build",
     "test": "npm run build && node test.mjs && node test/package.mjs"
   },

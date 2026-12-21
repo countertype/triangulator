@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased · JavaScript
+## JavaScript 0.0.7 · WebAssembly 0.0.4
+
+### WebAssembly
+
+- **The compact build has been removed.** Replace `triangulator-wasm/compact` with `triangulator-wasm` and `triangulator-wasm/triangulator.compact.wasm` with `triangulator-wasm/triangulator.wasm`. The loader and triangulation API are unchanged
+
+### JavaScript
 
 - The JavaScript package includes TypeScript declarations for `triangulator` and `triangulator/cdt` alongside the existing `triangulator/batch` declarations
 

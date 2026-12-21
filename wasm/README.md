@@ -1,6 +1,6 @@
 # triangulator-wasm
 
-Polygon triangulation for browsers and Node.js, compiled from [triangulator’s Rust implementation](https://github.com/countertype/triangulator/tree/main/rust). Supports holes, shared vertices, overlaps and self-intersections. Both builds use WebAssembly SIMD and have zero runtime dependencies
+Polygon triangulation for browsers and Node.js, compiled from [triangulator’s Rust implementation](https://github.com/countertype/triangulator/tree/main/rust). Supports holes, shared vertices, overlaps and self-intersections. The package has no runtime dependencies
 
 ```sh
 npm install triangulator-wasm
@@ -16,15 +16,7 @@ if (mesh) {
 }
 ```
 
-## Choose a build
-
-The default entry point favors speed. For a smaller download, change just the import
-
-```js
-import triangulate from 'triangulator-wasm/compact';
-```
-
-Each entry point embeds one binary and initializes it synchronously on import. No fetch, worker or Rust installation is needed. The runtime must allow WebAssembly compilation and support SIMD. In a browser with a Content Security Policy, check that the policy allows WebAssembly compilation
+The module embeds the binary and initializes it synchronously on import. The runtime must support WebAssembly SIMD and allow WebAssembly compilation. To fetch or cache the binary independently, [load it separately](#load-a-binary-separately)
 
 ## API
 
@@ -55,11 +47,11 @@ Returns `{triangles, vertices}` or `null` on failure. Each consecutive triple in
 
 Calls reuse WASM memory. Later calls leave earlier results intact. The JavaScript and Rust implementations can choose different valid diagonals
 
-TypeScript declarations are included. Both builds export the default function, the named `triangulate` function and the types `FillRule`, `NumericArray`, `Triangulation` and `Triangulator`
+TypeScript declarations are included. The module exports the default function, the named `triangulate` function and the types `FillRule`, `NumericArray`, `Triangulation` and `Triangulator`
 
 ## Load a binary separately
 
-Import `triangulator-wasm/loader` to avoid loading either embedded binary. The package exports `triangulator-wasm/triangulator.wasm` and `triangulator-wasm/triangulator.compact.wasm` as assets. The loader accepts bytes or a compiled `WebAssembly.Module`. Create a separate instance for each independent workspace
+Import `triangulator-wasm/loader` to use the binary exported as `triangulator-wasm/triangulator.wasm`. The loader accepts bytes or a compiled `WebAssembly.Module`. Create a separate instance for each independent workspace
 
 In Node.js, resolve the asset from the installed package
 
@@ -82,30 +74,28 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes in bytes for version 0.0.3 with rustc 1.92.0 and default gzip compression. Each standalone ES module includes the loader and its binary, so only one file is needed
+Sizes in bytes for version 0.0.4 with rustc 1.92.0 and default gzip compression. The standalone ES module includes the loader and its binary, so only one file is needed
 
 | File | Raw | Gzip |
 |---|---:|---:|
 | `triangulator.wasm` | 106,533 | 40,446 |
-| `triangulator.compact.wasm` | 86,987 | 33,539 |
 | `triangulator.js` | 146,705 | 56,392 |
-| `triangulator.compact.js` | 120,645 | 46,889 |
 
 ## Speed
 
 ### Sustained throughput
 
-The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Both triangulator builds use even-odd fill
+The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
-| Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
-|---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.071 | 0.118 | 0.116 |
-| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.657 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.309 | 2.085 | 2.782 |
-| Large, 81–512 vertices | 1,000 | 6.992 | 9.895 | 14.855 |
-| Full fixture | 119,680 | 75.169 | 105.377 | 191.029 |
+| Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
+|---|---:|---:|---:|
+| Convex, 5–80 vertices | 1,000 | 0.068 | 0.110 |
+| Other single rings, 5–80 vertices | 1,000 | 0.388 | 0.473 |
+| With holes, 5–80 vertices | 1,000 | 1.312 | 2.768 |
+| Large, 81–512 vertices | 1,000 | 6.314 | 14.200 |
+| Full fixture | 119,680 | 75.449 | 190.025 |
 
 ### Startup
 
@@ -113,22 +103,20 @@ The [startup benchmark](https://github.com/countertype/triangulator/blob/main/be
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.499 | 0.204 | 1.375 | 2.912 |
-| Compact WASM | 1.831 | 0.188 | 1.006 | 2.842 |
-| Earstrip WASM 0.5.0 | 2.784 | 0.544 | 1.516 | 4.334 |
+| triangulator WASM | 1.518 | 0.201 | 1.366 | 2.880 |
+| Earstrip WASM 0.5.0 | 2.728 | 0.543 | 1.529 | 4.271 |
 
 The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps. For 5–8 vertices, the loader can return the verified index pattern directly. Each result owns its array
 
 ### Constrained Delaunay triangulation
 
-The triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT
+The triangulator WASM CDT row uses an experimental build of the Rust implementation. The published WASM entry points do not expose CDT
 
-These times are median milliseconds per group across three processes with nine timed passes each. Each group includes only polygons that passed all four methods’ checks. The [comparison notes](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md#webassembly) describe the checks and adapters
+These times are median milliseconds per group across three processes with nine timed passes each. Each group includes only polygons that passed all three methods’ checks. The [comparison notes](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md#webassembly) describe the checks and adapters
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
 | triangulator WASM CDT | 0.765 | 1.737 | 5.561 | 23.882 |
-| triangulator WASM compact CDT | 1.042 | 2.358 | 7.773 | 33.512 |
 | Trueform WASM | 49.328 | 63.624 | 108.341 | 295.161 |
 | Triangle WASM | 6.337 | 14.295 | 34.935 | 138.732 |
 
@@ -146,7 +134,7 @@ npm run bench:wasm:startup
 npm pack -w wasm
 ```
 
-The build writes the two ES modules and two binaries to `wasm/dist/`. Tests compare both profiles and install the packed tarball into a temporary project to check imports and TypeScript declarations
+The build writes `triangulator.js` and `triangulator.wasm` to `wasm/dist/`. Tests compare the embedded module with the separately loaded binary and install the packed tarball into a temporary project to check imports and TypeScript declarations
 
 ## License
 

@@ -4,14 +4,12 @@ import earstrip, {ready} from 'earstrip';
 import {readTilesFixture} from '../fixtures/index.mjs';
 import {trianglesArea} from '../fixtures/areas.mjs';
 import wasm from '../wasm/dist/triangulator.js';
-import compact from '../wasm/dist/triangulator.compact.js';
 import {groupTiles, polygonArea, sample} from './sample.mjs';
 
 await ready;
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.resolve('earstrip')))).version;
 const methods = [
     ['Earstrip WASM', d => earstrip(d.vertices, d.holes, 2)],
-    ['Compact WASM', d => compact(d.vertices, d.holes, 2, 'evenodd').triangles],
     ['triangulator WASM', d => wasm(d.vertices, d.holes, 2, 'evenodd').triangles]
 ];
 
