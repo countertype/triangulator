@@ -1,4 +1,4 @@
-// triangulator 0.0.7 · Polygon triangulation
+// triangulator 0.0.8 · Polygon triangulation
 // https://github.com/countertype/triangulator
 // Generated from js/src by js/scripts/build-single.mjs
 //
