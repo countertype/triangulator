@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · JavaScript and TypeScript
+
+- `triangulator/cdt` and `triangulator-ts/cdt` compute constrained Delaunay meshes. Both use the same inputs, fill rules and output format as ordinary triangulation
+- Node worker pools accept `pool.cdt(jobs)`. The standalone JS build also produces `triangulator-cdt.js`
+- The crossing sweep distinguishes nearly coincident edges that diverge from a shared point
+
 ## Unreleased · Rust
 
 - `Polygon::cdt`, `Triangulator::cdt_into` and `BatchTriangulator::cdt` compute a constrained Delaunay triangulation of the filled region under either fill rule

@@ -2,21 +2,23 @@
 
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
-## V8 comparison
+## WebAssembly comparison
 
-Run `npm run bench:wasm` to compare the JavaScript and compiled TypeScript packages with both WebAssembly profiles, Earcut and Earstrip. Install the Rust target with `rustup target add wasm32-unknown-unknown` first
+Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-Times are median milliseconds for a complete pass over each group on Node 25.5.0 (V8 14.1). The benchmark rotates call order and records 15 passes after four warmups. It checks area and indices before timing and includes per-polygon input and output copies. All triangulator variants use even-odd fill
+The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Both triangulator builds use even-odd fill
 
-| Group | Count | Earcut JS 3.2.5 | triangulator JS 0.0.5 | triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | triangulator WASM 0.0.2 |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
-| With holes, 5–80 vertices | 1,000 | 5.244 | 1.920 | 1.948 | 2.837 | 2.354 | **1.460** |
-| All polygons, 81–512 vertices | 1,000 | 31.064 | 12.436 | 12.199 | 14.919 | 10.438 | **6.855** |
-| Full tile fixture | 119,680 | 441.216 | 119.927 | 119.886 | 189.717 | 112.556 | **77.418** |
+Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
-The four samples exclude repeated coordinates. The full fixture includes triangles and quadrilaterals and runs separately. The [matched V8 comparison](peers/README.md#standard-triangulation-on-v8) uses the same initial samples, nine timed passes and additional libraries. The Rust and V8 groups can differ after validation
+| Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
+|---|---:|---:|---:|---:|
+| Convex, 5–80 vertices | 1,000 | 0.093 | 0.137 | 0.115 |
+| Other single rings, 5–80 vertices | 1,000 | 0.442 | 0.722 | 0.494 |
+| With holes, 5–80 vertices | 1,000 | 1.429 | 2.351 | 2.837 |
+| Large, 81–512 vertices | 1,000 | 6.845 | 10.472 | 14.637 |
+| Full fixture | 119,680 | 78.144 | 113.663 | 190.259 |
+
+The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
 ## Native constrained Delaunay triangulation
 
@@ -118,7 +120,7 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `node benchmarks/bench-vs-earcut.mjs` | JS and Earcut on the full tile fixture |
 | `node benchmarks/bench-small.mjs` | Single rings with 3–16 vertices, grouped and by individual size |
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
-| `npm run bench:wasm` | JS, compiled TS, WASM, Earcut and Earstrip on four samples and the full fixture |
+| `npm run bench:wasm` | Both triangulator WASM builds and Earstrip on four samples and the full fixture |
 | `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |
 | `npm run bench:skia` | Skia m124 and native Rust on Apple Silicon (macOS) |
 | `npm run bench:rust` | Rust and the earcut crate on the full tile fixture |

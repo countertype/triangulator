@@ -7,6 +7,7 @@
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./cdt": "./src/cdt.js",
     "./batch": {
       "types": "./src/batch.d.ts",
       "import": "./src/batch.js"

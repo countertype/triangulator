@@ -52,6 +52,19 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 
 Scratch storage is reused across calls. Calls must finish before the next starts
 
+## Constrained Delaunay triangulation
+
+The unreleased `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and exact predicates
+
+```ts
+import cdt from 'triangulator-ts/cdt';
+
+const mesh = cdt([0, 0, 8, 0, 8, 8, 0, 8, 2, 2, 6, 2, 6, 6, 2, 6], [4], 2, 'evenodd');
+if (mesh) console.log(mesh.triangles.length / 3); // 8
+```
+
+The fill rule determines which edges are constrained. A contour wholly inside a solid region can disappear under nonzero fill. The sweep adds points at crossings as needed. Interior edge flips preserve the resulting boundary. Close numerical decisions use a correction for rounding error and, if necessary, exact arithmetic with `BigInt` on the stored coordinates. Intersections are still rounded to binary64
+
 ## Batches in Node.js
 
 For large sets of independent polygons, reuse a worker pool from the optional `triangulator-ts/batch` entry point. Keep all contours of a polygon in one job
@@ -72,6 +85,8 @@ try {
     await pool.close();
 }
 ```
+
+Use `await pool.cdt(jobs)` for constrained Delaunay meshes. The same pool can alternate between methods. Workers load CDT on first use
 
 Each job takes `vertices` and optional `holes`, `dim` and `rule` with the same defaults as the synchronous API.
 `results.get(i)` returns the mesh for input `i`, or `null` if it failed. Results iterate in input order.
@@ -94,29 +109,29 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ### Standard polygon triangulation
 
-Node 25.5.0, V8 14.1 on an Apple M2 Max. Timings include input conversion and collection of indices. Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
+Node 25.5.0, V8 14.1 on an Apple M2 Max. Each cell gives the median of three process medians in milliseconds for the complete group, including input conversion and collection of indices. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator JS | 0.151 | 0.795 | 2.028 | 12.498 |
-| triangulator TS | 0.136 | 0.737 | 2.016 | 12.130 |
-| Earcut | 0.182 | 0.856 | 5.220 | 31.291 |
-| libtess-ts | 1.774 | 4.515 | 12.086 | 57.732 |
-| Delaunator | 1.455 | — | — | — |
+| triangulator JS | 0.076 | 0.590 | 1.906 | 12.047 |
+| triangulator TS | 0.077 | 0.586 | 1.908 | 12.154 |
+| Earcut | 0.131 | 0.841 | 5.237 | 31.385 |
+| libtess-ts | 1.625 | 4.604 | 12.200 | 58.717 |
+| Delaunator | 1.257 | — | — | — |
 
 ### CDT and refinement
 
-The triangulator JS and TS packages do not export CDT. The `+ refine` rows include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
+The triangulator JS and TS rows use the new `/cdt` entry points. Rows marked `+ refine` include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
 
-| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+| Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
 |---|---:|---:|---:|---:|
-| triangulator JS + refine | 0.342 | 1.779 | 4.715 | 9.595 |
-| triangulator TS + refine | 0.317 | 1.886 | 4.353 | 9.522 |
-| Earcut + refine | 0.382 | 1.794 | 6.770 | 15.956 |
-| Delaunator + Constrainautor | 1.670 | 5.698 | 13.391 | 27.861 |
-| poly2tri | 1.841 | 5.387 | 13.810 | 28.060 |
-| cdt2d | 8.690 | 37.624 | 111.528 | 288.737 |
-| Delaunator | 1.194 | — | — | — |
+| triangulator JS CDT | 0.243 | 1.396 | 3.950 | 8.578 |
+| triangulator TS CDT | 0.270 | 1.378 | 3.812 | 8.515 |
+| Earcut + refine | 0.381 | 1.618 | 6.622 | 15.850 |
+| Delaunator + Constrainautor | 1.568 | 5.425 | 12.777 | 28.444 |
+| poly2tri | 1.601 | 5.314 | 13.218 | 29.348 |
+| cdt2d | 7.819 | 37.483 | 113.078 | 297.769 |
+| Delaunator | 1.117 | — | — | — |
 
 See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
 

@@ -6,47 +6,64 @@ Each group starts with 1,000 equally spaced map polygons in fixture order, exclu
 
 Standard triangulation checks index bounds and total area. CDT and refinement also require the triangle count for unsimplified contours, nondegenerate faces, each boundary segment once, paired interior edges and a locally legal Delaunay diagonal for every interior edge. The verifier accepts either diagonal on a cocircular tie. The native verifier uses integer determinants and the web verifier uses adaptive predicates. A different triangle count can reflect boundary simplification even when the area agrees
 
-## JavaScript, compiled TypeScript and WebAssembly
+## JavaScript and compiled TypeScript
 
-Node 25.5.0, V8 14.1. The timer includes format conversion, per-call copies and collection of triangle indices. Initialization and validation happen outside the timer. Each method receives the same flat coordinates and hole offsets
+The JavaScript and WebAssembly tables use Node 25.5.0 (V8 14.1). Each cell is the median of three fresh process medians. The timer includes format conversion, per-call copies and collection of triangle indices. Initialization and validation happen outside the timer
+
+Short samples can finish while V8 is still optimizing the code. To measure sustained throughput, each pass repeats the four groups 64, 16, 4 and 1 times for standard triangulation and 8, 4, 1 and 1 times for CDT. Times are divided by the repeat count
 
 ### Standard triangulation on V8
 
+Delaunator fills the convex hull of a point set, so only the convex group gives an equivalent result
+
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator JS | 0.151 | 0.795 | 2.028 | 12.498 |
-| triangulator TS | 0.136 | 0.737 | 2.016 | 12.130 |
-| Earcut | 0.182 | 0.856 | 5.220 | 31.291 |
-| libtess-ts | 1.774 | 4.515 | 12.086 | 57.732 |
-| Delaunator | 1.455 | — | — | — |
-| triangulator WASM | 0.166 | 0.541 | 1.435 | 7.051 |
-| triangulator WASM compact | 0.200 | 0.810 | 2.353 | 10.692 |
-| Earstrip | 0.182 | 0.558 | 2.890 | 14.878 |
+| triangulator JS | 0.076 | 0.590 | 1.906 | 12.047 |
+| triangulator TS | 0.077 | 0.586 | 1.908 | 12.154 |
+| Earcut | 0.131 | 0.841 | 5.237 | 31.385 |
+| libtess-ts | 1.625 | 4.604 | 12.200 | 58.717 |
+| Delaunator | 1.257 | — | — | — |
 
 ### CDT and refinement on V8
 
-The triangulator JS and TS packages do not export CDT. The `+ refine` rows include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
+The JS and TS rows use the `/cdt` entry points. Earcut runs its own refinement pass. Constrainautor inserts the boundary edges into Delaunator’s triangulation and the adapter removes exterior faces
 
-The two triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT. The Earstrip row includes Earcut’s JavaScript refinement pass
-
-| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+| Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
 |---|---:|---:|---:|---:|
-| triangulator JS + refine | 0.342 | 1.779 | 4.715 | 9.595 |
-| triangulator TS + refine | 0.317 | 1.886 | 4.353 | 9.522 |
-| Earcut + refine | 0.382 | 1.794 | 6.770 | 15.956 |
-| Delaunator + Constrainautor | 1.670 | 5.698 | 13.391 | 27.861 |
-| poly2tri | 1.841 | 5.387 | 13.810 | 28.060 |
-| cdt2d | 8.690 | 37.624 | 111.528 | 288.737 |
-| Delaunator | 1.194 | — | — | — |
-| triangulator WASM CDT | 0.347 | 0.949 | 2.316 | 4.881 |
-| triangulator WASM compact CDT | 0.418 | 1.224 | 3.303 | 6.950 |
-| Earstrip + refine | 0.365 | 1.584 | 5.355 | 10.453 |
-| Triangle WASM | 3.073 | 6.870 | 15.010 | 29.120 |
-| Trueform WASM | 25.130 | 38.923 | 57.629 | 73.537 |
+| triangulator JS CDT | 0.243 | 1.396 | 3.950 | 8.578 |
+| triangulator TS CDT | 0.270 | 1.378 | 3.812 | 8.515 |
+| Earcut + refine | 0.381 | 1.618 | 6.622 | 15.850 |
+| Delaunator + Constrainautor | 1.568 | 5.425 | 12.777 | 28.444 |
+| poly2tri | 1.601 | 5.314 | 13.218 | 29.348 |
+| cdt2d | 7.819 | 37.483 | 113.078 | 297.769 |
+| Delaunator | 1.117 | — | — | — |
 
-The CDT checks excluded 94 Earcut inputs by triangle count. On the original input coordinates, 788 poly2tri outputs and 49 Trueform outputs had at least one interior edge that failed the in-circle check. Exclusions overlap. These results apply to the tested adapters and data
+The CDT checks excluded 94 Earcut inputs by triangle count. On the original input coordinates, 788 poly2tri outputs had at least one interior edge that failed the in-circle check. Exclusions overlap
 
-The [web adapters](web.mjs) mark all boundary edges for Constrainautor, Triangle and Trueform. Triangle also needs a point inside each hole. Trueform returns its own point numbering, which is mapped back to the input before validation. The WASM comparison measures small independent calls, including the cost of moving data across the JS boundary
+## WebAssembly
+
+The [web adapters](web.mjs) include the cost of moving data between JavaScript and WebAssembly on every call
+
+### Standard WebAssembly triangulation
+
+| Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
+|---|---:|---:|---:|---:|
+| triangulator WASM | 0.096 | 0.433 | 1.406 | 7.023 |
+| triangulator WASM compact | 0.136 | 0.715 | 2.318 | 10.644 |
+| Earstrip WASM | 0.116 | 0.489 | 2.862 | 14.858 |
+
+### WebAssembly CDT
+
+The triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT. The adapters mark all boundary edges for Triangle and Trueform. Triangle also needs a point inside each hole. Trueform returns its own point numbering, which the adapter maps back to the input before validation
+
+| Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
+|---|---:|---:|---:|---:|
+| triangulator WASM CDT | 0.561 | 1.642 | 5.239 | 21.806 |
+| triangulator WASM compact CDT | 0.681 | 2.332 | 7.345 | 30.472 |
+| Trueform WASM | 38.094 | 57.604 | 98.358 | 270.271 |
+| Triangle WASM | 4.739 | 12.522 | 31.982 | 126.660 |
+
+On the original input coordinates, 49 Trueform outputs had at least one interior edge that failed the in-circle check
 
 ## Native Rust
 
@@ -99,7 +116,7 @@ The extra npm packages and Rust dependencies are confined to the comparison tool
 
 ## Library selection and versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The JS and TS packages are version 0.0.5. Rust and WASM were built from this branch, including the experimental WASM CDT configuration
+The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The triangulator packages were built from source with the unreleased CDT changes. The two WASM CDT profiles are benchmark builds
 
 The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
 

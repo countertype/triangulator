@@ -11,6 +11,8 @@ import libtess from '../bench-libtess-ts.mjs';
 import {readTilesFixture} from '../../fixtures/index.mjs';
 import {trianglesArea} from '../../fixtures/areas.mjs';
 import earcut, {refine} from '../../fixtures/earcut/earcut.js';
+import jsCdt from 'triangulator/cdt';
+import tsCdt from 'triangulator-ts/cdt';
 import js from '../../js/src/index.js';
 import ts from '../../ts/dist/index.js';
 import wasm from '../../wasm/dist/triangulator.js';
@@ -125,17 +127,27 @@ const refined = run => d => {
     refine(t, d.vertices);
     return t;
 };
+// Keep eligibility separate too. A JS exclusion should never change
+// which polygons are timed by a WebAssembly method
 const plain = {
-    JS: from(js), TS: from(ts), WASM: from(wasm), compact: from(compact),
+    JS: from(js), TS: from(ts),
     earcut: d => earcut(d.vertices, d.holes),
-    earstrip: d => earstrip(d.vertices, d.holes),
     libtess: d => libtess(d.vertices, d.holes, 'evenodd').triangles
 };
-const quality = {
-    JS: refined(plain.JS), TS: refined(plain.TS), WASM: from(cdtBuild('release')), compact: from(cdtBuild('compact')),
-    earcut: refined(plain.earcut), earstrip: refined(plain.earstrip),
-    constrained, trueform, triangle, poly2tri: poly2triIndices, cdt2d: cdtIndices
-};
+const groupsByRuntime = [
+    ['JavaScript', false, plain],
+    ['JavaScript', true, {
+        JS: from(jsCdt), TS: from(tsCdt), earcut: refined(plain.earcut),
+        constrained, poly2tri: poly2triIndices, cdt2d: cdtIndices
+    }],
+    ['WebAssembly', false, {
+        WASM: from(wasm), compact: from(compact),
+        earstrip: d => earstrip(d.vertices, d.holes)
+    }],
+    ['WebAssembly', true, {
+        WASM: from(cdtBuild('release')), compact: from(cdtBuild('compact')), trueform, triangle
+    }]
+];
 
 function validate(d, t, cdt) {
     const {vertices: v, holes} = d, n = v.length / 2;
@@ -176,17 +188,18 @@ function validate(d, t, cdt) {
 const groups = groupTiles(readTilesFixture());
 let sink = 0;
 console.log(process.version, process.versions.v8);
-for (const methods of [plain, quality]) {
+for (const [runtime, cdt, methods] of groupsByRuntime) {
+    console.log(runtime, cdt ? 'CDT' : 'standard');
     for (const [name, group] of Object.entries(groups)) {
         const rows = Object.entries(methods);
-        if (name === 'convex') rows.push(['Delaunator', d => new Delaunator(d.vertices).triangles]);
+        if (runtime === 'JavaScript' && name === 'convex') rows.push(['Delaunator', d => new Delaunator(d.vertices).triangles]);
         const excluded = {};
         const valid = sample(group).filter(d => {
             let accepted = true;
             for (const [key, run] of rows) {
                 let reason;
                 try {
-                    reason = validate(d, run(d), methods === quality);
+                    reason = validate(d, run(d), cdt);
                 } catch (err) {
                     reason = 'exception';
                     if (!excluded[key]) console.warn(key, err.message);
@@ -201,15 +214,20 @@ for (const methods of [plain, quality]) {
         console.log(name, valid.length, 'excluded', excluded);
         if (!valid.length) throw Error('No common inputs');
         if (process.argv.includes('--check')) continue;
+        // Repeat short samples so a single timer interval covers several milliseconds
+        const repeats = (cdt ? {convex: 8, other: 4, holes: 1, large: 1}
+            : {convex: 64, other: 16, holes: 4, large: 1})[name];
         const times = rows.map(() => []);
         for (let round = 0; round < 13; round++) {
             for (let k = 0; k < rows.length; k++) {
                 const i = (k + round) % rows.length, run = rows[i][1], start = performance.now();
-                for (const d of valid) {
-                    const t = run(d);
-                    sink += t.length + t[0];
+                for (let r = 0; r < repeats; r++) {
+                    for (const d of valid) {
+                        const t = run(d);
+                        sink += t.length + t[0];
+                    }
                 }
-                if (round >= 4) times[i].push(performance.now() - start);
+                if (round >= 4) times[i].push((performance.now() - start) / repeats);
             }
         }
         console.log('ms', Object.fromEntries(rows.map(([key], i) => [key, +times[i].sort((a, b) => a - b)[4].toFixed(3)])));

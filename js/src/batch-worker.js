@@ -3,7 +3,9 @@ import triangulate from './index.js';
 
 // Each worker owns its sweep workspace. Claims are disjoint, so writes to
 // triangle indices and counts need no locks
-parentPort.on('message', ({rows, vertices, holes, triangles, cursor, chunk}) => {
+parentPort.on('message', async ({rows, vertices, holes, triangles, cursor, chunk, constrained}) => {
+    // Workers used only for ordinary batches never load the CDT predicates
+    const run = constrained ? (await import('./cdt.js')).default : triangulate;
     const extra = [], transfer = [];
     const length = rows.length / 5 - 1;
     for (;;) {
@@ -15,7 +17,7 @@ parentPort.on('message', ({rows, vertices, holes, triangles, cursor, chunk}) => 
             if (!stride) continue;
             const xy = vertices.subarray(rows[r], rows[r + 5]);
             const h = rows[r + 1] === rows[r + 6] ? null : holes.subarray(rows[r + 1], rows[r + 6]);
-            const mesh = triangulate(xy, h, Math.abs(stride), stride < 0 ? 'evenodd' : 'nonzero');
+            const mesh = run(xy, h, Math.abs(stride), stride < 0 ? 'evenodd' : 'nonzero');
             if (!mesh) continue;
             const at = rows[r + 2];
             if (mesh.vertices === xy && mesh.triangles.length <= rows[r + 7] - at) {

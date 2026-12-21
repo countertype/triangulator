@@ -78,6 +78,7 @@ const COUNT = new Int32Array(1024); // digit histogram
 // Arena for all chains. Slots are handed out front to back and never reclaimed within a call
 let top = 0; // arena entries handed out
 let numRegions = 0;
+let links = null;
 // Search hints for `locate`: the bounding box is divided into `places` vertical strips, and hints[i] is
 // an edge that was active the last time an event fell in strip i
 let hints = new Int32Array(64);
@@ -97,6 +98,7 @@ function growChains() {
     const more = new Int32Array(Math.max(2 * chains.length, top + 1024));
     more.set(chains);
     chains = more;
+    if (links) links.grow(more.length);
 }
 
 /** Reallocate the per-vertex, per-edge and per-region arrays for at least n vertices. Contents are not kept */
@@ -186,6 +188,7 @@ function growRegion(r, left, right) {
     const lo = rLo[r], len = rHi[r] - lo, before = len + left + 8, after = len + right + 8;
     const base = room(before + len + after);
     chains.copyWithin(base + before, lo, lo + len);
+    if (links) links.copy(lo, base + before, len - 1);
     rLast[r] += base + before - lo;
     rLo[r] = base + before; rHi[r] = base + before + len;
     rBase[r] = base; rEnd[r] = base + before + len + after;
@@ -206,20 +209,21 @@ function newRegion(v) {
  * only once at its final position. Keep collinear vertices on the chain so a
  * later triangle cannot span a vertex used by its neighbor
  */
-function push(r, right, v) {
+function push(r, right, v, incoming) {
     if (right ? rHi[r] === rEnd[r] : rLo[r] === rBase[r]) growRegion(r, 1, 1);
     const d = right ? 1 : -1, vx = X[v], vy = Y[v], lo = rLo[r], hi = rHi[r];
     const o = out;
+    const prev = links ? -1 : filled - 2;
     let e = right ? hi : lo - 1, end = filled;
     for (let count = hi - lo; count >= 2; count--) {
         const b = chains[e - d], a = chains[e - 2 * d];
 
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
         if (!(t > 0)) break;
-        // If the preceding triangle shares a-b, test the other diagonal p-v
+        // CDT defers flips until the chain no longer references these edges.
+        // Otherwise test p-v if the preceding triangle shares a-b
         // The signed areas u and w must both be positive to keep the quad convex
         let mid = b;
-        const prev = filled - 2;
         if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
             const p = o[prev];
             const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
@@ -237,6 +241,7 @@ function push(r, right, v) {
         e -= d;
     }
     filled = end;
+    if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
     chains[e] = v;
     rLast[r] = e;
     if (right) rHi[r] = e + 1; else rLo[r] = e;
@@ -264,9 +269,10 @@ function split(a, vLeft, vRight) {
     for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
     rLo[b] = start + 1; rHi[b] = start + 1 + moved;
     rBase[b] = base; rEnd[b] = base + moved + 17;
-    push(b, false, vRight);
+    const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+    push(b, false, vRight, diagonal);
     rHi[a] = last + 1;
-    push(a, true, vLeft);
+    push(a, true, vLeft, diagonal);
     return b;
 }
 
@@ -288,6 +294,7 @@ function merge(a, b, va, vb) {
     if (rHi[a] + moved > rEnd[a]) growRegion(a, 0, moved);
     const hi = rHi[a];
     for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
+    if (links) links.copy(from - 1, hi - 1, moved);
     rHi[a] = hi + moved; rLast[a] = hi - 1;
 }
 
@@ -455,33 +462,35 @@ function point(from, to, leftFence, nonzero) {
     }
     // Intervals alternate between inside and outside from l to r, before and after the point.
     // `insideLeft` is the state of the interval just right of l
+    // CDT pairs both sides of a diagonal by index. Use one representative
+    // for every chain that meets here, leaving the edge records intact
     const insideLeft = RSIDE[l] === 0;
     if (m > 0) {
         for (let i = 0; i < m; i++) if ((RSIDE[ends[i]] === 1) !== (insideLeft !== ((i & 1) === 1))) return false;
         // every region between two ending edges closes here
-        for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], LO[ends[i]])) return false;
+        for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], links ? v0 : LO[ends[i]])) return false;
         // The regions left of the run (a) and right of it (b), if any, continue below the point with a
         // starting edge as their new boundary. If no edge starts, they merge
         const a = REGION[ends[0]], b = REGION[ends[m - 1]], insideRight = RSIDE[ends[m - 1]] === 0;
         if (t === 0) {
             if (insideLeft) {
-                merge(a, b, LO[ends[0]], LO[ends[m - 1]]);
+                merge(a, b, links ? v0 : LO[ends[0]], links ? v0 : LO[ends[m - 1]]);
                 REGION[r] = a;
             }
         } else {
             if (insideLeft) {
-                push(a, true, UP[starts[0]]);
+                push(a, true, links ? v0 : UP[starts[0]]);
                 REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
             }
             if (insideRight) {
-                push(b, false, UP[starts[t - 1]]);
+                push(b, false, links ? v0 : UP[starts[t - 1]]);
                 REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
             }
         }
     } else if (insideLeft) {
         // Edges start inside a region and none end: the region splits. Its left part is bounded by the
         // first starting edge, the new right part by the last
-        const a = REGION[l], b = split(a, UP[starts[0]], UP[starts[t - 1]]);
+        const a = REGION[l], b = split(a, links ? v0 : UP[starts[0]], links ? v0 : UP[starts[t - 1]]);
         REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
         REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
         REGION[r] = b;
@@ -491,7 +500,7 @@ function point(from, to, leftFence, nonzero) {
     for (let j = 0; j < t; j++) {
         const s = starts[j];
         if (j + 1 < t) {
-            if (!inside) open(s, starts[j + 1], UP[s]);
+            if (!inside) open(s, starts[j + 1], links ? v0 : UP[s]);
             else if (nonzero && sameDirection(before, s)) return false;
         }
         LEFT[s] = before; ACTIVE[s] = 1;
@@ -516,7 +525,8 @@ export const planarOrder = () => ORDER;
  * @returns {number[] | null} triangle vertex indices, or null if the input crosses or overlaps itself,
  *     has fewer than 3 vertices in a contour, or has a coordinate that is not a finite number
  */
-export default function planar(data, holeIndices, dim, nonzero) {
+export default function planar(data, holeIndices, dim, nonzero, adjacency = null) {
+    links = adjacency;
     const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
     if (!(n >= 3) || n !== (n | 0)) return null;
     if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
@@ -558,6 +568,7 @@ export default function planar(data, holeIndices, dim, nonzero) {
     for (let i = 0; i < places; i++) hints[i] = left;
     hintMin = minX; hintScale = places / (maxX - minX + 1);
 
+    if (links) links.begin(n, chains.length);
     numRegions = 0;
     top = 0;
     // n + 2 * holes - 2 triangles if no vertex is shared; `out` grows by itself if there are more

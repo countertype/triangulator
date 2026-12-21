@@ -200,7 +200,13 @@ function node(v, prev, next) {
 
 /** Turn at b along the chain a, b, c: > 0 if the corner is convex as seen from below, 0 if straight */
 function bends(a, b, c) {
-    return (X[b] - X[a]) * (Y[c] - Y[b]) - (Y[b] - Y[a]) * (X[c] - X[b]);
+    const dx = X[b] - X[a], dy = Y[b] - Y[a];
+    const turn = dx * (Y[c] - Y[b]) - dy * (X[c] - X[b]);
+    // Subtracting a distant b can erase the separation between a and c
+    if (turn === 0 && Math.abs(X[a] - X[c]) + Math.abs(Y[a] - Y[c]) < Number.EPSILON * (Math.abs(dx) + Math.abs(dy))) {
+        return dx * (Y[c] - Y[a]) - dy * (X[c] - X[a]);
+    }
+    return turn;
 }
 
 /** Emit triangle a, b, c in output indices */
@@ -315,6 +321,8 @@ function checkCrossing(i, px, py, leaving) {
  */
 function noteCrossing(e, f, a, b, eFirst, s, px, py, leaving) {
     if (s === 0) {
+        // Edges diverging from a common origin cannot meet a second time
+        if (leaving && X[TOP[e]] === X[TOP[f]] && Y[TOP[e]] === Y[TOP[f]] && leavesLeft(e, f)) return;
         // the end is on the other edge: that edge has to be taken there too, when the end is reached
         if (eFirst) pushCrossing(X[a], Y[a], e, f); else pushCrossing(X[b], Y[b], e, f);
         return;
@@ -341,7 +349,12 @@ function noteCrossing(e, f, a, b, eFirst, s, px, py, leaving) {
 /** True if edge a leaves a common point strictly left of edge b, comparing the directions of their lines */
 function leavesLeft(a, b) {
     const a1 = TOP[a], a2 = LO[a], b1 = TOP[b], b2 = LO[b];
-    return (X[a2] - X[a1]) * (Y[b2] - Y[b1]) - (Y[a2] - Y[a1]) * (X[b2] - X[b1]) < 0;
+    const dx = X[a2] - X[a1], dy = Y[a2] - Y[a1];
+    const turn = dx * (Y[b2] - Y[b1]) - dy * (X[b2] - X[b1]);
+    if (turn === 0 && X[a1] === X[b1] && Y[a1] === Y[b1]) {
+        return dx * (Y[b2] - Y[a2]) < dy * (X[b2] - X[a2]);
+    }
+    return turn < 0;
 }
 
 /** Move act[from..end) so that it starts at index `to`, updating POS. Used to insert and remove edges */

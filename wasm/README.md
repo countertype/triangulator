@@ -82,7 +82,7 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
+Sizes for version 0.0.2 are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
 
 | File | Raw | Gzip |
 |---|---:|---:|
@@ -93,33 +93,30 @@ Sizes are in bytes with rustc 1.92.0 and default gzip compression. The standalon
 
 ## Speed
 
-The benchmark compares one call per polygon, including input copies and returning owned triangle lists. It checks indices and filled area before timing. It excludes module initialization, strip output and batching
+The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Both triangulator builds use even-odd fill
 
-Median milliseconds over 15 passes after four warmups on Node 25.5.0 (V8 14.1). The first four groups use the [JavaScript benchmark sample](https://github.com/countertype/triangulator/tree/main/js#speed). The last row measures the entire fixture separately, including triangles and quadrilaterals. All triangulator variants use even-odd fill. The TS column measures the compiled ES module. Both WASM columns for triangulator include copying coordinates into the module and returning an independent index array
+Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
-| Group | Count | Earcut JS 3.2.5 | triangulator JS 0.0.5 | triangulator TS 0.0.5 | Earstrip WASM 0.5.0 | Compact WASM 0.0.2 | triangulator WASM 0.0.2 |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| Strictly convex, 5–80 vertices | 1,000 | 0.126 | 0.070 | **0.069** | 0.117 | 0.134 | 0.094 |
-| Other single rings, 5–80 vertices | 1,000 | 0.820 | 0.579 | 0.578 | 0.495 | 0.719 | **0.430** |
-| With holes, 5–80 vertices | 1,000 | 5.244 | 1.920 | 1.948 | 2.837 | 2.354 | **1.460** |
-| All polygons, 81–512 vertices | 1,000 | 31.064 | 12.436 | 12.199 | 14.919 | 10.438 | **6.855** |
-| Full tile fixture | 119,680 | 441.216 | 119.927 | 119.886 | 189.717 | 112.556 | **77.418** |
-
-### CDT and refinement
-
-The two triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT. The Earstrip row includes Earcut’s JavaScript refinement pass
-
-Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
-
-| Method | Convex (962) | Other rings (954) | Holes (823) | Large (395) |
+| Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| triangulator WASM CDT | 0.347 | 0.949 | 2.316 | 4.881 |
-| triangulator WASM compact CDT | 0.418 | 1.224 | 3.303 | 6.950 |
-| Earstrip + refine | 0.365 | 1.584 | 5.355 | 10.453 |
-| Triangle WASM | 3.073 | 6.870 | 15.010 | 29.120 |
-| Trueform WASM | 25.130 | 38.923 | 57.629 | 73.537 |
+| Convex, 5–80 vertices | 1,000 | 0.093 | 0.137 | 0.115 |
+| Other single rings, 5–80 vertices | 1,000 | 0.442 | 0.722 | 0.494 |
+| With holes, 5–80 vertices | 1,000 | 1.429 | 2.351 | 2.837 |
+| Large, 81–512 vertices | 1,000 | 6.845 | 10.472 | 14.637 |
+| Full fixture | 119,680 | 78.144 | 113.663 | 190.259 |
 
-See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
+### Constrained Delaunay triangulation
+
+The triangulator WASM CDT rows use experimental builds of the Rust implementation. The published WASM entry points do not expose CDT
+
+These times are median milliseconds per group across three processes with nine timed passes each. Each group includes only polygons that passed all four methods’ checks. The [comparison notes](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md#webassembly) describe the checks and adapters
+
+| Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
+|---|---:|---:|---:|---:|
+| triangulator WASM CDT | 0.561 | 1.642 | 5.239 | 21.806 |
+| triangulator WASM compact CDT | 0.681 | 2.332 | 7.345 | 30.472 |
+| Trueform WASM | 38.094 | 57.604 | 98.358 | 270.271 |
+| Triangle WASM | 4.739 | 12.522 | 31.982 | 126.660 |
 
 ## Development
 

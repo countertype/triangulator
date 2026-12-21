@@ -11,6 +11,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./cdt": {
+      "types": "./dist/cdt.d.ts",
+      "import": "./dist/cdt.js"
+    },
     "./batch": {
       "types": "./dist/batch.d.ts",
       "import": "./dist/batch.js"

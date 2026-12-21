@@ -8,7 +8,7 @@ The [Earcut](https://github.com/mapbox/earcut) snapshot in `earcut/` includes th
 3.2.5 JavaScript implementation, tile data and decoder, fixture names and polygon files.
 It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENSE)
 
-- `npm test` compares JS and compiled TS indices and coordinates exactly under each fill rule
+- `npm test` compares JS and compiled TS indices and coordinates exactly under each fill rule. For CDT it also checks the standalone module and uses independent adaptive predicates to verify orientation and local edge legality
 - `topology.mjs` checks that each boundary segment occurs once and each interior edge twice. It covers aligned holes, a self-intersection and the 117,338 tile polygons with distinct input coordinates. Repeated coordinates can have multiple valid vertex indices, so those tiles retain the area and parity checks
 - `npm run fixtures` writes `rust/tiles.bin` and `rust/cases.bin` for the native examples.
   These files are generated locally and ignored by Git

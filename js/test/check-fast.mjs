@@ -1,4 +1,6 @@
 // node js/test/check-fast.mjs
+import cdt, {cdt as namedCdt} from 'triangulator/cdt';
+import {checkCdt} from '../../fixtures/cdt.mjs';
 import assert from 'node:assert/strict';
 import {checkTopology} from '../../fixtures/topology.mjs';
 import {readCases, readTilesFixture, randomCases, xy} from '../../fixtures/index.mjs';
@@ -234,4 +236,7 @@ for (const fn of [fast, standalone]) {
     assert.deepEqual(fn(thin, [], 2, 'evenodd').triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
 }
 
-for (const run of [fast, standalone, crossing]) checkTopology(run)
+for (const run of [fast, standalone, crossing]) checkTopology(run);
+const {default: standaloneCdt} = await import('../dist/triangulator-cdt.js');
+assert.equal(cdt, namedCdt);
+for (const run of [cdt, standaloneCdt]) checkCdt(run);
