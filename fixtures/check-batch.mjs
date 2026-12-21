@@ -51,6 +51,38 @@ for (const name of ['triangulator', 'triangulator-ts']) {
         await assert.rejects(pool.triangulate([]), /closed/);
     });
 
+    test(name + ' reuses workers across standard and CDT batches', async () => {
+        const {cdt} = await import(name + '/cdt');
+        const pool = new BatchTriangulator(2);
+        const jobs = [
+            {vertices: [0, 0, 9, 0, 7, 1, 0, 4]},
+            {vertices: [0, 0, 1, 8, 8, 2, 0, 8, 3, 8, 0, 4], dim: 3},
+            {vertices: [0, 0, 8, 0, 8, 8, 0, 8, 2, 2, 6, 2, 6, 6, 2, 6], holes: [4], rule: 'evenodd'},
+            {vertices: [0, 0]},
+            ...randomCases(100)
+        ];
+        try {
+            const first = await pool.triangulate(jobs);
+            const pending = pool.cdt(jobs);
+            await assert.rejects(pool.triangulate(jobs), /already running/);
+            const refined = await pending;
+            const last = await pool.triangulate(jobs);
+            for (const [i, {vertices, holes, dim, rule}] of jobs.entries()) {
+                assert.deepEqual(first.get(i), last.get(i));
+                const expected = cdt(vertices, holes, dim, rule);
+                const mesh = refined.get(i);
+                if (!expected) assert.equal(mesh, null);
+                else {
+                    assert.deepEqual([...mesh.triangles], expected.triangles);
+                    assert.deepEqual([...mesh.vertices], Array.from(expected.vertices));
+                }
+            }
+        } finally {
+            await pool.close();
+        }
+        await assert.rejects(pool.cdt([]), /closed/);
+    });
+
     test(name + ' pool shutdown and invalid worker counts', async () => {
         assert.throws(() => new BatchTriangulator(0), RangeError);
         const pool = new BatchTriangulator(1);

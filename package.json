@@ -7,7 +7,8 @@
     "build": "npm run build -w js -w ts",
     "build:wasm": "npm run build -w wasm",
     "test:wasm": "npm test -w wasm",
-    "bench:wasm": "npm run build -w ts && npm run build:wasm && node benchmarks/bench-wasm.mjs",
+    "bench:wasm": "npm run build:wasm && node benchmarks/bench-wasm.mjs",
+    "bench:wasm:startup": "npm run build:wasm && node benchmarks/bench-wasm-startup.mjs",
     "test": "npm test -w js -w ts && npm run test:parity && node --test fixtures/check-batch.mjs",
     "test:parity": "node fixtures/check-parity.mjs",
     "fixtures": "node fixtures/export-cases.mjs",
@@ -17,6 +18,8 @@
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",
     "bench:batch": "node benchmarks/bench-batch.mjs",
     "bench:skia": "sh rust/tools/bench-skia.sh",
+    "bench:peers:web": "npm run build -w ts && npm run build:wasm && npm run build:cdt-bench -w wasm && node benchmarks/peers/web.mjs",
+    "bench:peers:rust": "npm run fixtures && node benchmarks/export-sample.mjs && cd rust && cargo run --release --manifest-path comparisons/Cargo.toml --features peers --example bench_peers",
     "bench:rust": "npm run fixtures && cd rust && cargo run --release --example bench_lean"
   },
   "devDependencies": {
@@ -24,6 +27,7 @@
     "delaunator": "5.0.1",
     "earstrip": "0.5.0",
     "libtess-ts": "0.1.0",
-    "poly2tri": "1.5.0"
+    "poly2tri": "1.5.0",
+    "robust-predicates": "3.0.3"
   }
 }

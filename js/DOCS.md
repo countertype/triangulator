@@ -1,4 +1,4 @@
-# How Triangulator works
+# How triangulator works
 
 The sweep maintains a boundary chain for each filled interval on the scanline. At a vertex, an interval can open, split, merge or close. Each change gives the sweep a chance to cut triangles from the ends of the chain
 
@@ -203,6 +203,18 @@ The fan check takes linear time. A planar sweep can spend quadratic time walking
 
 In the larger planar sweep, a newly formed triangle may share an edge with the last triangle from the preceding push. If the pair forms a convex quadrilateral, an in-circle test chooses the locally Delaunay diagonal. The change affects just those two triangles. The algorithm makes no global guarantee about minimum angles, and a narrow part of the input can still produce thin triangles
 
+### Constrained Delaunay triangulation
+
+The [CDT entry point](src/cdt.js) records which triangles share an edge. Each unfinished segment has a slot beside the chain. When a push cuts off several corners, it produces one triangle per corner in chain order. The sweep can therefore pair their sides in one pass, leaving the last diagonal on the chain. At a split, both chains refer to a common slot until a triangle on each side has been emitted
+
+A simple quadrilateral needs at most one diagonal. A short ring of integer points may also be visible from its first vertex. In that case successive triangles already share a spoke, so their adjacency follows directly from their order
+
+The sweep waits to flip edges until it has finished using the chains. For crossing contours, winding can remove edges or introduce new vertices. This path pairs edges after the fill has been resolved by grouping corners with the same vertex index
+
+A flip replaces the diagonal of two adjacent triangles when the opposite vertex lies strictly inside the other triangle’s circumcircle. On a tie either diagonal is legal. After a flip, only the four outer sides of the pair have new opposite vertices, so only those sides need another check. Boundary edges never enter the initial worklist
+
+With integer coordinates spanning at most 4,096 units per axis, the determinant terms fit exactly in binary64. For other inputs, a floating-point filter resolves clear signs. Near a tie a second pass recovers first-order rounding errors. Any remaining ambiguity goes to an exact determinant on the stored coordinates using `BigInt`. This avoids alternately rejecting both diagonals of a nearly cocircular quadrilateral. See the [predicate references](https://github.com/countertype/triangulator#delaunay-edge-legalization)
+
 ### Rounding and pending crossings
 
 The computed coordinates of an intersection can fall slightly off either line. The sweep advances the start of each remaining edge piece in `UP`, while `TOP` and `LO` keep the original endpoints for line tests. This avoids using one rounded intersection to define the line for the next
@@ -217,6 +229,6 @@ Synchronous calls reuse module-level working memory. Let a call finish before en
 
 To trace a case, pause at the end of `push` and inspect `chains.subarray(rLo[r], rHi[r])` for the current region `r`. In the notch example, the two calls at vertex 5 show the split. For a shared corner, start in `point` instead. The same example on either side of the 128-vertex threshold exercises both implementations
 
-From the repository root, `npm test -w js` builds the standalone module at `js/dist/triangulator.js` and checks it against the source. `npm test` also compares JavaScript and TypeScript results under both fill rules. The [benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md) describe the timing and triangle quality measurements
+From the repository root, `npm test -w js` builds `js/dist/triangulator.js` and `js/dist/triangulator-cdt.js` and exercises both modules. `npm test` also compares JavaScript and TypeScript results under both fill rules. The [benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md) describe the timing and triangle quality measurements
 
 The [sources and acknowledgments](https://github.com/countertype/triangulator#sources) give the background to the sweep and to the treatment of self-intersections

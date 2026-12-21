@@ -1,7 +1,7 @@
 use crate::{Rule, Triangulator};
 use std::{sync::Mutex, thread};
 
-/// One independent polygon in a batch. Keep all contours of a polygon together
+/// A borrowed polygon. Keep all contours of a polygon together
 #[derive(Clone, Copy, Debug)]
 pub struct Polygon<'a> {
     /// Flat vertex coordinates, with x and y first
@@ -18,6 +18,19 @@ impl<'a> Polygon<'a> {
     /// A single contour with xy coordinates and nonzero fill
     pub fn new(data: &'a [f64]) -> Self {
         Self { data, hole_indices: &[], dim: 2, rule: Rule::NonZero }
+    }
+
+    /// Triangulate once. For repeated calls use [`Triangulator::triangulate_into`]
+    pub fn triangulate(self) -> Option<Mesh> {
+        let mut mesh = Mesh::default();
+        Triangulator::new().triangulate_into(self, &mut mesh).then_some(mesh)
+    }
+
+    /// Compute a constrained Delaunay mesh of the fill. For repeated calls
+    /// use [`Triangulator::cdt_into`]
+    pub fn cdt(self) -> Option<Mesh> {
+        let mut mesh = Mesh::default();
+        Triangulator::new().cdt_into(self, &mut mesh).then_some(mesh)
     }
 }
 
@@ -70,6 +83,18 @@ impl BatchTriangulator {
     /// Return one result per input in order. A failed polygon yields `None`
     /// and leaves the other results unaffected
     pub fn triangulate(&mut self, polygons: &[Polygon<'_>]) -> &[Option<Mesh>] {
+        self.run(polygons, Triangulator::triangulate_into)
+    }
+
+    /// Apply [`Triangulator::cdt_into`] to independent polygons in input order
+    pub fn cdt(&mut self, polygons: &[Polygon<'_>]) -> &[Option<Mesh>] {
+        self.run(polygons, Triangulator::cdt_into)
+    }
+
+    fn run<F>(&mut self, polygons: &[Polygon<'_>], method: F) -> &[Option<Mesh>]
+    where
+        F: Fn(&mut Triangulator, Polygon<'_>, &mut Mesh) -> bool + Sync,
+    {
         self.results.resize_with(polygons.len(), || None);
         let count = self.limit.min(polygons.len());
         if count == 0 {
@@ -80,7 +105,7 @@ impl BatchTriangulator {
         }
         let (caller, others) = self.workers[..count].split_first_mut().unwrap();
         if others.is_empty() {
-            process(caller, polygons, &mut self.results);
+            process(caller, polygons, &mut self.results, &method);
             return &self.results;
         }
 
@@ -90,7 +115,7 @@ impl BatchTriangulator {
         let run = |worker: &mut Triangulator| loop {
             let next = queue.lock().unwrap().next();
             let Some((inputs, outputs)) = next else { break };
-            process(worker, inputs, outputs);
+            process(worker, inputs, outputs, &method);
         };
         thread::scope(|scope| {
             for worker in others {
@@ -104,10 +129,15 @@ impl BatchTriangulator {
     }
 }
 
-fn process(worker: &mut Triangulator, polygons: &[Polygon<'_>], results: &mut [Option<Mesh>]) {
+fn process(
+    worker: &mut Triangulator,
+    polygons: &[Polygon<'_>],
+    results: &mut [Option<Mesh>],
+    method: &impl Fn(&mut Triangulator, Polygon<'_>, &mut Mesh) -> bool,
+) {
     for (p, slot) in polygons.iter().zip(results) {
         let mesh = slot.get_or_insert_with(Mesh::default);
-        if !worker.triangulate(p.data, p.hole_indices, p.dim, p.rule, &mut mesh.triangles, &mut mesh.added) {
+        if !method(worker, *p, mesh) {
             *slot = None;
         }
     }

@@ -1,3 +1,5 @@
+import cdt, {cdt as namedCdt} from 'triangulator-ts/cdt';
+import {checkCdt} from '../../fixtures/cdt.mjs';
 import assert from 'node:assert/strict';
 import {checkTopology} from '../../fixtures/topology.mjs';
 import test from 'node:test';
@@ -87,4 +89,9 @@ test('seeded contours agree with independent filled-area integration', () => {
     }
 });
 
-test('aligned holes share complete edges', () => checkTopology(triangulate))
+test('aligned holes share complete edges', () => checkTopology(triangulate));
+
+test('CDT preserves constraints and legalizes interior edges', () => {
+    assert.equal(cdt, namedCdt);
+    checkCdt(cdt);
+});

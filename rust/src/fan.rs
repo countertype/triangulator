@@ -53,6 +53,7 @@ impl Turns {
 }
 
 /// Append a triangulation of one ring with at least three vertices. A failed test leaves `out` intact
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>) -> bool {
     let n = data.len() / dim;
     let at = |i: usize| (data[i * dim], data[i * dim + 1]);
@@ -164,10 +165,16 @@ pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, agai
     true
 }
 
-/// Try one fan or two fans on a ring of 7–12 xy pairs
-pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
+// A WASM word holds the turn directions for up to 32 vertices. Using the
+// same routine across these sizes leaves both sweeps uncompiled on convex input
+pub(crate) const SHORT: std::ops::RangeInclusive<usize> =
+    if cfg!(target_arch = "wasm32") { 5..=32 } else { 7..=12 };
+
+/// Try a fan on packed xy pairs and consider a split for 7–12 vertices
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>, convex: &mut bool) -> bool {
     let n = data.len() / 2;
-    debug_assert!((7..=12).contains(&n));
+    debug_assert!(SHORT.contains(&n));
     let at = |i: usize| (data[2 * i], data[2 * i + 1]);
     let (mut a, mut b) = (at(n - 2), at(n - 1));
     let (mut bits, mut area) = (0usize, 0.);
@@ -188,17 +195,29 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
     // keep only turns against the winding of the ring
     bits = bits >> 1 | ((bits & 1) << (n - 1));
     if area < 0. {
-        bits ^= (1 << n) - 1;
+        bits ^= usize::MAX >> (usize::BITS as usize - n);
     }
     // At most four reflex vertices can participate in this split, one on
     // each open arc and two at the endpoints of the diagonal
     match bits.count_ones() {
-        0 => return finish(&at, n, 0, 0, area, out),
+        0 => {
+            // Consistent turns alone also admit stars. Only a verified fan
+            // can use the convex index pattern
+            *convex = finish(&at, n, 0, 0, area, out);
+            return *convex;
+        }
         1 => return finish(&at, n, bits.trailing_zeros() as usize, 1, area, out),
-        2..=4 => (),
+        2..=4 if (7..=12).contains(&n) => (),
         _ => return false,
     }
 
+    split(data, bits, area, out)
+}
+
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+fn split(data: &[f64], bits: usize, area: f64, out: &mut Vec<u32>) -> bool {
+    let n = data.len() / 2;
+    let at = |i: usize| (data[2 * i], data[2 * i + 1]);
     // Opposite vertices divide the ring as evenly as possible. With even
     // n the second half of the walk would repeat the same diagonals
     let sign = area.signum();

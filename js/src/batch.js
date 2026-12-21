@@ -85,7 +85,15 @@ export class BatchTriangulator {
         this.#limit = threads;
     }
 
-    async triangulate(polygons) {
+    triangulate(polygons) {
+        return this.#run(polygons, false);
+    }
+
+    cdt(polygons) {
+        return this.#run(polygons, true);
+    }
+
+    async #run(polygons, constrained) {
         if (this.#closed) throw new Error('Batch triangulator is closed');
         if (this.#busy) throw new Error('A batch is already running');
         this.#busy = true;
@@ -93,6 +101,7 @@ export class BatchTriangulator {
             const job = pack(polygons);
             const count = Math.min(this.#limit, polygons.length);
             if (!count) return results(job, []);
+            job.constrained = constrained;
             job.chunk = Math.min(128, Math.ceil(polygons.length / (count * 32)));
             while (this.#workers.length < count) {
                 // The worker always loads a file, even when the caller uses --input-type with stdin

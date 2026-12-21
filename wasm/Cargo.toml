@@ -8,11 +8,16 @@ license = "MIT"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# The benchmark builds a separate binary in target/peers
+bench-cdt = []
+
 [dependencies]
 triangulator = { path = "../rust" }
 
 [profile.release]
-opt-level = 3
+# Level 2 keeps the module smaller with similar measured throughput on V8
+opt-level = 2
 codegen-units = 1
 lto = true
 panic = "abort"

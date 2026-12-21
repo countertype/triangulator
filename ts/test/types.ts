@@ -21,6 +21,12 @@ triangulate(points, [], 2, 'odd');
 // @ts-expect-error Only numeric coordinates are accepted
 triangulate(['0', '1']);
 
+import cdt, {cdt as constrained} from 'triangulator-ts/cdt';
+const refined: Triangulation<typeof frozen> | null = cdt(frozen, null);
+const typed: Triangulation<Float32Array> | null = constrained(points, [], 2, rule);
+// @ts-expect-error Unknown fill rules are rejected
+cdt(points, [], 2, 'odd');
+
 import {BatchTriangulator, type Polygon, type Mesh} from 'triangulator-ts/batch';
 const batchInput: Polygon = {vertices: points, rule: 'evenodd'};
 const pool = new BatchTriangulator(2);
@@ -30,4 +36,5 @@ if (mesh) {
     const indices: Uint32Array = mesh.triangles;
     const vertices: Float64Array = mesh.vertices;
 }
+const refinedBatch = await pool.cdt([batchInput]);
 await pool.close();
