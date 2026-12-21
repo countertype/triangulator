@@ -39,9 +39,8 @@ import type {Adjacency, NumericArray} from './types.js';
 //
 // COST
 //
-// This sweep uses radix sort for packed integer keys and comparison
-// sort otherwise. Locating a start walks the active list, with hints on large inputs. Chain copies
-// and active-list walks can take quadratic time in the worst case
+// A split or merge relinks a constant number of nodes after cutting triangles.
+// Walking the active list can still take quadratic time in the worst case
 //
 // Not re-entrant: all working memory is at module level and reused between calls
 
@@ -62,22 +61,24 @@ let RIGHT = new Int32Array(size + 2);
 let REGION = new Int32Array(size + 2); // region the edge bounds
 let RSIDE = new Uint8Array(size + 2); // 1 if the edge is the right boundary of REGION, 0 if the left
 let ACTIVE = new Uint8Array(size + 2); // 1 while the edge is in the active list
-// Per region. The chain is chains[rLo..rHi), left to right, inside the slot chains[rBase..rEnd). rLast is
-// the index of the most recently added vertex, which a split connects to
-let rLo = new Int32Array(size + 2);
-let rHi = new Int32Array(size + 2);
-let rLast = new Int32Array(size + 2);
-let rBase = new Int32Array(size + 2);
-let rEnd = new Int32Array(size + 2);
+// Each region stores both ends of its chain and the most recent node.
+// After a merge the most recent node can be in the middle of the chain
+let firstNode = new Uint32Array(size + 2);
+let lastNode = new Uint32Array(size + 2);
+let pivot = new Uint32Array(size + 2);
+// A split adds a copy of the pivot and two endpoints. At a shared point
+// with k input vertices, the other intervals add at most k - 1 nodes.
+// Thus 3n slots suffice even if a later event invalidates the sweep
+let vertex = new Int32Array(3 * size);
+let prevNode = new Uint32Array(3 * size);
+let nextNode = new Uint32Array(3 * size);
 // Radix sort buffers: keys and vertex indices, and a second pair to sort into
 let KEY = new Uint32Array(size);
 let KEY2 = new Uint32Array(size);
 let IDX = new Int32Array(size);
 let IDX2 = new Int32Array(size);
-let chains = new Int32Array(4096);
 const COUNT = new Int32Array(1024); // digit histogram
-// Arena for all chains. Slots are handed out front to back and never reclaimed within a call
-let top = 0; // arena entries handed out
+let nodes = 0;
 let numRegions = 0;
 let links: Adjacency | null = null;
 // Search hints for `locate`: the bounding box is divided into `places` vertical strips, and hints[i] is
@@ -93,13 +94,6 @@ let filled = 0; // entries of `out` written so far
 // Second return values, to avoid allocating a pair
 let foundLeft = 0, foundRight = 0; // from `locate`
 
-function growChains() {
-    const more = new Int32Array(Math.max(2 * chains.length, top + 1024));
-    more.set(chains);
-    chains = more;
-    if (links) links.grow(more.length);
-}
-
 /** Reallocate the per-vertex, per-edge and per-region arrays for at least n vertices. Contents are not kept */
 function grow(n: number) {
     size = Math.max(2 * size, n);
@@ -108,7 +102,8 @@ function grow(n: number) {
     UP = new Int32Array(size + 2); LO = new Int32Array(size + 2); LEFT = new Int32Array(size + 2); RIGHT = new Int32Array(size + 2);
     REGION = new Int32Array(size + 2); RSIDE = new Uint8Array(size + 2);
     ACTIVE = new Uint8Array(size + 2);
-    rLo = new Int32Array(size + 2); rHi = new Int32Array(size + 2); rLast = new Int32Array(size + 2); rBase = new Int32Array(size + 2); rEnd = new Int32Array(size + 2);
+    firstNode = new Uint32Array(size + 2); lastNode = new Uint32Array(size + 2); pivot = new Uint32Array(size + 2);
+    vertex = new Int32Array(3 * size); prevNode = new Uint32Array(3 * size); nextNode = new Uint32Array(3 * size);
     KEY = new Uint32Array(size); KEY2 = new Uint32Array(size); IDX = new Int32Array(size); IDX2 = new Int32Array(size);
     initFences();
 }
@@ -171,35 +166,10 @@ function locate(v: number, leftFence: number) {
     return true;
 }
 
-/** Take `count` entries from the arena, growing it if needed, and return their start */
-function room(count: number) {
-    const base = top;
-    top += count;
-    if (top > chains.length) growChains();
-    return base;
-}
-
-/**
- * Move region r's chain to a new slot with room for `left` and `right` more entries at its ends, plus as
- * much again as its length, so that repeated growth is amortised
- */
-function growRegion(r: number, left: number, right: number) {
-    const lo = rLo[r], len = rHi[r] - lo, before = len + left + 8, after = len + right + 8;
-    const base = room(before + len + after);
-    chains.copyWithin(base + before, lo, lo + len);
-    if (links) links.copy(lo, base + before, len - 1);
-    rLast[r] += base + before - lo;
-    rLo[r] = base + before; rHi[r] = base + before + len;
-    rBase[r] = base; rEnd[r] = base + before + len + after;
-}
-
-/** Create a region with room on both sides of v */
 function newRegion(v: number) {
-    const r = numRegions++, base = room(16);
-    const start = base + 8;
-    chains[start] = v;
-    rLo[r] = rLast[r] = start; rHi[r] = start + 1;
-    rBase[r] = base; rEnd[r] = base + 16;
+    const r = numRegions++, k = nodes++;
+    firstNode[r] = lastNode[r] = pivot[r] = k;
+    vertex[k] = v;
     return r;
 }
 
@@ -209,14 +179,14 @@ function newRegion(v: number) {
  * later triangle cannot span a vertex used by its neighbor
  */
 function push(r: number, right: boolean, v: number, incoming?: number) {
-    if (right ? rHi[r] === rEnd[r] : rLo[r] === rBase[r]) growRegion(r, 1, 1);
-    const d = right ? 1 : -1, vx = X[v], vy = Y[v], lo = rLo[r], hi = rHi[r];
-    const o = out;
-    const prev = links ? -1 : filled - 2;
-    let e = right ? hi : lo - 1, end = filled;
-    for (let count = hi - lo; count >= 2; count--) {
-        const b = chains[e - d], a = chains[e - 2 * d];
-
+    const d = right ? 1 : -1, vx = X[v], vy = Y[v];
+    const lo = firstNode[r], hi = lastNode[r];
+    const far = right ? lo : hi, inward = right ? prevNode : nextNode;
+    const o = out, prev = links ? -1 : filled - 2;
+    let e = right ? hi : lo, end = filled;
+    // Stop at the opposite end. Links outside the chain may be stale
+    while (e !== far) {
+        const next = inward[e], b = vertex[e], a = vertex[next];
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
         if (!(t > 0)) break;
         // CDT defers flips until the chain no longer references these edges.
@@ -237,13 +207,19 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
         o[end++] = right ? a : v;
         o[end++] = mid;
         o[end++] = right ? v : a;
-        e -= d;
+        if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
+        e = next;
     }
     filled = end;
-    if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
-    chains[e] = v;
-    rLast[r] = e;
-    if (right) rHi[r] = e + 1; else rLo[r] = e;
+    const k = nodes++;
+    vertex[k] = v;
+    pivot[r] = k;
+    if (right) {
+        nextNode[e] = k; prevNode[k] = e; lastNode[r] = k;
+    } else {
+        prevNode[e] = k; nextNode[k] = e; firstNode[r] = k;
+    }
+    if (links) links.sides[right ? e : k] = incoming ?? -1;
 }
 
 /** Open a region at vertex v, bounded by edges el (left) and er (right) */
@@ -253,24 +229,19 @@ function open(el: number, er: number, v: number) {
     REGION[er] = r; RSIDE[er] = 1;
 }
 
-/**
- * Split region a at a point inside it where edges start. The diagonal goes to a's most recent vertex,
- * which the point can see. Region a keeps its chain up to that vertex and gains vLeft; a new region, on
- * the right, gets vRight followed by a copy of the chain from that vertex on. vLeft and vRight are
- * vertices at the splitting point (the same vertex unless the point is shared). Returns the new region
- */
+// Only the pivot belongs to both chains. The right chain takes the
+// entire suffix, including any CDT edge records, without moving it
 function split(a: number, vLeft: number, vRight: number) {
-    const hi = rHi[a], last = rLast[a], moved = hi - last;
-    const b = numRegions++, base = room(moved + 17);
-    const start = base + 8;
-    // The rows are disjoint and the suffix is usually only a few entries.
-    // Copy before pushing either end, since a push can replace the pivot
-    for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
-    rLo[b] = start + 1; rHi[b] = start + 1 + moved;
-    rBase[b] = base; rEnd[b] = base + moved + 17;
-    const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+    const last = pivot[a], hi = lastNode[a];
+    const b = newRegion(vertex[last]), first = firstNode[b];
+    if (last !== hi) {
+        const next = nextNode[last];
+        nextNode[first] = next; prevNode[next] = first; lastNode[b] = hi;
+        if (links) links.sides[first] = links.sides[last];
+    }
+    lastNode[a] = last;
+    const diagonal = links ? links.split() : -1;
     push(b, false, vRight, diagonal);
-    rHi[a] = last + 1;
     push(a, true, vLeft, diagonal);
     return b;
 }
@@ -278,23 +249,18 @@ function split(a: number, vLeft: number, vRight: number) {
 /** Close region a at vertex v. Returns false if v does not consume the whole chain */
 function close(a: number, v: number) {
     push(a, true, v);
-    return rHi[a] - rLo[a] === 2;
+    return nextNode[firstNode[a]] === lastNode[a];
 }
 
-/**
- * Merge region b into region a, its left neighbour, at a point where a ends in vertex va and b begins
- * with vb (the same vertex unless the point is shared). Both receive their vertex; then b's chain, minus
- * its first entry, is appended to a's
- */
+// Both pushes end at the same point. Keep the left copy as the pivot
+// and give it the edge that followed the right copy
 function merge(a: number, b: number, va: number, vb: number) {
     push(a, true, va);
     push(b, false, vb);
-    const from = rLo[b] + 1, moved = rHi[b] - from;
-    if (rHi[a] + moved > rEnd[a]) growRegion(a, 0, moved);
-    const hi = rHi[a];
-    for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
-    if (links) links.copy(from - 1, hi - 1, moved);
-    rHi[a] = hi + moved; rLast[a] = hi - 1;
+    const last = lastNode[a], first = firstNode[b], next = nextNode[first];
+    nextNode[last] = next; prevNode[next] = last;
+    if (links) links.sides[last] = links.sides[first];
+    lastNode[a] = lastNode[b];
 }
 
 // Bin by height without rounding the coordinates used for comparison. With roughly
@@ -567,9 +533,9 @@ export default function planar(data: NumericArray, holeIndices: NumericArray | n
     for (let i = 0; i < places; i++) hints[i] = left;
     hintMin = minX; hintScale = places / (maxX - minX + 1);
 
-    if (links) links.begin(n, chains.length);
+    if (links) links.begin(n, 3 * n);
     numRegions = 0;
-    top = 0;
+    nodes = 0;
     // n + 2 * holes - 2 triangles if no vertex is shared; `out` grows by itself if there are more
     const most = 3 * (n + 2 * numHoles - 2);
     while (zeros.length < most) zeros.push(0);

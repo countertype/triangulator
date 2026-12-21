@@ -144,7 +144,7 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
         out[filled++] = right ? v : a;
         e -= d;
     }
-    if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
+    if (links) links.cutRow(right ? hi : lo - 1, e, d, filled, incoming);
     chains[e] = v;
     rLast[r] = e;
     if (right) rHi[r] = e + 1; else rLo[r] = e;
@@ -171,7 +171,8 @@ function split(a: number, vLeft: number, vRight: number) {
     // Copy before pushing either end, since a push can replace the pivot
     for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
     rLo[b] = start + 1; rHi[b] = start + 1 + moved;
-    const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+    if (links) links.sides.copyWithin(start + 1, last, hi - 1);
+    const diagonal = links ? links.split() : -1;
     push(b, false, vRight, diagonal);
     rHi[a] = last + 1;
     push(a, true, vLeft, diagonal);
@@ -195,7 +196,7 @@ function merge(a: number, b: number, va: number, vb: number) {
     const from = rLo[b] + 1, moved = rHi[b] - from;
     const hi = rHi[a];
     for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
-    if (links) links.copy(from - 1, hi - 1, moved);
+    if (links) links.sides.copyWithin(hi - 1, from - 1, rHi[b] - 1);
     rHi[a] = hi + moved; rLast[a] = hi - 1;
 }
 

@@ -6,10 +6,11 @@ import {trianglesArea} from './areas.mjs';
 import {polygonArea} from '../benchmarks/sample.mjs';
 import jsCdt from 'triangulator/cdt';
 import tsCdt from 'triangulator-ts/cdt';
-import standaloneCdt from '../js/dist/triangulator-cdt.js';
+import standalone from '../single/triangulator.js';
+import standaloneCdt from '../single/triangulator-cdt.js';
 import js from '../js/src/index.js';
 import ts from '../ts/dist/index.js';
-import {randomCases, readCases, readTilesFixture, xy} from './index.mjs';
+import {randomCases, readCases, readTilesFixture, splitChain, xy} from './index.mjs';
 
 const tiles = readTilesFixture();
 const cases = readCases();
@@ -38,5 +39,25 @@ for (const rule of ['nonzero', 'evenodd']) {
             count++;
         }
         console.log(`${rule} ${name}: ${count} matching standard and CDT meshes`);
+    }
+}
+
+// Reflect the chain to exercise both ends and cross the fixed sweep limit
+for (const n of [25, 26, 320, 64]) {
+    for (const sign of [1, -1]) {
+        const {vertices, holes} = splitChain(n, sign);
+        for (const rule of ['nonzero', 'evenodd']) {
+            const label = `split chain n=${n} sign=${sign} ${rule}`;
+            for (const [run, typed, single] of [[js, ts, standalone], [jsCdt, tsCdt, standaloneCdt]]) {
+                const mesh = run(vertices, holes, 2, rule);
+                assert.equal(mesh.vertices, vertices, label);
+                assert.equal(mesh.triangles.length, 3 * (7 * n + 1), label);
+                assert.equal(trianglesArea(mesh), polygonArea({vertices, holes}), label);
+                checkTileEdges(vertices, holes, mesh.triangles, label);
+                if (run === jsCdt) checkLegal(mesh, label);
+                assert.deepEqual(typed(vertices, holes, 2, rule), mesh, label);
+                assert.deepEqual(single(vertices, holes, 2, rule), mesh, label);
+            }
+        }
     }
 }

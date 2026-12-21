@@ -240,7 +240,9 @@ In the notch example, vertex 5 comes third in sweep order. Both planar implement
 
 Up to 128 vertices across all contours, [`planar-fixed.js`](src/planar-fixed.js) inserts each vertex into sweep order as it reads the coordinates. A chain fits in a fixed row of byte-sized indices with room to grow at either end
 
-For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Chains occupy slices of a shared array and can move to larger slices as they grow
+For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Each chain is a doubly linked list stored in typed arrays
+
+Consider a long chain along one side of a row of holes. Every hole splits the region at the top and joins it again at the bottom. Copying the chain at each split would move the same vertices over and over. Instead, the split duplicates just the vertex where the diagonal begins. Each chain keeps one copy, and the nodes to the right stay in place. When the regions merge, one link joins the chains at their common endpoint
 
 In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The larger sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
 
@@ -248,7 +250,7 @@ For an edge oriented in sweep order, a negative result from `side` places the ed
 
 The crossing sweep can reuse the planar order if the vertex set is unchanged. Removing a repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices requires sorting the surviving indices again. Active edges occupy an array, while linked nodes let a split reconnect a chain at its most recent vertex
 
-The fan check takes linear time. Walking the active list or copying chains can take quadratic time in a planar sweep. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
+The fan check takes linear time. The larger planar sweep uses linear space for chains. Walking the active list can still take quadratic time. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
 
 ## Working with the implementation
 

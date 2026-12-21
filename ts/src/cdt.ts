@@ -41,7 +41,7 @@ function attach(tag: number, edge: number) {
 }
 
 const adjacency: Adjacency = {
-    // sides[k] faces the segment from chains[k] to chains[k+1]
+    // sides[k] faces the segment from node k to its right neighbor
     sides: new Int32Array(0),
     begin(n: number, slots: number) {
         if (slots > this.sides.length) this.sides = new Int32Array(slots);
@@ -50,32 +50,27 @@ const adjacency: Adjacency = {
         // A split can add three chain entries before a sweep declines
         reset(9 * n + 16);
     },
-    grow(slots: number) {
-        if (slots <= this.sides.length) return;
-        const more = new Int32Array(slots);
-        more.set(this.sides);
-        this.sides = more;
-    },
-    copy(from: number, to: number, length: number) {
-        this.sides.copyWithin(to, from, from + length);
-    },
-    split(from: number, to: number, length: number) {
-        this.copy(from, to, length);
-        pending[splits] = -1;
-        return -(splits++ + 2);
-    },
-    cut(start: number, end: number, step: number, filled: number, incoming = -1) {
-        // Every removed corner contributes one triangle in chain order.
-        // Pair its two sides and carry the diagonal into the next triangle
+    // In the fixed sweep the row still holds every removed corner.
+    // Pair the sides in one pass before the new vertex overwrites them
+    cutRow(start: number, end: number, step: number, filled: number, incoming = -1) {
         const right = step > 0;
         let edge = filled - 3 * (start - end) * step;
         for (let i = start; i !== end; i -= step) {
-            attach(this.sides[right ? i - 2 : i + 1], right ? edge : edge + 1);
-            attach(incoming, right ? edge + 1 : edge);
-            incoming = edge + 2;
+            incoming = this.cut(right ? i - 2 : i + 1, right, edge, incoming);
             edge += 3;
         }
         this.sides[right ? end - 1 : end] = incoming;
+    },
+    split() {
+        pending[splits] = -1;
+        return -(splits++ + 2);
+    },
+    // Each corner pairs two sides of a triangle. Its third side becomes
+    // the incoming diagonal for the next corner, or stays on the chain
+    cut(slot: number, right: boolean, edge: number, incoming = -1) {
+        attach(this.sides[slot], right ? edge : edge + 1);
+        attach(incoming, right ? edge + 1 : edge);
+        return edge + 2;
     }
 };
 

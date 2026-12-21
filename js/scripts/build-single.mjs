@@ -21,9 +21,9 @@ For small inputs each chain fits in a fixed row of byte-sized indices.
 If the active edges change order or the fill needs the full winding
 number, the crossing sweep takes over`);
 
-const planar = section('planar', 'planar', ['planarOrder'], `Larger inputs use the same sweep with growable chains. A nearby edge
-in each vertical strip gives the search a starting point. The side
-tests still determine which edges enclose a vertex`);
+const planar = section('planar', 'planar', ['planarOrder'], `Larger inputs link the nodes of each chain. A split duplicates only
+the pivot, so repeated splits around holes leave long chains in place.
+A nearby edge in each vertical strip gives the search a starting point`);
 
 const crossing = section('crossing', 'crossing', [], `When two edges become neighbors, the sweep checks for a crossing.
 The next event is the earliest queued crossing or input vertex.

@@ -1,6 +1,6 @@
 // node benchmarks/bench-paths.mjs [previous/js/src/index.js]
 import {pathToFileURL} from 'node:url';
-import {readTilesFixture} from '../fixtures/index.mjs';
+import {readTilesFixture, splitChain} from '../fixtures/index.mjs';
 import triangulate from '../js/src/index.js';
 
 const runs = [triangulate];
@@ -24,7 +24,10 @@ const groups = {
     'Figure eights 16–128': figures(16, 113, 3000),
     'Figure eights 129–368': figures(129, 240, 700),
     'Scaled tiles 129+': large.map(d => ({vertices: Array.from(d.vertices, x => x * 0.123), holes: d.holes})),
-    'Original tiles': tiles
+    'Original tiles': tiles,
+    'Long chain, 400 holes': [splitChain(400)],
+    'Long chain, 800 holes': [splitChain(800)],
+    'Long chain, 1600 holes': [splitChain(1600)]
 };
 
 function measure(set) {

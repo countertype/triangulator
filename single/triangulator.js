@@ -264,7 +264,7 @@ const {fixed, SIZE, fixedOrder} = (() => {
             out[filled++] = right ? v : a;
             e -= d;
         }
-        if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
+        if (links) links.cutRow(right ? hi : lo - 1, e, d, filled, incoming);
         chains[e] = v;
         rLast[r] = e;
         if (right) rHi[r] = e + 1; else rLo[r] = e;
@@ -282,7 +282,8 @@ const {fixed, SIZE, fixedOrder} = (() => {
         const start = base + SIZE;
         for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
         rLo[b] = start + 1; rHi[b] = start + 1 + moved;
-        const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+        if (links) links.sides.copyWithin(start + 1, last, hi - 1);
+        const diagonal = links ? links.split() : -1;
         push(b, false, vRight, diagonal);
         rHi[a] = last + 1;
         push(a, true, vLeft, diagonal);
@@ -300,7 +301,7 @@ const {fixed, SIZE, fixedOrder} = (() => {
         const from = rLo[b] + 1, moved = rHi[b] - from;
         const hi = rHi[a];
         for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
-        if (links) links.copy(from - 1, hi - 1, moved);
+        if (links) links.sides.copyWithin(hi - 1, from - 1, rHi[b] - 1);
         rHi[a] = hi + moved; rLast[a] = hi - 1;
     }
 
@@ -514,9 +515,9 @@ const {fixed, SIZE, fixedOrder} = (() => {
     return {fixed: planarFixed, SIZE, fixedOrder};
 })();
 
-// Larger inputs use the same sweep with growable chains. A nearby edge
-// in each vertical strip gives the search a starting point. The side
-// tests still determine which edges enclose a vertex
+// Larger inputs link the nodes of each chain. A split duplicates only
+// the pivot, so repeated splits around holes leave long chains in place.
+// A nearby edge in each vertical strip gives the search a starting point
 const {planar, planarOrder} = (() => {
     let size = 128; // vertex capacity of the arrays below
     let X = new Float64Array(size + 4);
@@ -531,18 +532,18 @@ const {planar, planarOrder} = (() => {
     let REGION = new Int32Array(size + 2); // region the edge bounds
     let RSIDE = new Uint8Array(size + 2); // 1 if the edge is the right boundary of REGION, 0 if the left
     let ACTIVE = new Uint8Array(size + 2); // 1 while the edge is in the active list
-    let rLo = new Int32Array(size + 2);
-    let rHi = new Int32Array(size + 2);
-    let rLast = new Int32Array(size + 2);
-    let rBase = new Int32Array(size + 2);
-    let rEnd = new Int32Array(size + 2);
+    let firstNode = new Uint32Array(size + 2);
+    let lastNode = new Uint32Array(size + 2);
+    let pivot = new Uint32Array(size + 2);
+    let vertex = new Int32Array(3 * size);
+    let prevNode = new Uint32Array(3 * size);
+    let nextNode = new Uint32Array(3 * size);
     let KEY = new Uint32Array(size);
     let KEY2 = new Uint32Array(size);
     let IDX = new Int32Array(size);
     let IDX2 = new Int32Array(size);
-    let chains = new Int32Array(4096);
     const COUNT = new Int32Array(1024); // digit histogram
-    let top = 0; // arena entries handed out
+    let nodes = 0;
     let numRegions = 0;
     let links = null;
     let hints = new Int32Array(64);
@@ -553,13 +554,6 @@ const {planar, planarOrder} = (() => {
     let filled = 0; // entries of `out` written so far
     let foundLeft = 0, foundRight = 0; // from `locate`
 
-    function growChains() {
-        const more = new Int32Array(Math.max(2 * chains.length, top + 1024));
-        more.set(chains);
-        chains = more;
-        if (links) links.grow(more.length);
-    }
-
     function grow(n) {
         size = Math.max(2 * size, n);
         X = new Float64Array(size + 4); Y = new Float64Array(size + 4);
@@ -567,7 +561,8 @@ const {planar, planarOrder} = (() => {
         UP = new Int32Array(size + 2); LO = new Int32Array(size + 2); LEFT = new Int32Array(size + 2); RIGHT = new Int32Array(size + 2);
         REGION = new Int32Array(size + 2); RSIDE = new Uint8Array(size + 2);
         ACTIVE = new Uint8Array(size + 2);
-        rLo = new Int32Array(size + 2); rHi = new Int32Array(size + 2); rLast = new Int32Array(size + 2); rBase = new Int32Array(size + 2); rEnd = new Int32Array(size + 2);
+        firstNode = new Uint32Array(size + 2); lastNode = new Uint32Array(size + 2); pivot = new Uint32Array(size + 2);
+        vertex = new Int32Array(3 * size); prevNode = new Uint32Array(3 * size); nextNode = new Uint32Array(3 * size);
         KEY = new Uint32Array(size); KEY2 = new Uint32Array(size); IDX = new Int32Array(size); IDX2 = new Int32Array(size);
         initFences();
     }
@@ -615,41 +610,21 @@ const {planar, planarOrder} = (() => {
         return true;
     }
 
-    function room(count) {
-        const base = top;
-        top += count;
-        if (top > chains.length) growChains();
-        return base;
-    }
-
-    function growRegion(r, left, right) {
-        const lo = rLo[r], len = rHi[r] - lo, before = len + left + 8, after = len + right + 8;
-        const base = room(before + len + after);
-        chains.copyWithin(base + before, lo, lo + len);
-        if (links) links.copy(lo, base + before, len - 1);
-        rLast[r] += base + before - lo;
-        rLo[r] = base + before; rHi[r] = base + before + len;
-        rBase[r] = base; rEnd[r] = base + before + len + after;
-    }
-
     function newRegion(v) {
-        const r = numRegions++, base = room(16);
-        const start = base + 8;
-        chains[start] = v;
-        rLo[r] = rLast[r] = start; rHi[r] = start + 1;
-        rBase[r] = base; rEnd[r] = base + 16;
+        const r = numRegions++, k = nodes++;
+        firstNode[r] = lastNode[r] = pivot[r] = k;
+        vertex[k] = v;
         return r;
     }
 
     function push(r, right, v, incoming) {
-        if (right ? rHi[r] === rEnd[r] : rLo[r] === rBase[r]) growRegion(r, 1, 1);
-        const d = right ? 1 : -1, vx = X[v], vy = Y[v], lo = rLo[r], hi = rHi[r];
-        const o = out;
-        const prev = links ? -1 : filled - 2;
-        let e = right ? hi : lo - 1, end = filled;
-        for (let count = hi - lo; count >= 2; count--) {
-            const b = chains[e - d], a = chains[e - 2 * d];
-
+        const d = right ? 1 : -1, vx = X[v], vy = Y[v];
+        const lo = firstNode[r], hi = lastNode[r];
+        const far = right ? lo : hi, inward = right ? prevNode : nextNode;
+        const o = out, prev = links ? -1 : filled - 2;
+        let e = right ? hi : lo, end = filled;
+        while (e !== far) {
+            const next = inward[e], b = vertex[e], a = vertex[next];
             const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
             if (!(t > 0)) break;
             let mid = b;
@@ -666,13 +641,19 @@ const {planar, planarOrder} = (() => {
             o[end++] = right ? a : v;
             o[end++] = mid;
             o[end++] = right ? v : a;
-            e -= d;
+            if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
+            e = next;
         }
         filled = end;
-        if (links) links.cut(right ? hi : lo - 1, e, d, filled, incoming);
-        chains[e] = v;
-        rLast[r] = e;
-        if (right) rHi[r] = e + 1; else rLo[r] = e;
+        const k = nodes++;
+        vertex[k] = v;
+        pivot[r] = k;
+        if (right) {
+            nextNode[e] = k; prevNode[k] = e; lastNode[r] = k;
+        } else {
+            prevNode[e] = k; nextNode[k] = e; firstNode[r] = k;
+        }
+        if (links) links.sides[right ? e : k] = incoming ?? -1;
     }
 
     function open(el, er, v) {
@@ -682,33 +663,32 @@ const {planar, planarOrder} = (() => {
     }
 
     function split(a, vLeft, vRight) {
-        const hi = rHi[a], last = rLast[a], moved = hi - last;
-        const b = numRegions++, base = room(moved + 17);
-        const start = base + 8;
-        for (let i = 0; i < moved; i++) chains[start + 1 + i] = chains[last + i];
-        rLo[b] = start + 1; rHi[b] = start + 1 + moved;
-        rBase[b] = base; rEnd[b] = base + moved + 17;
-        const diagonal = links ? links.split(last, start + 1, moved - 1) : -1;
+        const last = pivot[a], hi = lastNode[a];
+        const b = newRegion(vertex[last]), first = firstNode[b];
+        if (last !== hi) {
+            const next = nextNode[last];
+            nextNode[first] = next; prevNode[next] = first; lastNode[b] = hi;
+            if (links) links.sides[first] = links.sides[last];
+        }
+        lastNode[a] = last;
+        const diagonal = links ? links.split() : -1;
         push(b, false, vRight, diagonal);
-        rHi[a] = last + 1;
         push(a, true, vLeft, diagonal);
         return b;
     }
 
     function close(a, v) {
         push(a, true, v);
-        return rHi[a] - rLo[a] === 2;
+        return nextNode[firstNode[a]] === lastNode[a];
     }
 
     function merge(a, b, va, vb) {
         push(a, true, va);
         push(b, false, vb);
-        const from = rLo[b] + 1, moved = rHi[b] - from;
-        if (rHi[a] + moved > rEnd[a]) growRegion(a, 0, moved);
-        const hi = rHi[a];
-        for (let i = 0; i < moved; i++) chains[hi + i] = chains[from + i];
-        if (links) links.copy(from - 1, hi - 1, moved);
-        rHi[a] = hi + moved; rLast[a] = hi - 1;
+        const last = lastNode[a], first = firstNode[b], next = nextNode[first];
+        nextNode[last] = next; prevNode[next] = last;
+        if (links) links.sides[last] = links.sides[first];
+        lastNode[a] = lastNode[b];
     }
 
     function sortRows(n, minY, maxY) {
@@ -918,9 +898,9 @@ const {planar, planarOrder} = (() => {
         for (let i = 0; i < places; i++) hints[i] = left;
         hintMin = minX; hintScale = places / (maxX - minX + 1);
 
-        if (links) links.begin(n, chains.length);
+        if (links) links.begin(n, 3 * n);
         numRegions = 0;
-        top = 0;
+        nodes = 0;
         const most = 3 * (n + 2 * numHoles - 2);
         while (zeros.length < most) zeros.push(0);
         out = zeros.slice(0, most);
