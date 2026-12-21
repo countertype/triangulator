@@ -216,7 +216,9 @@ The circle through vertices 0, 1 and 2 has center `(3, 1)` and squared radius 10
 
 Replacing one diagonal with the other is an *edge flip*. The four outer edges stay in place, so the two triangles cover exactly the same region. If all four vertices lie on the circle, either diagonal is legal
 
-The larger planar sweep makes this choice locally when a new triangle and the last triangle from the preceding push form a convex quadrilateral. Other edges may never come up for consideration
+For inputs above 128 vertices, the general planar sweep remembers the last triangle emitted in each region. When a vertex cuts several corners from a chain, only the final triangle leaves a diagonal on that chain. Its middle index in the output identifies the opposite vertex. Triangles emitted in other regions leave this record intact
+
+If the saved triangle shares the segment being cut, the sweep checks that the quadrilateral is convex and applies the in-circle test. A later triangle in the same region can replace the record before its neighbor appears, so some diagonals never get tested. The records reuse the space that held the sorting keys
 
 ### Constrained Delaunay triangulation
 

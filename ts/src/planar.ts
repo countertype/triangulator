@@ -481,6 +481,9 @@ function locate(v: number, leftFence: number) {
 function newRegion(v: number) {
     const r = numRegions++, k = nodes++;
     firstNode[r] = lastNode[r] = pivot[r] = k;
+    // Each region can open only at a starting edge. After sorting, KEY
+    // has room for one pending triangle per region. Zero means none
+    KEY[r] = 0;
     vertex[k] = v;
     return r;
 }
@@ -494,27 +497,27 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
     const d = right ? 1 : -1, vx = X[v], vy = Y[v];
     const lo = firstNode[r], hi = lastNode[r];
     const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-    const o = out, prev = refine ? filled - 2 : -1;
+    const o = out, prev = KEY[r];
     let e = right ? hi : lo, end = filled;
     // Stop at the opposite end. Links outside the chain may be stale
     while (e !== far) {
         const next = inward[e], b = vertex[e], a = vertex[next];
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
         if (!(t > 0)) break;
-        // CDT defers flips until the chain no longer references these edges.
-        // Otherwise test p-v if the preceding triangle shares a-b
-        // The signed areas u and w must both be positive to keep the quad convex
+        // A different region may have emitted triangles in the meantime.
+        // Check that our saved triangle still borders this chain segment
         let mid = b;
-        if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+        if (prev && o[prev - d] === a && o[prev + d] === b) {
             const p = o[prev];
             const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
             const dx = X[p] - vx, dy = Y[p] - vy;
             const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
-            // In-circle test translated to v. Keep the original diagonal on a tie
-            if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
-                o[prev - d] = v;
-                mid = p;
-            }
+            // Keep a-b on a tie or if either replacement would fold over.
+            // A single mask selects both output indices for the same diagonal
+            const inside = (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t;
+            const mask = -(+(u > 0) & +(w > 0) & +inside);
+            o[prev - d] = (v & mask) | (a & ~mask);
+            mid = (p & mask) | (b & ~mask);
         }
         o[end++] = right ? a : v;
         o[end++] = mid;
@@ -522,6 +525,9 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
         if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
         e = next;
     }
+    // Only the last cut can leave a new diagonal on the chain.
+    // CDT records its own adjacency and legalizes after the sweep
+    if (refine && end !== filled) KEY[r] = end - 2;
     filled = end;
     const k = nodes++;
     vertex[k] = v;

@@ -1,6 +1,6 @@
 # Benchmarks
 
-The latest runs use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
+The library comparisons use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
 
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
@@ -169,6 +169,17 @@ The [native Skia comparison](skia.md) measures CPU triangulation with and withou
 ## Triangle quality
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows cover quadrilaterals and polygons with at least 129 vertices. The last row includes all sizes
+
+### Remembering a diagonal per region
+
+The [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
+
+| Stored triangle | Mean minimum angle | Below 1° | Below 5° |
+|---|---:|---:|---:|
+| Last in the sweep | 17.07° | 6.44% | 24.82% |
+| Last in each region | 19.39° | 4.45% | 19.25% |
+
+With even-odd fill, the same 1,247 polygons took 52.24 ms before the change and 53.17 ms after it. The full fixture took 111.89 ms and 113.51 ms respectively. These are medians of five Node 25.5.0 process medians on an Apple M2 Max. Each process alternated the two versions over four warmups and nine timed passes
 
 ## Command line
 

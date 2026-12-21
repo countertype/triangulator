@@ -368,6 +368,7 @@ const {planar, planarOrder, prepareOrder} = (() => {
     function newRegion(v) {
         const r = numRegions++, k = nodes++;
         firstNode[r] = lastNode[r] = pivot[r] = k;
+        KEY[r] = 0;
         vertex[k] = v;
         return r;
     }
@@ -376,22 +377,22 @@ const {planar, planarOrder, prepareOrder} = (() => {
         const d = right ? 1 : -1, vx = X[v], vy = Y[v];
         const lo = firstNode[r], hi = lastNode[r];
         const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-        const o = out, prev = refine ? filled - 2 : -1;
+        const o = out, prev = KEY[r];
         let e = right ? hi : lo, end = filled;
         while (e !== far) {
             const next = inward[e], b = vertex[e], a = vertex[next];
             const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
             if (!(t > 0)) break;
             let mid = b;
-            if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+            if (prev && o[prev - d] === a && o[prev + d] === b) {
                 const p = o[prev];
                 const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
                 const dx = X[p] - vx, dy = Y[p] - vy;
                 const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
-                if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
-                    o[prev - d] = v;
-                    mid = p;
-                }
+                const inside = (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t;
+                const mask = -(+(u > 0) & +(w > 0) & +inside);
+                o[prev - d] = (v & mask) | (a & ~mask);
+                mid = (p & mask) | (b & ~mask);
             }
             o[end++] = right ? a : v;
             o[end++] = mid;
@@ -399,6 +400,7 @@ const {planar, planarOrder, prepareOrder} = (() => {
             if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
             e = next;
         }
+        if (refine && end !== filled) KEY[r] = end - 2;
         filled = end;
         const k = nodes++;
         vertex[k] = v;

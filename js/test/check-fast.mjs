@@ -167,6 +167,29 @@ for (const rule of ['evenodd', 'nonzero']) {
     console.log(rule, {checked, acceptedRandom: accepted});
 }
 
+// The sweep opens every diamond before closing any of them. A long
+// diagonal must still find its neighbor after other regions emit triangles
+for (const scale of [1, 0.125]) {
+    const vertices = [], holes = [];
+    for (let i = 0; i < 33; i++) {
+        if (i) holes.push(4 * i);
+        const x = i * 50;
+        vertices.push(x, 0, x + 20, 4, x, 12, x - 20, 8);
+    }
+    const data = vertices.map(x => x * scale);
+    for (const fn of [fast, standalone]) {
+        const mesh = fn(data, holes);
+        assert.equal(mesh.vertices, data);
+        assert.equal(mesh.triangles.length, 33 * 6);
+        assert.equal(trianglesArea(mesh), 33 * 240 * scale * scale);
+        for (let i = 0; i < mesh.triangles.length; i += 3) {
+            const triangle = mesh.triangles.slice(i, i + 3);
+            const first = triangle[0] & ~3;
+            assert.ok(triangle.includes(first) && triangle.includes(first + 2));
+        }
+    }
+}
+
 // Alternate capacities, coordinate types and winding rules in one process.
 // Two rectangles meeting at a corner exercise the shared-point path
 for (const n of [128, 129, 257, 127, 1025, 129, 128]) {
