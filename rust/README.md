@@ -17,7 +17,7 @@ assert!(added.is_empty());
 
 ## API
 
-The following examples use the current source. The `Polygon` methods and constrained Delaunay triangulation are unreleased
+Version 0.0.6 adds the `Polygon` methods and constrained Delaunay triangulation
 
 | Use | Triangulation | Constrained Delaunay |
 |---|---|---|
@@ -125,7 +125,7 @@ Both refinement rows use earcut’s refiner. i_triangle runs with prepared input
 
 ### Native CDT
 
-The unreleased Rust implementation and five comparison paths processed the same 117,005 map polygons. Times are milliseconds for the complete set on an Apple M2 Max with rustc 1.92.0. The table uses the median of three runs. Each run rotates method order over four warmups and nine timed passes and reports the median
+triangulator 0.0.6 and five comparison paths processed the same 117,005 map polygons. Times are milliseconds for the complete set on an Apple M2 Max with rustc 1.92.0. The table uses the median of three runs. Each run rotates method order over four warmups and nine timed passes and reports the median
 
 | Method | Milliseconds |
 |---|---:|

@@ -116,7 +116,7 @@ The extra npm packages and Rust dependencies are confined to the comparison tool
 
 ## Library selection and versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The triangulator packages were built from source with the unreleased CDT changes. The two WASM CDT profiles are benchmark builds
+The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The comparison uses triangulator 0.0.6 for JavaScript, TypeScript and Rust and triangulator-wasm 0.0.3 for standard WebAssembly triangulation. The two WASM CDT profiles are benchmark builds
 
 The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
 

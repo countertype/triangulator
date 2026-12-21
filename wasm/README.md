@@ -82,14 +82,14 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes in bytes for the current source build with rustc 1.92.0 and default gzip compression. Each standalone ES module includes the loader and its binary, so only one file is needed
+Sizes in bytes for version 0.0.3 with rustc 1.92.0 and default gzip compression. Each standalone ES module includes the loader and its binary, so only one file is needed
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 106,533 | 40,444 |
-| `triangulator.compact.wasm` | 86,987 | 33,542 |
-| `triangulator.js` | 146,705 | 56,388 |
-| `triangulator.compact.js` | 120,645 | 46,921 |
+| `triangulator.wasm` | 106,533 | 40,446 |
+| `triangulator.compact.wasm` | 86,987 | 33,539 |
+| `triangulator.js` | 146,705 | 56,392 |
+| `triangulator.compact.js` | 120,645 | 46,889 |
 
 ## Speed
 

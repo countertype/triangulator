@@ -1,18 +1,20 @@
 # Changelog
 
-## Unreleased · WebAssembly
+## JavaScript, TypeScript and Rust 0.0.6 · WebAssembly 0.0.3
+
+### WebAssembly
 
 - For verified convex rings of 5–8 packed xy pairs, the loader returns a fresh array with the known index pattern and skips the copy from WebAssembly memory
 - The loader uses native base64 decoding where available and reserves space for one short ring at initialization
 - Packed rings of 5–32 vertices share a fan test so V8 can defer compiling the sweeps on convex input
 
-## Unreleased · JavaScript and TypeScript
+### JavaScript and TypeScript
 
 - `triangulator/cdt` and `triangulator-ts/cdt` compute constrained Delaunay meshes. Both use the same inputs, fill rules and output format as ordinary triangulation
 - Node worker pools accept `pool.cdt(jobs)`. The standalone JS build also produces `triangulator-cdt.js`
 - The crossing sweep distinguishes nearly coincident edges that diverge from a shared point
 
-## Unreleased · Rust
+### Rust
 
 - `Polygon::cdt`, `Triangulator::cdt_into` and `BatchTriangulator::cdt` compute a constrained Delaunay triangulation of the filled region under either fill rule
 - `Polygon::triangulate` and `Triangulator::triangulate_into` use the same `Mesh` output for ordinary triangulation
