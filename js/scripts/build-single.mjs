@@ -1,80 +1,102 @@
-// Build two self-contained ES modules. Each sweep has its own scope in
-// the output, followed by the entry point that selects the sweep
-//
-//     node scripts/build-single.mjs
-//
-// The output is generated. Edit the sources and rebuild; do not edit it by hand
-import fs from 'fs';
+// Build self-contained ES modules from the same sources as the JS package
+import fs from 'node:fs';
 
 const here = new URL('../', import.meta.url);
-const src = new URL('src/', here);
-const read = name => fs.readFileSync(new URL(name, src), 'utf8').trimEnd();
+const read = file => fs.readFileSync(new URL(file, here), 'utf8').replaceAll('\r\n', '\n').trimEnd();
+const {version} = JSON.parse(read('package.json'));
+const license = read('LICENSE');
 
-// file, the name its default export gets in the output, and its other exports that index.js uses
-const modules = [
-    ['fan.js', 'fan', []],
-    ['planar-fixed.js', 'fixed', ['SIZE', 'fixedOrder']],
-    ['planar.js', 'planar', ['planarOrder']],
-    ['crossing.js', 'crossing', []]
-];
-const sectionOf = Object.fromEntries(modules.map(([file, name]) => [file, name]));
+// Each sweep keeps its own scratch space. The short introductions replace
+// the longer notes in the sources, which cover some of the same ground
+const fan = section('fan', 'fan', [], `A single contour can admit a fan, or two fans separated by a diagonal.
+Equal turn signs alone would also admit a star. Checking the order of
+the rays from each fan center rules out triangles that fold back`);
 
-function section([file, name, others]) {
-    let source = read(file);
-    const local = /^export default function (\w+)/m.exec(source)[1];
-    source = source.replace(/^export default function/m, 'function').replace(/^export const/gm, 'const');
-    if (/^(import|export)\b/m.test(source)) throw new Error(`${file}: an import or export this script does not handle`);
-    // the other files are sections here, so refer to them by section name
-    source = source.replace(/\b[\w-]+\.js\b/g, f => (sectionOf[f] ? '`' + sectionOf[f] + '`' : f));
-    const body = source.split('\n').map(line => (line ? '    ' + line : line)).join('\n');
-    const returned = [local === name ? name : `${name}: ${local}`, ...others].join(', ');
-    return `const {${[name, ...others].join(', ')}} = (() => {\n${body}\n\n    return {${returned}};\n})();\n`;
+const fixed = section('planar-fixed', 'fixed', ['SIZE', 'fixedOrder'], `The planar sweep visits vertices in (y, x) order. Each filled interval
+on the scanline has a chain of unfinished edges above it. A new vertex
+can cut several triangles from one end of the chain. Collinear vertices
+stay on the chain so neighboring triangles share complete edges
+
+For small inputs each chain fits in a fixed row of byte-sized indices.
+If the active edges change order or the fill needs the full winding
+number, the crossing sweep takes over`);
+
+const planar = section('planar', 'planar', ['planarOrder'], `Larger inputs use the same sweep with growable chains. A nearby edge
+in each vertical strip gives the search a starting point. The side
+tests still determine which edges enclose a vertex`);
+
+const crossing = section('crossing', 'crossing', [], `When two edges become neighbors, the sweep checks for a crossing.
+The next event is the earliest queued crossing or input vertex.
+Edges meeting at one point share a vertex. A change in fill across
+an edge makes it part of the boundary
+
+An intersection can round slightly off its line. Each edge piece keeps
+the original endpoints for later orientation tests`);
+
+// Keep inline notes beside the data they describe. Only the public entry
+// points need API documentation in a standalone file
+function implementation(source) {
+    return source
+        .replace(/^[ \t]*\/\/.*\n/gm, '')
+        .replace(/^[ \t]*\/\*\*[^\n]*?\*\/[ \t]*\n/gm, '')
+        .replace(/^[ \t]*\/\*\*\n(?:[ \t]*\*.*\n)*?[ \t]*\*\/\n/gm, '')
+        .replace(/\/\*\* @type .*?\*\/ /g, '')
+        .replace(/\n{3,}/g, '\n\n').trim();
 }
 
-const header = `// Polygon triangulation by sweep line, in one file
-// MIT License. Copyright (c) 2026 Countertype LLC.
-//
-//     import triangulate from './triangulator.js';
-//     const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 8, 8, 8, 8, 2], [4]);
-//
-// triangulate(data, holeIndices, dim = 2, rule = 'nonzero') takes a flat array of coordinates and the
-// vertex indices at which each contour after the first starts. The contours may touch, overlap or cross;
-// \`rule\` ('nonzero' or 'evenodd') decides what is inside where they do. New intersections can add vertices, so
-// the triangles index \`vertices\` in the result: the input's vertices, followed by any that were added.
-// Returns null for fewer than three vertices or a coordinate that is not a finite number. Calls share
-// working memory, so one must finish before the next starts
-//
-// The dispatcher tries fan, then either fixed or planar by size, then crossing:
-//
-//   fan        a single contour with one or two verified fans
-//   fixed      contours that may share vertices but do not cross or overlap, up to 128 vertices
-//   planar     the same, any size
-//   crossing   anything; the only one that adds vertices
-//
-// Generated by scripts/build-single.mjs from fan.js, planar-fixed.js, planar.js, crossing.js and index.js
-`;
+function comments(text) {
+    return text.split('\n').map(line => line ? '// ' + line : '//').join('\n');
+}
 
-// the dispatcher: index.js without its imports and without the benchmark-only export
-let index = read('index.js').replace(/^import .*\n/gm, '');
-const baseline = index.indexOf('/**\n * Benchmark baseline');
-if (baseline >= 0) index = index.slice(0, baseline);
+function section(file, name, others, introduction) {
+    const source = implementation(read('src/' + file + '.js'));
+    const local = /^export default function (\w+)/m.exec(source)[1];
+    const body = source.replace(/^export default function/m, 'function').replace(/^export const/gm, 'const');
+    if (/^(import|export)\b/m.test(body)) throw Error('Unexpected module syntax in ' + file);
+    const returned = [local === name ? name : `${name}: ${local}`, ...others].join(', ');
+    return `${comments(introduction)}
+const {${[name, ...others].join(', ')}} = (() => {
+${body.replace(/^(?=.)/gm, '    ')}
 
-const output = [header, ...modules.map(section), index.trim() + '\n'].join('\n');
-fs.mkdirSync(new URL('dist/', here), {recursive: true});
-fs.writeFileSync(new URL('dist/triangulator.js', here), output);
-console.log(`dist/triangulator.js: ${output.split('\n').length - 1} lines, ${output.length} bytes`);
+    return {${returned}};
+})();`;
+}
 
-// Both entry points share the same sweeps. Only CDT needs the adjacency
-// buffers and the exact predicates, and it has its own small-ring test
-const cdt = read('cdt.js').replace(/^import .*\n/gm, '');
-const cdtHeader = `// Constrained Delaunay triangulation of the filled region
-// MIT License. Copyright (c) 2026 Countertype LLC.
+function build(file, entry, name, title, sections, note) {
+    const source = read('src/' + entry + '.js').replace(/^import .*\n/gm, '');
+    const declaration = source.indexOf('export function ' + name + '(');
+    const start = source.lastIndexOf('/**', declaration);
+    const end = 'export default ' + name + ';';
+    const stop = source.indexOf(end);
+    if (start < 0 || declaration < start || stop < declaration) throw Error('Missing public entry point in ' + entry);
+    const helpers = implementation(source.slice(0, start)).replace(/^export function adaptive/m, 'function adaptive');
+    const output = [
+        `// triangulator ${version} · ${title}
+// https://github.com/countertype/triangulator
+// Generated from js/src by js/scripts/build-single.mjs
 //
-//     import cdt from './triangulator-cdt.js';
-//     const mesh = cdt([0, 0, 4, 4, 0, 4, 4, 0]);
+//     import ${name} from './${file}';
+//     const mesh = ${name}([0, 0, 4, 4, 0, 4, 4, 0]);
 //
-// Generated by scripts/build-single.mjs from the planar and crossing sweeps and cdt.js
-`;
-const constrained = [cdtHeader, ...modules.slice(1).map(section), cdt.trim() + '\n'].join('\n');
-fs.writeFileSync(new URL('dist/triangulator-cdt.js', here), constrained);
-console.log(`dist/triangulator-cdt.js: ${constrained.length} bytes`);
+// The two diagonals meet at (2, 2). Both triangles refer to vertex 4
+// in mesh.vertices, just beyond the four input vertices`,
+        ...sections,
+        comments(note) + '\n' + helpers,
+        source.slice(start, stop + end.length),
+        '/*!\n' + license + '\n*/\n'
+    ].join('\n\n');
+    for (const dir of process.argv.includes('--update') ? ['dist/', '../single/'] : ['dist/']) {
+        fs.mkdirSync(new URL(dir, here), {recursive: true});
+        fs.writeFileSync(new URL(dir + file, here), output);
+    }
+    console.log(`${file}: ${output.split('\n').length - 1} lines, ${Buffer.byteLength(output)} bytes`);
+}
+
+build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, fixed, planar, crossing],
+    'The total vertex count determines which planar sweep to try');
+
+build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [fixed, planar, crossing],
+    `The edges bounding the fill are fixed. Each interior edge links two
+triangles. Flipping their diagonal changes the opposite vertices of
+only the four surrounding edges, so only those need another check.
+Near a tie the in-circle test can fall back to exact arithmetic`);

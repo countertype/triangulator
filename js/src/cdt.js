@@ -327,14 +327,20 @@ function directFan(v, dim, n) {
 }
 
 /**
- * Constrained Delaunay triangulation of the filled region. Indices refer
- * to the returned vertices, including any intersections added by the sweep
+ * Compute a constrained Delaunay triangulation of the filled region.
+ * Edges along its boundary remain fixed during edge flips
  *
- * @param {ArrayLike<number>} data flat coordinates, x and y first
- * @param {ArrayLike<number> | null} [holeIndices] first vertex of each additional contour
- * @param {number} [dim=2] coordinates per vertex
- * @param {'nonzero' | 'evenodd'} [rule='nonzero'] fill rule
- * @returns {{triangles: number[], vertices: ArrayLike<number>} | null} null on failure
+ * Each triple in `triangles` indexes `vertices`. If a crossing needs a new
+ * point, `vertices` is a Float64Array containing the input followed by the
+ * new points, with zeros beyond x and y. Otherwise it is the input itself
+ *
+ * Calls share working memory. Let each call finish before starting another
+ *
+ * @param {ArrayLike<number>} data Flat coordinates with finite x and y first
+ * @param {ArrayLike<number> | null} [holeIndices] Starting vertex index of each additional contour
+ * @param {number} [dim=2] Number of coordinates per vertex
+ * @param {'nonzero' | 'evenodd'} [rule='nonzero'] Fill rule for overlapping contours
+ * @returns {{triangles: number[], vertices: ArrayLike<number>} | null} The mesh, or null on failure
  */
 export function cdt(data, holeIndices, dim = 2, rule = 'nonzero') {
     const n = data.length / dim;
