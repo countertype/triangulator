@@ -1,5 +1,14 @@
-// Both packages use the same Node adapter. Its relative import selects the local implementation
+// The worker adapter is shared JavaScript, so tsc has no implementation
+// from which to emit its declaration. Both packages use the same one
 import {copyFileSync} from 'node:fs';
-for (const file of ['batch.js', 'batch-worker.js', 'batch.d.ts']) {
-    copyFileSync(new URL('../../js/src/' + file, import.meta.url), new URL('../dist/' + file, import.meta.url));
+
+const typesOnly = process.argv.includes('--types-only');
+const out = new URL(typesOnly ? '../../js/dist/types/' : '../dist/', import.meta.url);
+copyFileSync(new URL('../src/batch.d.ts', import.meta.url), new URL('batch.d.ts', out));
+
+if (!typesOnly) {
+    // Relative imports in the adapter select the compiled TypeScript implementation
+    for (const file of ['batch.js', 'batch-worker.js']) {
+        copyFileSync(new URL('../../js/src/' + file, import.meta.url), new URL(file, out));
+    }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · JavaScript
+
+- The JavaScript package includes TypeScript declarations for `triangulator` and `triangulator/cdt` alongside the existing `triangulator/batch` declarations
+
 ## JavaScript, TypeScript and Rust 0.0.6 · WebAssembly 0.0.3
 
 ### WebAssembly

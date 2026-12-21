@@ -1,8 +1,10 @@
+import type {FillRule, NumericArray} from './types.js';
+
 export interface Polygon {
-    vertices: ArrayLike<number>;
-    holes?: ArrayLike<number> | null;
+    vertices: NumericArray;
+    holes?: NumericArray | null;
     dim?: number;
-    rule?: 'nonzero' | 'evenodd';
+    rule?: FillRule;
 }
 
 export interface Mesh {
