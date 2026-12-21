@@ -61,3 +61,26 @@ for (const n of [25, 26, 320, 64]) {
         }
     }
 }
+
+// A short contour, consecutive duplicates and a repeated closing vertex
+// leave gaps in sweep order. The intersection must still follow every input
+// vertex, including those that no longer participate in the sweep
+for (const n of [128, 129, 257, 64]) {
+    const vertices = [-4, -4, -4, -4, 4, 4, -4, 4, 4, -4, -4, -4];
+    const holes = [];
+    while (vertices.length < 2 * n) {
+        holes.push(vertices.length / 2);
+        vertices.push(0, 0);
+    }
+    for (const rule of ['nonzero', 'evenodd']) {
+        for (const [run, typed, single] of [[js, ts, standalone], [jsCdt, tsCdt, standaloneCdt]]) {
+            const mesh = run(vertices, holes, 2, rule);
+            assert.deepEqual([...mesh.vertices], [...vertices, 0, 0]);
+            assert.equal(mesh.triangles.length, 6);
+            assert.equal(mesh.triangles.filter(i => i === n).length, 2);
+            assert.equal(trianglesArea(mesh), 32);
+            assert.deepEqual(typed(vertices, holes, 2, rule), mesh);
+            assert.deepEqual(single(vertices, holes, 2, rule), mesh);
+        }
+    }
+}

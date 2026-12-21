@@ -186,8 +186,8 @@ const {fan} = (() => {
 // stay on the chain so neighboring triangles share complete edges
 //
 // For small inputs each chain fits in a fixed row of byte-sized indices.
-// If the active edges change order or the fill needs the full winding
-// number, the crossing sweep takes over
+// If several vertices coincide, the next sweep takes their sorted order
+// and handles all edges at each point together
 const {fixed, SIZE, fixedOrder} = (() => {
     const SIZE = 128;
     const STRIDE = 4 * SIZE + 4;
@@ -195,7 +195,6 @@ const {fixed, SIZE, fixedOrder} = (() => {
     const Y = new Float64Array(SIZE + 4);
     const SORTY = new Float64Array(SIZE); // Y[ORDER[i]] without a second dependent load
     const ORDER = new Int32Array(SIZE); // vertices in sweep order
-    const SAME = new Uint8Array(SIZE); // SAME[k] = 1 if ORDER[k + 1] has the same coordinates as ORDER[k]
     const RANK = new Int32Array(SIZE); // inverse of ORDER
     const EVENTS = new Int32Array(SIZE);
     const UP = new Int32Array(SIZE + 2); // first endpoint in sweep order
@@ -216,8 +215,6 @@ const {fixed, SIZE, fixedOrder} = (() => {
     let out = zeros; // triangles of the current call
     let filled = 0; // entries of `out` written so far
     let foundLeft = 0, foundRight = 0; // from `locate`
-    const ends = [];
-    const starts = [];
 
     function initFences() {
         X[SIZE] = X[SIZE + 1] = -Number.MAX_VALUE;
@@ -305,97 +302,8 @@ const {fixed, SIZE, fixedOrder} = (() => {
         rHi[a] = hi + moved; rLast[a] = hi - 1;
     }
 
-    function endsHere(e, from, to, leftFence) {
-        if (e >= leftFence) return false;
-        const k = RANK[LO[e]];
-        return k >= from && k < to;
-    }
-
     function sameDirection(a, b) {
         return (UP[a] === a) === (UP[b] === b);
-    }
-
-    function point(from, to, leftFence, nonzero) {
-        const v0 = EVENTS[from] & 255;
-        ends.length = 0;
-        starts.length = 0;
-        for (let k = from; k < to; k++) {
-            const event = EVENTS[k], v = event & 255;
-            for (let i = 0; i < 2; i++) {
-                const e = i ? v : (event >>> 8) & 255, other = UP[e] === v ? LO[e] : UP[e];
-                if (RANK[other] >= from && RANK[other] < to) return false;
-                if (LO[e] === v) ends.push(e); else starts.push(e);
-            }
-        }
-        let l, r;
-        const m = ends.length, t = starts.length;
-        if (m > 0) {
-            let first = ends[0];
-            while (endsHere(LEFT[first], from, to, leftFence)) first = LEFT[first];
-            l = LEFT[first];
-            ends.length = 0;
-            let e = first;
-            while (endsHere(e, from, to, leftFence)) { ends.push(e); e = RIGHT[e]; }
-            r = e;
-            if (ends.length !== m || !(side(l, v0) < 0 && side(r, v0) > 0)) return false;
-            for (let i = 0; i + 1 < m; i++) if (!(side(ends[i], UP[ends[i + 1]]) < 0)) return false;
-        } else {
-            if (!locate(v0, leftFence)) return false;
-            l = foundLeft; r = foundRight;
-        }
-        for (let i = 1; i < t; i++) {
-            const s = starts[i], q = LO[s];
-            let j = i;
-            while (j > 0) {
-                const c = side(starts[j - 1], q);
-                if (c < 0) break;
-                if (!(c > 0)) return false;
-                starts[j] = starts[j - 1];
-                j--;
-            }
-            starts[j] = s;
-        }
-        const insideLeft = RSIDE[l] === 0;
-        if (m > 0) {
-            for (let i = 0; i < m; i++) if ((RSIDE[ends[i]] === 1) !== (insideLeft !== ((i & 1) === 1))) return false;
-            for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], links ? v0 : LO[ends[i]])) return false;
-            const a = REGION[ends[0]], b = REGION[ends[m - 1]], insideRight = RSIDE[ends[m - 1]] === 0;
-            if (t === 0) {
-                if (insideLeft) {
-                    merge(a, b, links ? v0 : LO[ends[0]], links ? v0 : LO[ends[m - 1]]);
-                    REGION[r] = a;
-                }
-            } else {
-                if (insideLeft) {
-                    push(a, true, links ? v0 : UP[starts[0]]);
-                    REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
-                }
-                if (insideRight) {
-                    push(b, false, links ? v0 : UP[starts[t - 1]]);
-                    REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
-                }
-            }
-        } else if (insideLeft) {
-            const a = REGION[l], b = split(a, links ? v0 : UP[starts[0]], links ? v0 : UP[starts[t - 1]]);
-            REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
-            REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
-            REGION[r] = b;
-        }
-        let before = l, inside = insideLeft;
-        for (let j = 0; j < t; j++) {
-            const s = starts[j];
-            if (j + 1 < t) {
-                if (!inside) open(s, starts[j + 1], links ? v0 : UP[s]);
-                else if (nonzero && sameDirection(before, s)) return false;
-            }
-            LEFT[s] = before;
-            RIGHT[before] = s;
-            before = s;
-            inside = !inside;
-        }
-        RIGHT[before] = r;
-        LEFT[r] = before;
-        return true;
     }
 
     const fixedOrder = () => ORDER;
@@ -424,13 +332,8 @@ const {fixed, SIZE, fixedOrder} = (() => {
             }
             SORTY[i + 1] = y; ORDER[i + 1] = v;
         }
+        if (shared) return planar(data, holeIndices, dim, nonzero, adjacency, ORDER);
         for (let k = 0; k < n; k++) RANK[ORDER[k]] = k;
-        if (shared) {
-            for (let k = 0; k < n; k++) {
-                const v = ORDER[k], u = ORDER[k + 1];
-                SAME[k] = k + 1 < n && X[u] === X[v] && Y[u] === Y[v] ? 1 : 0;
-            }
-        }
 
         for (let h = 0, first = 0; h <= numHoles; h++) {
             const end = h < numHoles ? holeIndices[h] : n; // the contour is vertices first..end-1
@@ -456,16 +359,8 @@ const {fixed, SIZE, fixedOrder} = (() => {
         out = zeros.slice(0, most);
         filled = 0;
 
-        for (let k = 0; k < n;) {
-            if (shared && SAME[k] === 1) {
-                let end = k + 1;
-                while (SAME[end] === 1) end++;
-                end++;
-                if (!point(k, end, left, nonzero)) return null;
-                k = end;
-                continue;
-            }
-            const event = EVENTS[k++], v = event & 255, p = (event >>> 8) & 255;
+        for (let k = 0; k < n; k++) {
+            const event = EVENTS[k], v = event & 255, p = (event >>> 8) & 255;
             const kind = event >>> 16;
             if (kind === 0) {
                 if (!locate(v, left)) return null;
@@ -515,10 +410,10 @@ const {fixed, SIZE, fixedOrder} = (() => {
     return {fixed: planarFixed, SIZE, fixedOrder};
 })();
 
-// Larger inputs link the nodes of each chain. A split duplicates only
+// The general planar sweep links the nodes of each chain. A split duplicates only
 // the pivot, so repeated splits around holes leave long chains in place.
 // A nearby edge in each vertical strip gives the search a starting point
-const {planar, planarOrder} = (() => {
+const {planar, planarOrder, prepareOrder} = (() => {
     let size = 128; // vertex capacity of the arrays below
     let X = new Float64Array(size + 4);
     let Y = new Float64Array(size + 4);
@@ -546,6 +441,7 @@ const {planar, planarOrder} = (() => {
     let nodes = 0;
     let numRegions = 0;
     let links = null;
+    let refine = false;
     let hints = new Int32Array(64);
     let places = 1, hintMin = 0, hintScale = 0; // strip of x is floor((x - hintMin) * hintScale)
     const zeros = [];
@@ -621,7 +517,7 @@ const {planar, planarOrder} = (() => {
         const d = right ? 1 : -1, vx = X[v], vy = Y[v];
         const lo = firstNode[r], hi = lastNode[r];
         const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-        const o = out, prev = links ? -1 : filled - 2;
+        const o = out, prev = refine ? filled - 2 : -1;
         let e = right ? hi : lo, end = filled;
         while (e !== far) {
             const next = inward[e], b = vertex[e], a = vertex[next];
@@ -753,11 +649,15 @@ const {planar, planarOrder} = (() => {
             }
         } else {
             sortRows(n, minY, maxY);
-            for (let k = 0; k < n; k++) {
-                const v = ORDER[k], u = ORDER[k + 1];
-                RANK[v] = k;
-                if (k + 1 < n && X[u] === X[v] && Y[u] === Y[v]) ORDER[k] = v | 0x80000000;
-            }
+            rankOrder(ORDER, n);
+        }
+    }
+
+    function rankOrder(order, n) {
+        for (let k = 0; k < n; k++) {
+            const v = order[k], u = order[k + 1];
+            RANK[v] = k;
+            ORDER[k] = k + 1 < n && X[u] === X[v] && Y[u] === Y[v] ? v | 0x80000000 : v;
         }
     }
 
@@ -855,13 +755,7 @@ const {planar, planarOrder} = (() => {
         return true;
     }
 
-    const planarOrder = () => ORDER;
-
-    function planar(data, holeIndices, dim, nonzero, adjacency = null) {
-        links = adjacency;
-        const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
-        if (!(n >= 3) || n !== (n | 0)) return null;
-        if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
+    function prepareOrder(data, dim, n, order = null) {
         if (n > size) grow(n);
 
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -876,7 +770,25 @@ const {planar, planarOrder} = (() => {
             if (y > maxY) maxY = y;
             if (!Number.isInteger(x) || !Number.isInteger(y)) whole = false;
         }
-        sort(n, minX, minY, maxX, maxY, whole);
+        if (order) rankOrder(order, n);
+        else sort(n, minX, minY, maxX, maxY, whole);
+        places = Math.max(1, Math.sqrt(n) / 2 | 0);
+        if (places > hints.length) hints = new Int32Array(2 * places);
+        for (let i = 0; i < places; i++) hints[i] = size;
+        hintMin = minX; hintScale = places / (maxX - minX + 1);
+        return ORDER;
+    }
+
+    const planarOrder = () => ORDER;
+
+    function planar(data, holeIndices, dim, nonzero, adjacency = null, order = null) {
+        links = adjacency;
+        refine = !order && !adjacency;
+        const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
+        if (!(n >= 3) || n !== (n | 0)) return null;
+        if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
+        if (!prepareOrder(data, dim, n, order)) return null;
+
         for (let h = 0, first = 0; h <= numHoles; h++) {
             const end = h < numHoles ? holeIndices[h] : n; // the contour is vertices first..end-1
             if (!(end <= n && end >= first + 3)) return null;
@@ -893,11 +805,6 @@ const {planar, planarOrder} = (() => {
         }
         const left = size, right = size + 1;
         LEFT[right] = left; RIGHT[left] = right;
-        places = Math.max(1, Math.sqrt(n) / 2 | 0);
-        if (places > hints.length) hints = new Int32Array(2 * places);
-        for (let i = 0; i < places; i++) hints[i] = left;
-        hintMin = minX; hintScale = places / (maxX - minX + 1);
-
         if (links) links.begin(n, 3 * n);
         numRegions = 0;
         nodes = 0;
@@ -968,7 +875,7 @@ const {planar, planarOrder} = (() => {
         return out;
     }
 
-    return {planar, planarOrder};
+    return {planar, planarOrder, prepareOrder};
 })();
 
 // When two edges become neighbors, the sweep checks for a crossing.
@@ -989,11 +896,8 @@ const {crossing} = (() => {
     let TOP; // original upper vertex, used with LO for line tests
     let SPLIT; // last split of each edge in this sweep
     let ORDER; // input vertices in sweep order
-    let ORDER2; // sort buffer, then the inverse of ORDER
+    let RANK; // inverse of ORDER
     let POS; // per edge: its index in `act` when it was last placed
-    let K0; // radix sort keys, and a second buffer to sort into
-    let K1;
-    const counts = new Int32Array(256); // radix sort digit histogram
     let act; // active edge list, left to right
     let WIND; // per edge: +1 if it runs downwards along its contour, -1 if upwards
     let windOf; // per active edge: winding number of the interval to its right
@@ -1033,8 +937,7 @@ const {crossing} = (() => {
         VE0 = new Int32Array(size); VE1 = new Int32Array(size);
         UP = new Int32Array(size); LO = new Int32Array(size); TOP = new Int32Array(size);
         SPLIT = new Float64Array(size);
-        ORDER = new Int32Array(size); ORDER2 = new Int32Array(size); POS = new Int32Array(size);
-        K0 = new Uint32Array(size); K1 = new Uint32Array(size);
+        ORDER = new Int32Array(size); RANK = new Int32Array(size); POS = new Int32Array(size);
         WIND = new Int8Array(size);
         act = new Int32Array(size + 4); windOf = new Int32Array(size); regionOf = new Int32Array(size);
         regLeft = new Int32Array(size); regRight = new Int32Array(size); regLast = new Int32Array(size);
@@ -1239,87 +1142,18 @@ const {crossing} = (() => {
         else for (let i = end - 1; i >= from; i--) { const e = act[i]; act[i + by] = e; POS[e] = i + by; }
     }
 
-    function sortOrder(m) {
-        const RUN = 16;
-        for (let s = 0; s < m; s += RUN) {
-            const e = s + RUN < m ? s + RUN : m;
-            for (let i = s + 1; i < e; i++) {
-                const v = ORDER[i], x = X[v], y = Y[v];
-                let j = i - 1;
-                while (j >= s) {
-                    const u = ORDER[j];
-                    if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
-                    ORDER[j + 1] = u;
-                    j--;
-                }
-                ORDER[j + 1] = v;
+    function sortSmall(m) {
+        for (let i = 1; i < m; i++) {
+            const v = ORDER[i], x = X[v], y = Y[v];
+            let j = i - 1;
+            while (j >= 0) {
+                const u = ORDER[j];
+                if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
+                ORDER[j + 1] = u;
+                j--;
             }
+            ORDER[j + 1] = v;
         }
-        let a = ORDER, b = ORDER2;
-        for (let w = RUN; w < m; w *= 2) {
-            for (let s = 0; s < m; s += 2 * w) {
-                const mid = s + w < m ? s + w : m, e = s + 2 * w < m ? s + 2 * w : m;
-                let i = s, j = mid, o = s;
-                while (i < mid && j < e) {
-                    const u = a[i], v = a[j];
-                    if (Y[v] < Y[u] || (Y[v] === Y[u] && X[v] < X[u])) { b[o++] = v; j++; } else { b[o++] = u; i++; }
-                }
-                while (i < mid) b[o++] = a[i++];
-                while (j < e) b[o++] = a[j++];
-            }
-            const t = a; a = b; b = t;
-        }
-        if (a !== ORDER) for (let i = 0; i < m; i++) ORDER[i] = a[i];
-    }
-
-    function sortOrderInts(m, minX, minY, w, size) {
-        for (let k = 0; k < m; k++) { const v = ORDER[k]; K0[k] = (Y[v] - minY) * w + (X[v] - minX); }
-        if (m <= 48) {
-            for (let k = 1; k < m; k++) {
-                const key = K0[k], v = ORDER[k];
-                let j = k - 1;
-                while (j >= 0 && K0[j] > key) { K0[j + 1] = K0[j]; ORDER[j + 1] = ORDER[j]; j--; }
-                K0[j + 1] = key; ORDER[j + 1] = v;
-            }
-            return;
-        }
-        const bits = 32 - Math.clz32(size - 1);
-        let ka = K0, kb = K1, oa = ORDER, ob = ORDER2;
-        for (let shift = 0; shift < bits; shift += 8) {
-            counts.fill(0);
-            for (let k = 0; k < m; k++) counts[(ka[k] >>> shift) & 255]++;
-            for (let d = 0, sum = 0; d < 256; d++) { const c = counts[d]; counts[d] = sum; sum += c; }
-            for (let k = 0; k < m; k++) { const key = ka[k], at = counts[(key >>> shift) & 255]++; kb[at] = key; ob[at] = oa[k]; }
-            const tk = ka; ka = kb; kb = tk;
-            const to = oa; oa = ob; ob = to;
-        }
-        if (oa !== ORDER) for (let k = 0; k < m; k++) ORDER[k] = oa[k];
-    }
-
-    function sortVertices(m) {
-        if (m <= 48) {
-            for (let i = 1; i < m; i++) {
-                const v = ORDER[i], x = X[v], y = Y[v];
-                let j = i - 1;
-                while (j >= 0) {
-                    const u = ORDER[j];
-                    if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
-                    ORDER[j + 1] = u;
-                    j--;
-                }
-                ORDER[j + 1] = v;
-            }
-            return;
-        }
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, ints = true;
-        for (let k = 0; k < m; k++) {
-            const v = ORDER[k], x = X[v], y = Y[v];
-            if (x < minX) minX = x; if (x > maxX) maxX = x;
-            if (y < minY) minY = y; if (y > maxY) maxY = y;
-            if ((x | 0) !== x || (y | 0) !== y) ints = false;
-        }
-        const boxWidth = maxX - minX + 1, boxSize = (maxY - minY + 1) * boxWidth;
-        if (ints && boxSize <= 4294967296) sortOrderInts(m, minX, minY, boxWidth, boxSize); else sortOrder(m);
     }
 
     function inside(wind) {
@@ -1572,11 +1406,24 @@ const {crossing} = (() => {
             }
         }
         if (m === 0) return {triangles: [], vertices: data};
-        if (order && m === n && m <= order.length) {
-            for (let i = 0; i < m; i++) ORDER[i] = order[i] & 0x7fffffff;
-        } else sortVertices(m);
+        const rank = RANK;
+        if (!order || order.length < n) {
+            order = m <= 48 ? null : prepareOrder(data, dim, n);
+            if (m > 48 && !order) return null;
+        }
+        if (!order) {
+            sortSmall(m);
+        } else if (m === n) {
+            for (let i = 0; i < n; i++) ORDER[i] = order[i] & 0x7fffffff;
+        } else {
+            rank.fill(0, 0, n);
+            for (let i = 0; i < m; i++) rank[ORDER[i]] = 1;
+            for (let i = 0, k = 0; i < n; i++) {
+                const v = order[i] & 0x7fffffff;
+                if (rank[v]) ORDER[k++] = v;
+            }
+        }
 
-        const rank = ORDER2;
         for (let k = 0; k < m; k++) rank[ORDER[k]] = k;
         for (let k = 0; k < m; k++) {
             const i = ORDER[k], j = LO[i];

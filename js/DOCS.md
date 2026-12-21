@@ -147,7 +147,7 @@ The two planar implementations follow the same event rules. At an ordinary verte
 | 1 | 1 | Replace the incoming edge and extend the chain on that side |
 | 2 | 0 | Close the region between the edges, or merge the regions on either side of a gap |
 
-Where a hole touches its outer contour, several vertices can occupy the same point. The function `point` handles them as one event, gathering the contiguous run of ending edges and ordering the starting edges by direction before updating the regions between them
+Where a hole touches its outer contour, several vertices can occupy the same point. The general sweep’s [`point` function](src/planar.js) handles them as one event, gathering the contiguous run of ending edges and ordering the starting edges by direction before updating the regions between them
 
 Two conditions keep the planar sweep valid
 
@@ -238,19 +238,21 @@ For integer coordinates spanning at most 4,096 units per axis, the determinant t
 
 In the notch example, vertex 5 comes third in sweep order. Both planar implementations record this as `ORDER[2] = 5` and `RANK[5] = 2`, leaving the caller’s coordinates in contour order. The larger sweep also uses the high bit of `ORDER` to mark a coincident successor
 
-Up to 128 vertices across all contours, [`planar-fixed.js`](src/planar-fixed.js) inserts each vertex into sweep order as it reads the coordinates. A chain fits in a fixed row of byte-sized indices with room to grow at either end
+Up to 128 vertices across all contours, [`planar-fixed.js`](src/planar-fixed.js) inserts each vertex into sweep order as it reads the coordinates. If the vertices are distinct, each event fits in one word and each chain fits in a fixed row of byte-sized indices. If any vertices coincide, the fixed sweep passes the order it just computed to the general planar sweep
 
 For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Each chain is a doubly linked list stored in typed arrays
 
 Consider a long chain along one side of a row of holes. Every hole splits the region at the top and joins it again at the bottom. Copying the chain at each split would move the same vertices over and over. Instead, the split duplicates just the vertex where the diagonal begins. Each chain keeps one copy, and the nodes to the right stay in place. When the regions merge, one link joins the chains at their common endpoint
 
-In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The larger sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
+In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The general sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
 
 For an edge oriented in sweep order, a negative result from `side` places the edge to the left of the vertex and a positive result places it to the right. This locates the vertex between two edges without computing either edge’s x coordinate on the scanline
 
-The crossing sweep can reuse the planar order if the vertex set is unchanged. Removing a repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices requires sorting the surviving indices again. Active edges occupy an array, while linked nodes let a split reconnect a chain at its most recent vertex
+The crossing sweep inherits the planar order. A repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices can leave gaps in that order. The sweep marks the surviving indices in its rank array, reads them back in sweep order and then fills in their new ranks
 
-The fan check takes linear time. The larger planar sweep uses linear space for chains. Walking the active list can still take quadratic time. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
+For example, if the notch outline ends with another copy of vertex 0, the two copies come first in sweep order. Dropping the second copy leaves the same order as in the [original example](#a-polygon-with-a-notch)
+
+The fan check takes linear time. The general planar sweep uses linear space for chains. Walking the active list can still take quadratic time. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
 
 ## Working with the implementation
 

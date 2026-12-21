@@ -18,10 +18,10 @@ can cut several triangles from one end of the chain. Collinear vertices
 stay on the chain so neighboring triangles share complete edges
 
 For small inputs each chain fits in a fixed row of byte-sized indices.
-If the active edges change order or the fill needs the full winding
-number, the crossing sweep takes over`);
+If several vertices coincide, the next sweep takes their sorted order
+and handles all edges at each point together`);
 
-const planar = section('planar', 'planar', ['planarOrder'], `Larger inputs link the nodes of each chain. A split duplicates only
+const planar = section('planar', 'planar', ['planarOrder', 'prepareOrder'], `The general planar sweep links the nodes of each chain. A split duplicates only
 the pivot, so repeated splits around holes leave long chains in place.
 A nearby edge in each vertical strip gives the search a starting point`);
 
@@ -49,9 +49,10 @@ function comments(text) {
 }
 
 function section(file, name, others, introduction) {
-    const source = implementation(read('src/' + file + '.js'));
+    // The planar section supplies both imports inside the standalone module
+    const source = implementation(read('src/' + file + '.js').replace(/^import (?:planar|\{prepareOrder\}) from '\.\/planar\.js';\n/m, ''));
     const local = /^export default function (\w+)/m.exec(source)[1];
-    const body = source.replace(/^export default function/m, 'function').replace(/^export const/gm, 'const');
+    const body = source.replace(/^export default function/m, 'function').replace(/^export (const|function) /gm, '$1 ');
     if (/^(import|export)\b/m.test(body)) throw Error('Unexpected module syntax in ' + file);
     const returned = [local === name ? name : `${name}: ${local}`, ...others].join(', ');
     return `${comments(introduction)}

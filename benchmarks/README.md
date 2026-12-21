@@ -58,7 +58,9 @@ The first tile batch took 205.98 ms including pool startup. The random contours 
 
 ## Sweep order
 
-Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. Three additional cases double the number of holes along a collinear boundary, starting with 400 holes. They measure the cost of splitting and rejoining the same long chain. The figure eights have one crossing and exercise the transition from the planar sweep to the crossing sweep
+Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The rows of touching squares exercise coincident vertices on both sides of the fixed sweep limit. The closed figure eights repeat the first point at the end, so the crossing sweep must drop that point while preserving the order of the others
+
+Three additional cases double the number of holes along a collinear boundary, starting with 400 holes. They measure the cost of splitting and rejoining the same long chain
 
 Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
 

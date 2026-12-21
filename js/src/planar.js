@@ -80,6 +80,7 @@ const COUNT = new Int32Array(1024); // digit histogram
 let nodes = 0;
 let numRegions = 0;
 let links = null;
+let refine = false;
 // Search hints for `locate`: the bounding box is divided into `places` vertical strips, and hints[i] is
 // an edge that was active the last time an event fell in strip i
 let hints = new Int32Array(64);
@@ -183,7 +184,7 @@ function push(r, right, v, incoming) {
     const d = right ? 1 : -1, vx = X[v], vy = Y[v];
     const lo = firstNode[r], hi = lastNode[r];
     const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-    const o = out, prev = links ? -1 : filled - 2;
+    const o = out, prev = refine ? filled - 2 : -1;
     let e = right ? hi : lo, end = filled;
     // Stop at the opposite end. Links outside the chain may be stale
     while (e !== far) {
@@ -341,11 +342,17 @@ function sort(n, minX, minY, maxX, maxY, whole) {
         }
     } else {
         sortRows(n, minY, maxY);
-        for (let k = 0; k < n; k++) {
-            const v = ORDER[k], u = ORDER[k + 1];
-            RANK[v] = k;
-            if (k + 1 < n && X[u] === X[v] && Y[u] === Y[v]) ORDER[k] = v | 0x80000000;
-        }
+        rankOrder(ORDER, n);
+    }
+}
+
+// The high bit groups consecutive vertices at the same point. The caller
+// may pass ORDER itself because the comparison only looks one vertex ahead
+function rankOrder(order, n) {
+    for (let k = 0; k < n; k++) {
+        const v = order[k], u = order[k + 1];
+        RANK[v] = k;
+        ORDER[k] = k + 1 < n && X[u] === X[v] && Y[u] === Y[v] ? v | 0x80000000 : v;
     }
 }
 
@@ -480,22 +487,9 @@ function point(from, to, leftFence, nonzero) {
     return true;
 }
 
-// Borrowed by the crossing sweep immediately after a decline
-export const planarOrder = () => ORDER;
-
-/**
- * @param {ArrayLike<number>} data flat vertex coordinates
- * @param {ArrayLike<number> | null | undefined} holeIndices vertex index at which each contour after the first starts
- * @param {number} dim number of coordinates per vertex
- * @param {boolean} nonzero use the nonzero fill rule (otherwise even-odd)
- * @returns {number[] | null} triangle vertex indices, or null if the input crosses or overlaps itself,
- *     has fewer than 3 vertices in a contour, or has a coordinate that is not a finite number
- */
-export default function planar(data, holeIndices, dim, nonzero, adjacency = null) {
-    links = adjacency;
-    const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
-    if (!(n >= 3) || n !== (n | 0)) return null;
-    if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
+// Shared with direct calls to the crossing sweep. The returned order
+// remains valid until the next planar pass
+export function prepareOrder(data, dim, n, order = null) {
     if (n > size) grow(n);
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -510,7 +504,38 @@ export default function planar(data, holeIndices, dim, nonzero, adjacency = null
         if (y > maxY) maxY = y;
         if (!Number.isInteger(x) || !Number.isInteger(y)) whole = false;
     }
-    sort(n, minX, minY, maxX, maxY, whole);
+    if (order) rankOrder(order, n);
+    else sort(n, minX, minY, maxX, maxY, whole);
+    // Hint strips are only worthwhile when the active list can be long
+    places = Math.max(1, Math.sqrt(n) / 2 | 0);
+    if (places > hints.length) hints = new Int32Array(2 * places);
+    for (let i = 0; i < places; i++) hints[i] = size;
+    hintMin = minX; hintScale = places / (maxX - minX + 1);
+    return ORDER;
+}
+
+// Borrowed by the crossing sweep immediately after a decline
+export const planarOrder = () => ORDER;
+
+/**
+ * @param {ArrayLike<number>} data flat vertex coordinates
+ * @param {ArrayLike<number> | null | undefined} holeIndices vertex index at which each contour after the first starts
+ * @param {number} dim number of coordinates per vertex
+ * @param {boolean} nonzero use the nonzero fill rule (otherwise even-odd)
+ * @param {object | null} [adjacency] Optional CDT edge records
+ * @param {Int32Array | null} [order] Stable vertex order from the fixed sweep
+ * @returns {number[] | null} triangle vertex indices, or null if the input crosses or overlaps itself,
+ *     has fewer than 3 vertices in a contour, or has a coordinate that is not a finite number
+ */
+export default function planar(data, holeIndices, dim, nonzero, adjacency = null, order = null) {
+    links = adjacency;
+    // Preserve the small sweep's diagonals on a handoff. CDT legalizes separately
+    refine = !order && !adjacency;
+    const n = data.length / dim, numHoles = holeIndices ? holeIndices.length : 0;
+    if (!(n >= 3) || n !== (n | 0)) return null;
+    if (n > 0x40000000) return null; // EVENT reserves two bits for the incident edges
+    if (!prepareOrder(data, dim, n, order)) return null;
+
     // Build the edges contour by contour, oriented by sweep order. A contour of fewer than 3 vertices is declined
     for (let h = 0, first = 0; h <= numHoles; h++) {
         const end = h < numHoles ? holeIndices[h] : n; // the contour is vertices first..end-1
@@ -528,12 +553,6 @@ export default function planar(data, holeIndices, dim, nonzero, adjacency = null
     }
     const left = size, right = size + 1;
     LEFT[right] = left; RIGHT[left] = right;
-    // Hint strips are only worthwhile when the active list can be long
-    places = Math.max(1, Math.sqrt(n) / 2 | 0);
-    if (places > hints.length) hints = new Int32Array(2 * places);
-    for (let i = 0; i < places; i++) hints[i] = left;
-    hintMin = minX; hintScale = places / (maxX - minX + 1);
-
     if (links) links.begin(n, 3 * n);
     numRegions = 0;
     nodes = 0;

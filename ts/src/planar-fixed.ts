@@ -1,48 +1,13 @@
 import type {Adjacency, NumericArray} from './types.js';
-// Sweep-line triangulation of a polygon with holes, of up to SIZE vertices, whose contours do not cross or overlap.
-// Contours may share vertices: a hole touching the outer contour at a corner, a contour that returns to a point it
-// has already visited. Returns null for any other input, so that crossing.js can take it. No vertex is
-// ever added, so the result indexes the input
+import planar from './planar.js';
+
+// Small contours with distinct vertices have exactly two incident edges
+// at each event. Pack both edges and their directions into one word.
+// If coordinates coincide, the general planar sweep can use the order
+// established here and handle all incident edges together
 //
-// ALGORITHM
-//
-// Vertices are processed in (y, x) order. The active edge list holds the edges that cross the sweep line,
-// left to right, as a doubly linked list (LEFT, RIGHT). Two sentinel edges, one on each side of the
-// bounding box, are always active, so every vertex has a neighbour on both sides
-//
-// Intervals between consecutive active edges alternate between outside and inside. Each inside interval
-// is a region. A region carries a chain: the vertices on its boundary above the sweep line that are not
-// yet triangulated, left to right. The chain keeps straight and reflex corners as seen from below, so whenever a new vertex
-// makes a convex corner at an end of the chain, that corner is cut off as a triangle (`push`)
-//
-// Each vertex is one event, classified by its two edges:
-//
-//   regular  one ends, one begins     the new edge replaces the old; the vertex joins one chain
-//   start    both begin               a region opens (vertex is outside) or splits (vertex is inside)
-//   end      both finish              a region closes, or its two neighbours merge
-//
-// Several vertices at the same coordinates are one event, handled by `point`
-//
-// SIMPLICITY CHECK
-//
-// The sweep is only valid if no two edges cross or overlap, and it verifies that as it goes. Two edges
-// that cross are adjacent in the active list just before the crossing, and stay adjacent until one of
-// them ends; the vertex where that one ends is then on the wrong side of the other. So it is enough to
-// require, at every event, that the vertex lies strictly between the active edges on either side of it,
-// and that edges meeting at a vertex do not overlap. Any violation returns null
-//
-// FILL RULE
-//
-// While parity and nonzero agree, each outside interval has winding zero. A filled interval's
-// winding is therefore just the direction of its left boundary (+1 or -1). When a new edge closes
-// that interval, its direction must cancel the first. Otherwise the full sweep takes over
-//
-// COST
-//
-// Insertion sorting, scanning the active list and copying chains can each take
-// quadratic time. The dispatcher bounds all three by limiting the input size
-//
-// Not re-entrant: all working memory is at module level and reused between calls
+// The event rules and winding check are described in planar.js. Fixed
+// rows bound the cost of copying chains and let both ends grow in place
 
 // Each chain entry stores a vertex index in one byte. SIZE must stay at or below 256
 export const SIZE = 128;
@@ -56,7 +21,6 @@ const X = new Float64Array(SIZE + 4);
 const Y = new Float64Array(SIZE + 4);
 const SORTY = new Float64Array(SIZE); // Y[ORDER[i]] without a second dependent load
 const ORDER = new Int32Array(SIZE); // vertices in sweep order
-const SAME = new Uint8Array(SIZE); // SAME[k] = 1 if ORDER[k + 1] has the same coordinates as ORDER[k]
 const RANK = new Int32Array(SIZE); // inverse of ORDER
 // In sweep order: vertex in bits 0–7, predecessor in 8–15. Bits 16 and 17
 // say whether the preceding and following edges respectively end here
@@ -85,9 +49,6 @@ let out: number[] = zeros; // triangles of the current call
 let filled = 0; // entries of `out` written so far
 // Second return values, to avoid allocating a pair
 let foundLeft = 0, foundRight = 0; // from `locate`
-// Scratch for `point`: the edges that end and that start at a shared point
-const ends: number[] = [];
-const starts: number[] = [];
 
 // Unit vertical lines at the extremes give side() the correct sign without
 // computing a bounding box on small inputs. Only the inner links change
@@ -200,133 +161,9 @@ function merge(a: number, b: number, va: number, vb: number) {
     rHi[a] = hi + moved; rLast[a] = hi - 1;
 }
 
-/** An active edge ends at this shared point if its lower endpoint belongs to the run */
-function endsHere(e: number, from: number, to: number, leftFence: number) {
-    if (e >= leftFence) return false;
-    const k = RANK[LO[e]];
-    return k >= from && k < to;
-}
-
 /** Edge e follows its contour in sweep order exactly when its upper endpoint is vertex e */
 function sameDirection(a: number, b: number) {
     return (UP[a] === a) === (UP[b] === b);
-}
-
-/**
- * Handle a shared point: the vertices ORDER[from..to) all have the same coordinates. With k vertices
- * there are 2k edge ends at the point; m of them belong to edges that end here and t = 2k - m to edges
- * that start here
- *
- * Accepted only if the m ending edges are contiguous in the active list, arrive in strictly increasing
- * direction, and have the point strictly between their outer neighbours l and r; and if no two starting
- * edges leave in the same direction. Then:
- *
- *   - every region between two ending edges closes;
- *   - the regions just left and just right of the ending edges continue below the point, bounded by the
- *     first and last starting edge, or merge if nothing starts;
- *   - if nothing ends and the point is inside a region, that region is split;
- *   - a region opens in every inside interval between two starting edges
- *
- * A single vertex is the case k = 1; the main loop handles that inline for speed.
- * Returns false if the configuration is not accepted
- */
-function point(from: number, to: number, leftFence: number, nonzero: boolean) {
-    const v0 = EVENTS[from] & 255;
-    ends.length = 0;
-    starts.length = 0;
-    // Classify the edges at the point. A zero-length edge is declined
-    for (let k = from; k < to; k++) {
-        const event = EVENTS[k], v = event & 255;
-        for (let i = 0; i < 2; i++) {
-            const e = i ? v : (event >>> 8) & 255, other = UP[e] === v ? LO[e] : UP[e];
-            if (RANK[other] >= from && RANK[other] < to) return false;
-            if (LO[e] === v) ends.push(e); else starts.push(e);
-        }
-    }
-    // The ending edges must form one contiguous run in the active list. Walk to its left end, then
-    // collect it left to right. l and r are the active edges just outside the run
-    let l, r;
-    const m = ends.length, t = starts.length;
-    if (m > 0) {
-        let first = ends[0];
-        while (endsHere(LEFT[first], from, to, leftFence)) first = LEFT[first];
-        l = LEFT[first];
-        ends.length = 0;
-        let e = first;
-        while (endsHere(e, from, to, leftFence)) { ends.push(e); e = RIGHT[e]; }
-        r = e;
-        if (ends.length !== m || !(side(l, v0) < 0 && side(r, v0) > 0)) return false;
-        for (let i = 0; i + 1 < m; i++) if (!(side(ends[i], UP[ends[i + 1]]) < 0)) return false;
-    } else {
-        // no edge ends here: locate the point as for an ordinary start vertex
-        if (!locate(v0, leftFence)) return false;
-        l = foundLeft; r = foundRight;
-    }
-    // Sort the starting edges left to right by direction (insertion sort; there are few). Two that leave
-    // in the same direction overlap, which is declined
-    for (let i = 1; i < t; i++) {
-        const s = starts[i], q = LO[s];
-        let j = i;
-        while (j > 0) {
-            const c = side(starts[j - 1], q);
-            if (c < 0) break;
-            if (!(c > 0)) return false;
-            starts[j] = starts[j - 1];
-            j--;
-        }
-        starts[j] = s;
-    }
-    // Intervals alternate between inside and outside from l to r, before and after the point.
-    // `insideLeft` is the state of the interval just right of l
-    // CDT pairs both sides of a diagonal by index. Use one representative
-    // for every chain that meets here, leaving the edge records intact
-    const insideLeft = RSIDE[l] === 0;
-    if (m > 0) {
-        for (let i = 0; i < m; i++) if ((RSIDE[ends[i]] === 1) !== (insideLeft !== ((i & 1) === 1))) return false;
-        // every region between two ending edges closes here
-        for (let i = 0; i + 1 < m; i++) if (RSIDE[ends[i]] === 0 && !close(REGION[ends[i]], links ? v0 : LO[ends[i]])) return false;
-        // The regions left of the run (a) and right of it (b), if any, continue below the point with a
-        // starting edge as their new boundary. If no edge starts, they merge
-        const a = REGION[ends[0]], b = REGION[ends[m - 1]], insideRight = RSIDE[ends[m - 1]] === 0;
-        if (t === 0) {
-            if (insideLeft) {
-                merge(a, b, links ? v0 : LO[ends[0]], links ? v0 : LO[ends[m - 1]]);
-                REGION[r] = a;
-            }
-        } else {
-            if (insideLeft) {
-                push(a, true, links ? v0 : UP[starts[0]]);
-                REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
-            }
-            if (insideRight) {
-                push(b, false, links ? v0 : UP[starts[t - 1]]);
-                REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
-            }
-        }
-    } else if (insideLeft) {
-        // Edges start inside a region and none end: the region splits. Its left part is bounded by the
-        // first starting edge, the new right part by the last
-        const a = REGION[l], b = split(a, links ? v0 : UP[starts[0]], links ? v0 : UP[starts[t - 1]]);
-        REGION[starts[0]] = a; RSIDE[starts[0]] = 1;
-        REGION[starts[t - 1]] = b; RSIDE[starts[t - 1]] = 0;
-        REGION[r] = b;
-    }
-    // Only the gaps between successive starting edges are new. Each edge toggles parity
-    let before = l, inside = insideLeft;
-    for (let j = 0; j < t; j++) {
-        const s = starts[j];
-        if (j + 1 < t) {
-            if (!inside) open(s, starts[j + 1], links ? v0 : UP[s]);
-            else if (nonzero && sameDirection(before, s)) return false;
-        }
-        LEFT[s] = before;
-        RIGHT[before] = s;
-        before = s;
-        inside = !inside;
-    }
-    RIGHT[before] = r;
-    LEFT[r] = before;
-    return true;
 }
 
 // Borrowed by the crossing sweep immediately after a decline
@@ -365,13 +202,8 @@ export default function planarFixed(data: NumericArray, holeIndices: NumericArra
         }
         SORTY[i + 1] = y; ORDER[i + 1] = v;
     }
+    if (shared) return planar(data, holeIndices, dim, nonzero, adjacency, ORDER);
     for (let k = 0; k < n; k++) RANK[ORDER[k]] = k;
-    if (shared) {
-        for (let k = 0; k < n; k++) {
-            const v = ORDER[k], u = ORDER[k + 1];
-            SAME[k] = k + 1 < n && X[u] === X[v] && Y[u] === Y[v] ? 1 : 0;
-        }
-    }
 
     // Build the edges contour by contour, oriented by sweep order. A contour of fewer than 3 vertices is declined
     for (let h = 0, first = 0; h <= numHoles; h++) {
@@ -400,19 +232,10 @@ export default function planarFixed(data: NumericArray, holeIndices: NumericArra
     out = zeros.slice(0, most);
     filled = 0;
 
-    for (let k = 0; k < n;) {
-        if (shared && SAME[k] === 1) {
-            // a run of vertices at one point is handled as a single event
-            let end = k + 1;
-            while (SAME[end] === 1) end++;
-            end++;
-            if (!point(k, end, left, nonzero)) return null;
-            k = end;
-            continue;
-        }
+    for (let k = 0; k < n; k++) {
         // The two end bits give 0 for a start, 3 for an end and 1 or 2
         // for a regular vertex, identifying the edge that continues
-        const event = EVENTS[k++], v = event & 255, p = (event >>> 8) & 255;
+        const event = EVENTS[k], v = event & 255, p = (event >>> 8) & 255;
         const kind = event >>> 16;
         if (kind === 0) {
             // Start vertex, between active edges l and e. The turn at v decides which of its edges is the

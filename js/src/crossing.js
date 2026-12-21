@@ -1,3 +1,4 @@
+import {prepareOrder} from './planar.js';
 // Sweep-line triangulation of a polygon with holes whose contours may touch, overlap or cross, under the
 // even-odd or the nonzero fill rule. This is the general method: the only one that adds vertices
 //
@@ -43,11 +44,8 @@ let cap = 0; // input vertex and edge capacity
 /** @type {Int32Array} */ let TOP; // original upper vertex, used with LO for line tests
 /** @type {Float64Array} */ let SPLIT; // last split of each edge in this sweep
 /** @type {Int32Array} */ let ORDER; // input vertices in sweep order
-/** @type {Int32Array} */ let ORDER2; // sort buffer, then the inverse of ORDER
+/** @type {Int32Array} */ let RANK; // inverse of ORDER
 /** @type {Int32Array} */ let POS; // per edge: its index in `act` when it was last placed
-/** @type {Uint32Array} */ let K0; // radix sort keys, and a second buffer to sort into
-/** @type {Uint32Array} */ let K1;
-const counts = new Int32Array(256); // radix sort digit histogram
 /** @type {Int32Array} */ let act; // active edge list, left to right
 /** @type {Int8Array} */ let WIND; // per edge: +1 if it runs downwards along its contour, -1 if upwards
 /** @type {Int32Array} */ let windOf; // per active edge: winding number of the interval to its right
@@ -109,8 +107,7 @@ function alloc(size) {
     VE0 = new Int32Array(size); VE1 = new Int32Array(size);
     UP = new Int32Array(size); LO = new Int32Array(size); TOP = new Int32Array(size);
     SPLIT = new Float64Array(size);
-    ORDER = new Int32Array(size); ORDER2 = new Int32Array(size); POS = new Int32Array(size);
-    K0 = new Uint32Array(size); K1 = new Uint32Array(size);
+    ORDER = new Int32Array(size); RANK = new Int32Array(size); POS = new Int32Array(size);
     WIND = new Int8Array(size);
     act = new Int32Array(size + 4); windOf = new Int32Array(size); regionOf = new Int32Array(size);
     regLeft = new Int32Array(size); regRight = new Int32Array(size); regLast = new Int32Array(size);
@@ -364,100 +361,20 @@ function moveEdges(to, from, end) {
     else for (let i = end - 1; i >= from; i--) { const e = act[i]; act[i + by] = e; POS[e] = i + by; }
 }
 
-/**
- * Sort ORDER[0..m) into (y, x) order by merge sort, with runs of 16 sorted by insertion first. Stable:
- * vertices at the same point keep their input order. For coordinates that are not small integers
- */
-function sortOrder(m) {
-    const RUN = 16;
-    for (let s = 0; s < m; s += RUN) {
-        const e = s + RUN < m ? s + RUN : m;
-        for (let i = s + 1; i < e; i++) {
-            const v = ORDER[i], x = X[v], y = Y[v];
-            let j = i - 1;
-            while (j >= s) {
-                const u = ORDER[j];
-                if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
-                ORDER[j + 1] = u;
-                j--;
-            }
-            ORDER[j + 1] = v;
+// For a short list of survivors, insertion costs less than preparing
+// another workspace when the crossing sweep runs on its own
+function sortSmall(m) {
+    for (let i = 1; i < m; i++) {
+        const v = ORDER[i], x = X[v], y = Y[v];
+        let j = i - 1;
+        while (j >= 0) {
+            const u = ORDER[j];
+            if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
+            ORDER[j + 1] = u;
+            j--;
         }
+        ORDER[j + 1] = v;
     }
-    let a = ORDER, b = ORDER2;
-    for (let w = RUN; w < m; w *= 2) {
-        for (let s = 0; s < m; s += 2 * w) {
-            const mid = s + w < m ? s + w : m, e = s + 2 * w < m ? s + 2 * w : m;
-            let i = s, j = mid, o = s;
-            while (i < mid && j < e) {
-                const u = a[i], v = a[j];
-                if (Y[v] < Y[u] || (Y[v] === Y[u] && X[v] < X[u])) { b[o++] = v; j++; } else { b[o++] = u; i++; }
-            }
-            while (i < mid) b[o++] = a[i++];
-            while (j < e) b[o++] = a[j++];
-        }
-        const t = a; a = b; b = t;
-    }
-    if (a !== ORDER) for (let i = 0; i < m; i++) ORDER[i] = a[i];
-}
-
-/**
- * Sort ORDER[0..m) into (y, x) order for integer coordinates. The key of a vertex is its row-major index
- * in the bounding box (corner minX, minY; width w; `size` grid points, at most 2^32), sorted by insertion
- * for m <= 48 and otherwise by LSD radix sort, one pass per byte of the key that is in use. Stable
- */
-function sortOrderInts(m, minX, minY, w, size) {
-    for (let k = 0; k < m; k++) { const v = ORDER[k]; K0[k] = (Y[v] - minY) * w + (X[v] - minX); }
-    if (m <= 48) {
-        for (let k = 1; k < m; k++) {
-            const key = K0[k], v = ORDER[k];
-            let j = k - 1;
-            while (j >= 0 && K0[j] > key) { K0[j + 1] = K0[j]; ORDER[j + 1] = ORDER[j]; j--; }
-            K0[j + 1] = key; ORDER[j + 1] = v;
-        }
-        return;
-    }
-    const bits = 32 - Math.clz32(size - 1);
-    let ka = K0, kb = K1, oa = ORDER, ob = ORDER2;
-    for (let shift = 0; shift < bits; shift += 8) {
-        counts.fill(0);
-        for (let k = 0; k < m; k++) counts[(ka[k] >>> shift) & 255]++;
-        for (let d = 0, sum = 0; d < 256; d++) { const c = counts[d]; counts[d] = sum; sum += c; }
-        for (let k = 0; k < m; k++) { const key = ka[k], at = counts[(key >>> shift) & 255]++; kb[at] = key; ob[at] = oa[k]; }
-        const tk = ka; ka = kb; kb = tk;
-        const to = oa; oa = ob; ob = to;
-    }
-    if (oa !== ORDER) for (let k = 0; k < m; k++) ORDER[k] = oa[k];
-}
-
-/**
- * Sort ORDER[0..m) into (y, x) order, choosing the method: insertion sort for m <= 48, `sortOrderInts`
- * for integer coordinates whose bounding box has at most 2^32 grid points, else `sortOrder`
- */
-function sortVertices(m) {
-    if (m <= 48) {
-        for (let i = 1; i < m; i++) {
-            const v = ORDER[i], x = X[v], y = Y[v];
-            let j = i - 1;
-            while (j >= 0) {
-                const u = ORDER[j];
-                if (!(Y[u] > y || (Y[u] === y && X[u] > x))) break;
-                ORDER[j + 1] = u;
-                j--;
-            }
-            ORDER[j + 1] = v;
-        }
-        return;
-    }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, ints = true;
-    for (let k = 0; k < m; k++) {
-        const v = ORDER[k], x = X[v], y = Y[v];
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
-        if ((x | 0) !== x || (y | 0) !== y) ints = false;
-    }
-    const boxWidth = maxX - minX + 1, boxSize = (maxY - minY + 1) * boxWidth;
-    if (ints && boxSize <= 4294967296) sortOrderInts(m, minX, minY, boxWidth, boxSize); else sortOrder(m);
 }
 
 /** Apply the fill rule: is an interval with this winding number inside? */
@@ -776,16 +693,26 @@ export default function crossing(data, holeIndices, dim = 2, rule = 'nonzero', o
         }
     }
     if (m === 0) return {triangles: [], vertices: data};
-    // The planar order is stable and its high bit can mark a coincident successor
-    // Dropping repeated points or short contours changes the permutation
-    if (order && m === n && m <= order.length) {
-        for (let i = 0; i < m; i++) ORDER[i] = order[i] & 0x7fffffff;
-    } else sortVertices(m);
+    const rank = RANK;
+    if (!order || order.length < n) {
+        order = m <= 48 ? null : prepareOrder(data, dim, n);
+        if (m > 48 && !order) return null;
+    }
+    if (!order) {
+        sortSmall(m);
+    } else if (m === n) {
+        for (let i = 0; i < n; i++) ORDER[i] = order[i] & 0x7fffffff;
+    } else {
+        // Removing duplicates or short contours preserves relative order.
+        // Borrow the rank buffer to mark survivors before assigning ranks
+        rank.fill(0, 0, n);
+        for (let i = 0; i < m; i++) rank[ORDER[i]] = 1;
+        for (let i = 0, k = 0; i < n; i++) {
+            const v = order[i] & 0x7fffffff;
+            if (rank[v]) ORDER[k++] = v;
+        }
+    }
 
-    // Which end of each edge is the upper one, from the places of the two in the order: picked with a mask
-    // rather than a test, which the processor can't guess the outcome of. (The two are never at the same
-    // point, so their places say which comes first.)
-    const rank = ORDER2;
     for (let k = 0; k < m; k++) rank[ORDER[k]] = k;
     for (let k = 0; k < m; k++) {
         const i = ORDER[k], j = LO[i];
