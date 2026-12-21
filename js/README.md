@@ -15,7 +15,7 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 // Each triple in triangles indexes vertices
 ```
 
-For a standalone ES module, copy [triangulator.js](https://github.com/countertype/triangulator/blob/main/single/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/single/triangulator-cdt.js)
+For a standalone ES module, copy [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
 
 ## API
 
@@ -167,7 +167,7 @@ npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers
 ```
 
-The build refreshes the standalone modules in `single/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly
+The build refreshes the standalone modules in `standalone/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly
 
 The sample and crossing benchmarks print the installed libtess-ts version. Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes

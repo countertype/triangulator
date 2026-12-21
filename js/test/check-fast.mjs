@@ -15,15 +15,15 @@ import {default as fast, adaptive} from '../src/index.js';
 // Rebuild in dist so a stale tracked copy fails the test without changing it
 await import('../scripts/build-single.mjs');
 for (const [file, name] of [['triangulator.js', 'triangulate'], ['triangulator-cdt.js', 'cdt']]) {
-    const tracked = new URL('../../single/' + file, import.meta.url);
+    const tracked = new URL('../../standalone/' + file, import.meta.url);
     const built = new URL('../dist/' + file, import.meta.url);
     const read = url => readFileSync(url, 'utf8').replaceAll('\r\n', '\n');
-    assert.ok(read(tracked) === read(built), 'Run npm run build -w js and commit single/' + file);
+    assert.ok(read(tracked) === read(built), 'Run npm run build -w js and commit standalone/' + file);
     const module = await import(tracked);
     assert.deepEqual(Object.keys(module), [name, 'default'].sort());
     assert.equal(module.default, module[name]);
 }
-const {default: standalone} = await import('../../single/triangulator.js');
+const {default: standalone} = await import('../../standalone/triangulator.js');
 
 // Neither the first result nor later cache hits may expose the stored pattern
 function ring(n, step) {
@@ -260,6 +260,6 @@ for (const fn of [fast, standalone]) {
 }
 
 for (const run of [fast, standalone, crossing]) checkTopology(run);
-const {default: standaloneCdt} = await import('../../single/triangulator-cdt.js');
+const {default: standaloneCdt} = await import('../../standalone/triangulator-cdt.js');
 assert.equal(cdt, namedCdt);
 for (const run of [cdt, standaloneCdt]) checkCdt(run);

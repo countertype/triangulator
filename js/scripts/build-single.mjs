@@ -82,7 +82,7 @@ function build(file, entry, name, title, sections, note) {
         source.slice(start, stop + end.length),
         '/*!\n' + license + '\n*/\n'
     ].join('\n\n');
-    for (const dir of process.argv.includes('--update') ? ['dist/', '../single/'] : ['dist/']) {
+    for (const dir of process.argv.includes('--update') ? ['dist/', '../standalone/'] : ['dist/']) {
         fs.mkdirSync(new URL(dir, here), {recursive: true});
         fs.writeFileSync(new URL(dir + file, here), output);
     }
