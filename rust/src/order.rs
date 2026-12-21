@@ -153,27 +153,30 @@ pub(crate) fn by_bytes(
     // them in order of the bytes so far, from the lowest. A polygon that is small on the page takes few
     // passes
     let shift = bits(wide);
-    let passes = ((shift + bits(high) + 7) / 8) as usize;
+    let width = shift + bits(high);
+    let passes = ((width + 7) / 8) as usize;
     if keys.len() < n {
         keys.resize(n, 0);
         spare.resize(n, 0);
     }
     let mut src = &mut keys[..n];
     let mut dst = &mut spare[..n];
-    // Build all four byte histograms while packing the keys. Only the
-    // significant bytes need a scatter pass, and every pass fills dst
+    // Build histograms while packing. Skip the upper bytes on small
+    // coordinate ranges to avoid repeatedly updating the same zero bucket
     let mut counts = [[0u32; 256]; 4];
     for (v, (&[x, y], slot)) in pts[..n].iter().zip(&mut *src).enumerate() {
         let key = (((y - min[1]) as u64) << shift) | (x - min[0]) as u64;
         *slot = (key << 32) | v as u64;
         counts[0][key as u8 as usize] += 1;
         counts[1][(key >> 8) as u8 as usize] += 1;
-        counts[2][(key >> 16) as u8 as usize] += 1;
-        counts[3][(key >> 24) as u8 as usize] += 1;
+        if passes >= 3 { counts[2][(key >> 16) as u8 as usize] += 1; }
+        if passes >= 4 { counts[3][(key >> 24) as u8 as usize] += 1; }
     }
     for (pass, count) in counts[..passes].iter_mut().enumerate() {
         let mut at = 0;
-        for c in count.iter_mut() {
+        // Only the low buckets are reachable on a partial final byte
+        let remaining = width - (8 * pass) as u32;
+        for c in &mut count[..1usize << remaining.min(8)] {
             (*c, at) = (at, at + *c);
         }
         for &key in src.iter() {

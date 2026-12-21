@@ -172,7 +172,7 @@ Run `node benchmarks/quality.mjs` to measure the smallest angle in each output t
 
 ### Remembering a diagonal per region
 
-The [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
+In JavaScript and TypeScript, the [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
 
 | Stored triangle | Mean minimum angle | Below 1° | Below 5° |
 |---|---:|---:|---:|
@@ -180,6 +180,19 @@ The [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last tri
 | Last in each region | 19.39° | 4.45% | 19.25% |
 
 With even-odd fill, the same 1,247 polygons took 52.24 ms before the change and 53.17 ms after it. The full fixture took 111.89 ms and 113.51 ms respectively. These are medians of five Node 25.5.0 process medians on an Apple M2 Max. Each process alternated the two versions over four warmups and nine timed passes
+
+### Native Rust · One pending diagonal
+
+The native sweep keeps one candidate across all regions. A triangle with area `A` and a new diagonal of horizontal span `dx` becomes the candidate when `160 × A < dx²`. A later triangle must share that diagonal and pass the convexity and in-circle checks before the sweep replaces it
+
+The comparison uses even-odd fill on the same 1,247 map polygons with at least 129 vertices. Both versions produced 614,069 triangles. The new version also skips unused work in the integer radix sort
+
+| Native Rust | Mean minimum angle | Below 1° | Below 5° | Time |
+|---|---:|---:|---:|---:|
+| 0.0.7 | 15.86° | 7.96% | 28.34% | 19.83 ms |
+| With the pending diagonal | 16.17° | 5.54% | 26.81% | 20.65 ms |
+
+The full fixture took 46.98 ms and 48.02 ms respectively. Each time is the median of five process medians on an Apple M2 Max with rustc 1.92.0, optimization level 3 and link-time optimization. Each process alternated both implementations over five warmups and 15 timed passes with reusable output buffers
 
 ## Command line
 

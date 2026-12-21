@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Rust
+
+- The native planar sweep can replace a diagonal shared by a thin triangle and its neighbor on inputs above 128 vertices
+- The integer radix sort skips unused high bytes and limits the final pass to reachable buckets
+
 ## JavaScript 0.0.9 · TypeScript 0.0.8
 
 - Convex rings are verified in one pass. For rings with 7–16 vertices, the fan test uses the positions of inward corners to find a separating diagonal
