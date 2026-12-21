@@ -86,9 +86,9 @@ Sizes in bytes for the current source build with rustc 1.92.0 and default gzip c
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 110,994 | 42,100 |
+| `triangulator.wasm` | 106,482 | 40,425 |
 | `triangulator.compact.wasm` | 86,926 | 33,500 |
-| `triangulator.js` | 152,066 | 58,452 |
+| `triangulator.js` | 146,050 | 56,266 |
 | `triangulator.compact.js` | 119,978 | 46,703 |
 
 ## Speed
@@ -101,11 +101,11 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.082 | 0.128 | 0.116 |
-| Other single rings, 5–80 vertices | 1,000 | 0.416 | 0.670 | 0.500 |
-| With holes, 5–80 vertices | 1,000 | 1.322 | 2.089 | 2.825 |
-| Large, 81–512 vertices | 1,000 | 6.687 | 9.948 | 14.897 |
-| Full fixture | 119,680 | 75.705 | 106.219 | 190.630 |
+| Convex, 5–80 vertices | 1,000 | 0.082 | 0.126 | 0.117 |
+| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.660 | 0.491 |
+| With holes, 5–80 vertices | 1,000 | 1.358 | 2.126 | 2.863 |
+| Large, 81–512 vertices | 1,000 | 6.620 | 9.796 | 14.590 |
+| Full fixture | 119,680 | 76.472 | 106.917 | 191.390 |
 
 ### Startup
 
@@ -113,9 +113,9 @@ The [startup benchmark](https://github.com/countertype/triangulator/blob/main/be
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.527 | 0.214 | 1.488 | 3.026 |
-| Compact WASM | 1.774 | 0.189 | 1.070 | 2.868 |
-| Earstrip WASM 0.5.0 | 2.766 | 0.536 | 1.520 | 4.267 |
+| triangulator WASM | 1.529 | 0.208 | 1.478 | 3.016 |
+| Compact WASM | 1.798 | 0.190 | 1.070 | 2.882 |
+| Earstrip WASM 0.5.0 | 2.802 | 0.554 | 1.522 | 4.356 |
 
 The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps
 

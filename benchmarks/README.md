@@ -12,11 +12,11 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.082 | 0.128 | 0.116 |
-| Other single rings, 5–80 vertices | 1,000 | 0.416 | 0.670 | 0.500 |
-| With holes, 5–80 vertices | 1,000 | 1.322 | 2.089 | 2.825 |
-| Large, 81–512 vertices | 1,000 | 6.687 | 9.948 | 14.897 |
-| Full fixture | 119,680 | 75.705 | 106.219 | 190.630 |
+| Convex, 5–80 vertices | 1,000 | 0.082 | 0.126 | 0.117 |
+| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.660 | 0.491 |
+| With holes, 5–80 vertices | 1,000 | 1.358 | 2.126 | 2.863 |
+| Large, 81–512 vertices | 1,000 | 6.620 | 9.796 | 14.590 |
+| Full fixture | 119,680 | 76.472 | 106.917 | 191.390 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -28,11 +28,11 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.527 | 0.214 | 1.488 | 3.026 |
-| Compact WASM | 1.774 | 0.189 | 1.070 | 2.868 |
-| Earstrip WASM 0.5.0 | 2.766 | 0.536 | 1.520 | 4.267 |
+| triangulator WASM | 1.529 | 0.208 | 1.478 | 3.016 |
+| Compact WASM | 1.798 | 0.190 | 1.070 | 2.882 |
+| Earstrip WASM 0.5.0 | 2.802 | 0.554 | 1.522 | 4.356 |
 
-The first 1,000 calls after import took similar time for the default build and Earstrip. An earlier measurement on the same builds gave 1.522 ms and 1.528 ms respectively
+Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for the default build and during import for compact and Earstrip. The total includes both phases
 
 To see how short timings change after warmup, run `node benchmarks/bench-wasm.mjs --convex-warmup`. It times the convex group once per pass, then 64 times per pass, then once again. This diagnostic validates the sample before timing, so it excludes first calls
 

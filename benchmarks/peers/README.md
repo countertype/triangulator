@@ -48,9 +48,9 @@ The [web adapters](web.mjs) include the cost of moving data between JavaScript a
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 0.087 | 0.407 | 1.379 | 6.861 |
-| triangulator WASM compact | 0.132 | 0.662 | 2.129 | 10.081 |
-| Earstrip WASM | 0.115 | 0.494 | 2.908 | 14.877 |
+| triangulator WASM | 0.089 | 0.416 | 1.355 | 6.646 |
+| triangulator WASM compact | 0.135 | 0.668 | 2.157 | 9.976 |
+| Earstrip WASM | 0.117 | 0.493 | 2.855 | 14.614 |
 
 ### WebAssembly CDT
 
