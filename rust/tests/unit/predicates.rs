@@ -48,3 +48,15 @@ fn compare_to_integer_determinants() {
         assert_eq!(exact_turn([a, b, d]), det(u, v).signum() as i8);
     }
 }
+
+#[test]
+fn overflow_before_cancellation() {
+    // One negative term overflows in binary64. The exact sum is positive
+    let a = [6.333270170046697e76, -1.411733214600064e77];
+    let b = [1.5329211936403656e77, -4.4175615969104814e76];
+    let c = [1.4026478171066128e77, 2.743192585612104e76];
+    let d = [9.420847299414868e76, 7.353385117497295e76];
+    assert!(exact_circle([a, b, c, d]));
+    assert!(inside::<false>(a, b, c, d));
+    assert!(!inside::<false>(b, c, d, a));
+}

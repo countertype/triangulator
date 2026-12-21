@@ -28,7 +28,9 @@ pub(super) fn inside<const GRID: bool>(a: Point, b: Point, c: Point, d: Point) -
     // The squared sum of lifts bounds the sum of absolute determinant
     // terms. It also avoids a second evaluation of the cross products
     let sum = aa + bb + cc;
-    if det.abs() > FILTER * sum * sum && det.abs() >= f64::MIN_POSITIVE {
+    // A product may overflow before cancellation even if the scaled
+    // error bound remains finite
+    if det.is_finite() && det.abs() > FILTER * sum * sum && det.abs() >= f64::MIN_POSITIVE {
         det > 0.
     } else {
         exact_circle([a, b, c, d])
