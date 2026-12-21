@@ -229,8 +229,8 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
 
     /// Keep straight corners so adjacent triangles share edge endpoints.
     /// The reserved end slot lets us postpone writing v until the last cut
-    // Let the WASM optimizer share this loop across call sites
-    #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
+    // Inlining lets each call site specialize the direction of the cut on V8
+    #[inline(always)]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32, mut incoming: u32) -> (u32, u32) {
         let d: isize = if right { 1 } else { -1 };
         let sign = d as f64;
@@ -254,7 +254,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                 links.attach(base, edge + !right as u32);
                 links.attach(incoming, edge + right as u32);
                 incoming = edge + 2;
-            } else if !FIXED && !cfg!(target_arch = "wasm32") {
+            } else if !FIXED {
                 // The shared edge runs in the opposite direction in the saved triangle
                 let (left, right_vertex) = if right { (a, b) } else { (b, a) };
                 let pending = self.s.pending;

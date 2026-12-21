@@ -8,17 +8,17 @@ The library comparisons use `f539506` on an Apple M2 Max. The sweep order sectio
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-The benchmark uses the WebAssembly build at `f539506` and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
+The benchmark uses triangulator-wasm 0.0.6 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
 | Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.075 | 0.122 |
-| Other single rings, 5–80 vertices | 1,000 | 0.405 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.312 | 2.770 |
-| Large, 81–512 vertices | 1,000 | 6.727 | 14.996 |
-| Full fixture | 119,680 | 75.944 | 191.807 |
+| Convex, 5–80 vertices | 1,000 | 0.074 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.404 | 0.487 |
+| With holes, 5–80 vertices | 1,000 | 1.366 | 2.915 |
+| Large, 81–512 vertices | 1,000 | 6.626 | 14.612 |
+| Full fixture | 119,680 | 77.190 | 192.474 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -30,8 +30,8 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.641 | 0.200 | 1.386 | 3.016 |
-| Earstrip WASM 0.5.0 | 2.888 | 0.558 | 1.574 | 4.508 |
+| triangulator WASM | 1.589 | 0.203 | 1.409 | 2.988 |
+| Earstrip WASM 0.5.0 | 2.886 | 0.565 | 1.544 | 4.483 |
 
 Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for triangulator and during import for Earstrip. The total includes both phases
 

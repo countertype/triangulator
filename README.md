@@ -46,12 +46,12 @@ The [native CDT benchmark](rust/README.md#native-cdt) at `f539506` measured **66
 
 The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use the build from `f539506` with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use triangulator-wasm 0.0.6 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
 | Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
 |---|---:|---:|
-| triangulator WASM | 3.016 | 75.944 |
-| Earstrip WASM 0.5.0 | 4.508 | 191.807 |
+| triangulator WASM | 2.988 | 77.190 |
+| Earstrip WASM 0.5.0 | 4.483 | 192.474 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.2× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
@@ -112,7 +112,7 @@ Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, ins
 
 [Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) study triangulations that minimize the largest angle. Their work informed our investigation of local improvements during the planar sweep
 
-For ordinary triangulation of larger polygons, the JavaScript, TypeScript and native Rust implementations can [flip a diagonal](js/DOCS.md#choosing-diagonals) as soon as the triangle on its other side appears. The sweep checks selected diagonals to reduce thin triangles
+For ordinary triangulation of larger polygons, the JavaScript, TypeScript, Rust and WebAssembly implementations can [flip a diagonal](js/DOCS.md#choosing-diagonals) as soon as the triangle on its other side appears. The sweep checks selected diagonals to reduce thin triangles
 
 ### Delaunay edge legalization
 

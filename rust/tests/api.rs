@@ -280,7 +280,6 @@ fn aligned_holes_keep_shared_edge_endpoints() {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn thin_diagonal_survives_interleaved_regions() {
     // The wide diamond emits its first triangle before the narrow

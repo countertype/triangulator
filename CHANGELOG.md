@@ -1,9 +1,10 @@
 # Changelog
 
-## Rust 0.0.8
+## Rust 0.0.8 · WebAssembly 0.0.6
 
-- The native planar sweep can replace a diagonal shared by a thin triangle and its neighbor on inputs above 128 vertices
+- The planar sweep can replace a diagonal shared by a thin triangle and its neighbor on inputs above 128 vertices
 - The integer radix sort skips unused high bytes and limits the final pass to reachable buckets
+- WebAssembly inlines the triangle-cutting loop to reduce the cost of checking diagonals on V8. This increases the binary size
 
 ## JavaScript 0.0.9 · TypeScript 0.0.8
 

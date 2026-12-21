@@ -1,6 +1,6 @@
 {
   "name": "triangulator-wasm",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Polygon triangulation in WebAssembly with holes, self-intersections and nonzero or even-odd fill",
   "license": "MIT",
   "type": "module",

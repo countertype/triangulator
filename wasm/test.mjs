@@ -81,6 +81,22 @@ assert.deepEqual(triangulate(bow, [], 3), first);
 assert.deepEqual([...first.vertices], expected);
 assert.deepEqual(first.triangles, saved);
 
+// The wide diamond leaves a thin triangle on the sweep frontier.
+// Other regions emit triangles before the opposite vertex arrives
+const diamonds = [0, 0, 144, 1, 0, 3, -144, 2], starts = [];
+for (let i = 0; i < 32; i++) {
+    const x = 160 + 4 * i;
+    starts.push(diamonds.length / 2);
+    diamonds.push(x, 0, x + 1, 1, x, 3, x - 1, 2);
+}
+for (const run of [raw, triangulate, standalone]) {
+    const {triangles} = run(diamonds, starts);
+    checkTileEdges(diamonds, starts, triangles, 'interleaved diamonds');
+    // The shorter diagonal joins vertices 0 and 2 in both triangles
+    const wide = triangles.filter(i => i < 4);
+    assert.deepEqual(wide.sort(), [0, 0, 1, 2, 2, 3]);
+}
+
 const tiles = readTilesFixture();
 for (const rule of ['nonzero', 'evenodd']) {
     let count = 0;
