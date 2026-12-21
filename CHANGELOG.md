@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · Rust and WebAssembly
+## Rust 0.0.7 · WebAssembly 0.0.5
 
 - The planar sweep handles shared corners where one filled region closes and another opens, including constrained Delaunay meshes in Rust
 - The crossing sweep reuses vertex order after removing duplicates and short contours

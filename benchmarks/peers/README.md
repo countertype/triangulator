@@ -114,7 +114,7 @@ The extra npm packages and Rust dependencies are confined to the comparison tool
 
 ## Library selection and versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The measurements use JavaScript 0.0.8, TypeScript 0.0.7 and the Rust and WebAssembly sources at `f539506`. The latter include changes since Rust 0.0.6 and WebAssembly 0.0.4. The WASM CDT build is for benchmarking only
+The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The measurements use JavaScript 0.0.8, TypeScript 0.0.7 and the Rust 0.0.7 and WebAssembly 0.0.5 implementations at `f539506`. The WASM CDT build is for benchmarking only
 
 The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
 

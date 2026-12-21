@@ -96,7 +96,7 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ### Matched samples
 
-The native timings below use `f539506`, including the sweep changes since 0.0.6
+The native timings below use the Rust 0.0.7 implementation at `f539506`
 
 Apple M2 Max, rustc 1.92.0, one thread. Each cell gives the median of three process medians in milliseconds for the number of polygons in its column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 

@@ -76,12 +76,12 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes in bytes for the npm build from `f539506` with rustc 1.92.0 and default gzip compression. The standalone ES module includes the loader and its binary, so only one file is needed
+Sizes in bytes for the 0.0.5 npm build from `f539506` with rustc 1.92.0 and default gzip compression. Compressed sizes can vary slightly between builds. The standalone ES module includes the loader and its binary, so only one file is needed
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 110,732 | 41,940 |
-| `triangulator.js` | 152,305 | 58,313 |
+| `triangulator.wasm` | 110,732 | 41,947 |
+| `triangulator.js` | 152,305 | 58,331 |
 
 ## Speed
 
