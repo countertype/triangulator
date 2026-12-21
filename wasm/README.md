@@ -16,6 +16,8 @@ if (mesh) {
 }
 ```
 
+You can also copy [triangulator-wasm.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-wasm.js) directly into your project and import it from `./triangulator-wasm.js`
+
 The module embeds the binary and initializes it synchronously on import. The runtime must support WebAssembly SIMD and allow WebAssembly compilation. To fetch or cache the binary independently, [load it separately](#load-a-binary-separately)
 
 ## API
@@ -134,7 +136,7 @@ npm run bench:wasm:startup
 npm pack -w wasm
 ```
 
-The build writes `triangulator.js` and `triangulator.wasm` to `wasm/dist/`. Tests compare the embedded module with the separately loaded binary and install the packed tarball into a temporary project to check imports and TypeScript declarations
+The build writes `triangulator.js` and `triangulator.wasm` to `wasm/dist/` and refreshes `standalone/triangulator-wasm.js`. Tests compare the standalone file, the npm module and the separately loaded binary and install the packed tarball into a temporary project to check imports and TypeScript declarations
 
 ## License
 

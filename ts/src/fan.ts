@@ -191,6 +191,12 @@ function finish(data: NumericArray, dim: number, n: number, v: number, area: num
         }
         return triangles;
     }
+    // These are the first four outputs of the stride loop below. V8 can
+    // share a literal's storage until the caller writes to the array
+    if (n === 5) return [0, 1, 2, 2, 3, 4, 0, 2, 4];
+    if (n === 6) return [0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4];
+    if (n === 7) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 4, 4, 6, 0];
+    if (n === 8) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 4, 6, 0];
     // Convex rings of the same size have identical diagonals. Keep the cached array private
     if (n <= CACHE_LIMIT && patterns[n]) return patterns[n].slice();
 

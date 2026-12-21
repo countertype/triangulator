@@ -2,7 +2,6 @@
 // segment remembers the triangle facing it. Flips wait until the sweep
 // finishes so they cannot invalidate a reference held by an active chain
 import crossing from './crossing.js';
-import fixed, {SIZE, fixedOrder} from './planar-fixed.js';
 import planar, {planarOrder} from './planar.js';
 
 let twin = new Int32Array(0), stack = new Int32Array(0), queued = new Uint8Array(0);
@@ -39,7 +38,7 @@ function attach(tag, edge) {
 }
 
 const adjacency = {
-    // sides[k] faces the segment from chains[k] to chains[k+1]
+    // sides[k] faces the segment from node k to its right neighbor
     sides: new Int32Array(0),
     begin(n, slots) {
         if (slots > this.sides.length) this.sides = new Int32Array(slots);
@@ -48,32 +47,27 @@ const adjacency = {
         // A split can add three chain entries before a sweep declines
         reset(9 * n + 16);
     },
-    grow(slots) {
-        if (slots <= this.sides.length) return;
-        const more = new Int32Array(slots);
-        more.set(this.sides);
-        this.sides = more;
-    },
-    copy(from, to, length) {
-        this.sides.copyWithin(to, from, from + length);
-    },
-    split(from, to, length) {
-        this.copy(from, to, length);
-        pending[splits] = -1;
-        return -(splits++ + 2);
-    },
-    cut(start, end, step, filled, incoming = -1) {
-        // Every removed corner contributes one triangle in chain order.
-        // Pair its two sides and carry the diagonal into the next triangle
+    // In the fixed sweep the row still holds every removed corner.
+    // Pair the sides in one pass before the new vertex overwrites them
+    cutRow(start, end, step, filled, incoming = -1) {
         const right = step > 0;
         let edge = filled - 3 * (start - end) * step;
         for (let i = start; i !== end; i -= step) {
-            attach(this.sides[right ? i - 2 : i + 1], right ? edge : edge + 1);
-            attach(incoming, right ? edge + 1 : edge);
-            incoming = edge + 2;
+            incoming = this.cut(right ? i - 2 : i + 1, right, edge, incoming);
             edge += 3;
         }
         this.sides[right ? end - 1 : end] = incoming;
+    },
+    split() {
+        pending[splits] = -1;
+        return -(splits++ + 2);
+    },
+    // Each corner pairs two sides of a triangle. Its third side becomes
+    // the incoming diagonal for the next corner, or stays on the chain
+    cut(slot, right, edge, incoming = -1) {
+        attach(this.sides[slot], right ? edge : edge + 1);
+        attach(incoming, right ? edge + 1 : edge);
+        return edge + 2;
     }
 };
 
@@ -365,11 +359,10 @@ export function cdt(data, holeIndices, dim = 2, rule = 'nonzero') {
         const fan = directFan(data, dim, n);
         if (fan && legalize(fan, data, dim, true, false)) return {triangles: fan, vertices: data};
     }
-    const sweep = n <= SIZE ? fixed : planar;
-    const t = sweep(data, holeIndices, dim, rule === 'nonzero', adjacency);
+    const t = planar(data, holeIndices, dim, rule === 'nonzero', adjacency);
     if (t && legalize(t, data, dim, grid, false)) return {triangles: t, vertices: data};
 
-    const order = n <= SIZE ? fixedOrder() : planarOrder();
+    const order = planarOrder(n);
     const result = crossing(data, holeIndices, dim, rule, order);
     if (!result) return null;
     const {triangles, vertices} = result;

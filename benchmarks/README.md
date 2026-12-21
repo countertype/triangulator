@@ -58,11 +58,13 @@ The first tile batch took 205.98 ms including pool startup. The random contours 
 
 ## Sweep order
 
-Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The figure eights have one crossing and exercise the transition from the planar sweep to the crossing sweep
+Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The rows of touching squares exercise coincident vertices on both sides of the fixed sweep limit. The closed figure eights repeat the first point at the end, so the crossing sweep must drop that point while preserving the order of the others
+
+Three additional cases double the number of holes along a collinear boundary, starting with 400 holes. They measure the cost of splitting and rejoining the same long chain
 
 Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
 
-For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the same four workloads with a reusable triangulator and output buffers, plus regular convex rings, octagons, single rings of 100–300 vertices and stars
+For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the first four workloads with a reusable triangulator and output buffers, plus regular convex rings, octagons, single rings of 100–300 vertices and stars
 
 The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
 
@@ -76,6 +78,35 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 | Convex octagons | 45,000 | — | 1.408 |
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
+
+### Small polygon ordering and shared corners
+
+The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. This comparison with `2f7e8cf` also includes array literals for convex rings of 5–8 vertices
+
+Times are milliseconds on Node 25.5.0 (V8 14.1). Each cell is the median of three fresh process medians from `bench-paths.mjs`
+
+| Input | Polygons | Previous JS | Packed prefixes and shared corners |
+|---|---:|---:|---:|
+| Figure eights, 16–128 vertices | 3,000 | 22.13 | 20.09 |
+| Figure eights, 129–368 vertices | 700 | 16.67 | 16.67 |
+| Scaled tiles, 129+ vertices | 1,247 | 56.79 | 56.62 |
+| Original tiles | 119,680 | 119.42 | 117.68 |
+| Touching squares, 112 vertices | 1,000 | 6.74 | 6.14 |
+| Touching squares, 1,024 vertices | 100 | 6.38 | 5.51 |
+| Closed figure eights, 501 vertices | 200 | 11.62 | 10.06 |
+
+### Repeated splits along a long chain
+
+The [synthetic fixture](../fixtures/index.mjs) places a row of diamond-shaped holes beside a boundary with many collinear vertices. Doubling the number of holes also doubles the length of that boundary. The previous planar sweep copied much of the chain twice per hole. The [linked representation](../js/DOCS.md#representation-and-cost) keeps those vertices in place
+
+Median milliseconds on Node 25.5.0 (V8 14.1) with the same 17-pass procedure. Each synthetic row measures one polygon. The last row gives the full map workload for context
+
+| Input | Vertices | Previous JS (`82079ca`) | Linked chains |
+|---|---:|---:|---:|
+| 400 holes | 2,003 | 0.64 | 0.14 |
+| 800 holes | 4,003 | 2.32 | 0.33 |
+| 1,600 holes | 8,003 | 8.80 | 0.66 |
+| 119,680 map polygons | — | 121.07 | 121.11 |
 
 ## Small single rings
 

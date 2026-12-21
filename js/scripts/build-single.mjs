@@ -12,18 +12,14 @@ const fan = section('fan', 'fan', [], `A single contour can admit a fan, or two 
 Equal turn signs alone would also admit a star. Checking the order of
 the rays from each fan center rules out triangles that fold back`);
 
-const fixed = section('planar-fixed', 'fixed', ['SIZE', 'fixedOrder'], `The planar sweep visits vertices in (y, x) order. Each filled interval
+const planar = section('planar', 'planar', ['planarOrder', 'prepareOrder'], `The planar sweep visits vertices in (y, x) order. Each filled interval
 on the scanline has a chain of unfinished edges above it. A new vertex
 can cut several triangles from one end of the chain. Collinear vertices
 stay on the chain so neighboring triangles share complete edges
 
-For small inputs each chain fits in a fixed row of byte-sized indices.
-If the active edges change order or the fill needs the full winding
-number, the crossing sweep takes over`);
-
-const planar = section('planar', 'planar', ['planarOrder'], `Larger inputs use the same sweep with growable chains. A nearby edge
-in each vertical strip gives the search a starting point. The side
-tests still determine which edges enclose a vertex`);
+For small inputs a height prefix and the vertex index fit in one word.
+Ties are resolved with the original coordinates. Shared points and
+large inputs use linked chains so splitting a region moves only its pivot`);
 
 const crossing = section('crossing', 'crossing', [], `When two edges become neighbors, the sweep checks for a crossing.
 The next event is the earliest queued crossing or input vertex.
@@ -49,9 +45,10 @@ function comments(text) {
 }
 
 function section(file, name, others, introduction) {
-    const source = implementation(read('src/' + file + '.js'));
+    // The crossing sweep borrows the order prepared by the planar section
+    const source = implementation(read('src/' + file + '.js').replace(/^import \{prepareOrder\} from '\.\/planar\.js';\n/m, ''));
     const local = /^export default function (\w+)/m.exec(source)[1];
-    const body = source.replace(/^export default function/m, 'function').replace(/^export const/gm, 'const');
+    const body = source.replace(/^export default function/m, 'function').replace(/^export (const|function) /gm, '$1 ');
     if (/^(import|export)\b/m.test(body)) throw Error('Unexpected module syntax in ' + file);
     const returned = [local === name ? name : `${name}: ${local}`, ...others].join(', ');
     return `${comments(introduction)}
@@ -85,17 +82,17 @@ function build(file, entry, name, title, sections, note) {
         source.slice(start, stop + end.length),
         '/*!\n' + license + '\n*/\n'
     ].join('\n\n');
-    for (const dir of process.argv.includes('--update') ? ['dist/', '../single/'] : ['dist/']) {
+    for (const dir of process.argv.includes('--update') ? ['dist/', '../standalone/'] : ['dist/']) {
         fs.mkdirSync(new URL(dir, here), {recursive: true});
         fs.writeFileSync(new URL(dir + file, here), output);
     }
     console.log(`${file}: ${output.split('\n').length - 1} lines, ${Buffer.byteLength(output)} bytes`);
 }
 
-build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, fixed, planar, crossing],
-    'The total vertex count determines which planar sweep to try');
+build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, planar, crossing],
+    'Only the crossing sweep can introduce new vertices');
 
-build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [fixed, planar, crossing],
+build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [planar, crossing],
     `The edges bounding the fill are fixed. Each interior edge links two
 triangles. Flipping their diagonal changes the opposite vertices of
 only the four surrounding edges, so only those need another check.

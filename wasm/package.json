@@ -28,7 +28,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "cargo build --release --target wasm32-unknown-unknown && node build.mjs",
+    "build": "node build.mjs --compile",
     "build:cdt-bench": "cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --release",
     "prepack": "npm run build",
     "test": "npm run build && node test.mjs && node test/package.mjs"

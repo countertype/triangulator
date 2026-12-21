@@ -1,17 +1,16 @@
-// Check planar.js and planar-fixed.js. Either may decline an input, but whatever it accepts must be
+// Check the general and fixed paths in planar.js. Either may decline an input, but whatever it accepts must be
 // triangulated correctly. Neither adds vertices, so accepting an input that crosses itself would show up
 // as a wrong area
 //
 // Inputs: random polygons, most of which cross themselves, compared with the filled area computed
 // independently (areas.mjs); and every tile polygon, compared with crossing.js. Both fill rules
-import planar from '../src/planar.js';
-import planarFixed, {SIZE} from '../src/planar-fixed.js';
+import planar, {general, SIZE} from '../src/planar.js';
 import sweep from '../src/crossing.js';
 import {trianglesArea, filledArea} from '../../fixtures/areas.mjs';
 import {readTilesFixture, randomCases} from '../../fixtures/index.mjs';
 
 // `most` is the vertex limit of the method under test
-for (const [name, plain, most] of [['planar', planar, Infinity], ['planar-fixed', planarFixed, SIZE]]) for (const rule of ['evenodd', 'nonzero']) {
+for (const [name, plain, most] of [['general', general, Infinity], ['fixed', planar, SIZE]]) for (const rule of ['evenodd', 'nonzero']) {
     let right = 0, wrong = 0, declined = 0, first = null;
     const cases = +process.argv[2] || 60000;
     for (const {vertices: c, holes} of randomCases(cases)) {

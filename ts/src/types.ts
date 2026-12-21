@@ -15,8 +15,7 @@ export interface Triangulation<T extends NumericArray = NumericArray> {
 export interface Adjacency {
     sides: Int32Array;
     begin(n: number, slots: number): void;
-    grow(slots: number): void;
-    copy(from: number, to: number, length: number): void;
-    split(from: number, to: number, length: number): number;
-    cut(start: number, end: number, step: number, filled: number, incoming?: number): void;
+    cutRow(start: number, end: number, step: number, filled: number, incoming?: number): void;
+    split(): number;
+    cut(slot: number, right: boolean, edge: number, incoming?: number): number;
 }

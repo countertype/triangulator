@@ -80,7 +80,7 @@ A positive value means the corner at `b` is convex on the side the sweep is fill
 
 A negative value at the right end leaves an inward bend, so the chain keeps `b`. At zero, the vertices are collinear. Removing `b` would preserve the area but could leave a T-junction where a neighboring triangle still uses `b`
 
-In [planar-fixed.js](src/planar-fixed.js) this loop is called `push`. Only the end that received a vertex needs attention. The other corners have already been tested
+In [planar.js](src/planar.js) this loop is called `push`. Only the end that received a vertex needs attention. The other corners have already been tested
 
 ## Deciding which intervals to fill
 
@@ -115,7 +115,7 @@ The frame also shows what happens when two regions join. At the top of the hole,
 
 ## Choosing a path through the code
 
-The notch illustrates the planar sweep. For a single contour, [`triangulate`](src/index.js) first tries to find a set of diagonals directly. If the contour needs a sweep, the choice between the two planar implementations depends on the total vertex count. Either can hand the original input to the crossing sweep if the edge order or fill requires it
+The notch illustrates the planar sweep. For a single contour, [`triangulate`](src/index.js) first tries to find a set of diagonals directly. The planar pass selects its workspace by total vertex count. If the edge order or fill calls for the crossing sweep, the original input and the vertex order pass to it together
 
 ### A single contour
 
@@ -125,7 +125,7 @@ A longer ring with one inward corner suggests a *fan* from that corner to every 
 
 Joining every second point of a pentagon draws a star that turns the same way at every corner. To rule out such a fold, follow the rays from the candidate vertex to the others in contour order. Each pair of consecutive rays must form a triangle with the contour’s orientation, and the whole sequence must span less than one revolution
 
-Once this test establishes that a ring is convex, we can choose diagonals that avoid a long fan of thin triangles. Cutting off alternate vertices leaves a smaller convex ring. Repeating the operation doubles the stride each time. The resulting pattern depends only on the vertex count, so `fan.js` caches it for rings of 5–128 vertices. Each ring still passes the geometric checks and each caller receives its own index array
+Once this test establishes that a ring is convex, we can choose diagonals that avoid a long fan of thin triangles. Cutting off alternate vertices leaves a smaller convex ring. Repeating the operation doubles the stride each time. The resulting pattern depends only on the vertex count, so `fan.js` uses array literals for 5–8 vertices and caches the pattern for 9–128 vertices. Each ring still passes the geometric checks and each caller receives its own index array
 
 ### Two fans sharing a diagonal
 
@@ -139,7 +139,7 @@ In [`shortRing`](src/fan.js) the search is limited to 7–12 vertices. A bit per
 
 ### A planar sweep
 
-The two planar implementations follow the same event rules. At an ordinary vertex, the number of incident edges ending there determines the operation
+Both workspaces follow the same event rules. At an ordinary vertex, the number of incident edges ending there determines the operation
 
 | Ending | Starting | Effect |
 |---:|---:|---|
@@ -147,7 +147,9 @@ The two planar implementations follow the same event rules. At an ordinary verte
 | 1 | 1 | Replace the incoming edge and extend the chain on that side |
 | 2 | 0 | Close the region between the edges, or merge the regions on either side of a gap |
 
-Where a hole touches its outer contour, several vertices can occupy the same point. The function `point` handles them as one event, gathering the contiguous run of ending edges and ordering the starting edges by direction before updating the regions between them
+Where a hole touches its outer contour, several vertices can occupy the same point. The general sweep’s [`point` function](src/planar.js) handles them as one event, gathering the contiguous run of ending edges and ordering the starting edges by direction before updating the regions between them
+
+Consider two squares that meet at a corner, with one entirely above the other. The two edges arriving at the corner close a filled interval. The two leaving it open another in the same gap. Once the sweep verifies the order of the edges, it can replace one pair with the other directly. If a hole closes at the corner, the surrounding regions may need to merge instead
 
 Two conditions keep the planar sweep valid
 
@@ -236,23 +238,31 @@ For integer coordinates spanning at most 4,096 units per axis, the determinant t
 
 ## Representation and cost
 
-In the notch example, vertex 5 comes third in sweep order. Both planar implementations record this as `ORDER[2] = 5` and `RANK[5] = 2`, leaving the caller’s coordinates in contour order. The larger sweep also uses the high bit of `ORDER` to mark a coincident successor
+In the notch example, vertex 5 comes third in sweep order. The planar sweep records this as `ORDER[2] = 5` and `RANK[5] = 2`, leaving the caller’s coordinates in contour order. The general loop also uses the high bit of `ORDER` to mark a coincident successor
 
-Up to 128 vertices across all contours, [`planar-fixed.js`](src/planar-fixed.js) inserts each vertex into sweep order as it reads the coordinates. A chain fits in a fixed row of byte-sized indices with room to grow at either end
+For up to 128 vertices across all contours, [`orderSmall`](src/planar.js) packs a height prefix and the original vertex index into one 32-bit word. The prefix comes from the high bits of the height rounded to a 32-bit float, with the order of negative magnitudes reversed. Sorting these words puts vertices with different prefixes in sweep order
 
-For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Chains occupy slices of a shared array and can move to larger slices as they grow
+Two heights that round to the same value can still differ in the original coordinates. Within each group of equal prefixes, insertion sort compares the original y and x values. Equal points retain their input order. The same storage then holds the events for the sweep
 
-In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The larger sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
+If all vertices are distinct, each chain fits in a fixed row of byte-sized indices. If any vertices coincide, the general loop uses the order already computed to handle all incident edges at each point together
+
+For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Each chain is a doubly linked list stored in typed arrays
+
+Consider a long chain along one side of a row of holes. Every hole splits the region at the top and joins it again at the bottom. Copying the chain at each split would move the same vertices over and over. Instead, the split duplicates just the vertex where the diagonal begins. Each chain keeps one copy, and the nodes to the right stay in place. When the regions merge, one link joins the chains at their common endpoint
+
+In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The general sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
 
 For an edge oriented in sweep order, a negative result from `side` places the edge to the left of the vertex and a positive result places it to the right. This locates the vertex between two edges without computing either edge’s x coordinate on the scanline
 
-The crossing sweep can reuse the planar order if the vertex set is unchanged. Removing a repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices requires sorting the surviving indices again. Active edges occupy an array, while linked nodes let a split reconnect a chain at its most recent vertex
+The crossing sweep inherits the planar order. A repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices can leave gaps in that order. The sweep marks the surviving indices in its rank array, reads them back in sweep order and then fills in their new ranks
 
-The fan check takes linear time. Walking the active list or copying chains can take quadratic time in a planar sweep. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
+For example, if the notch outline ends with another copy of vertex 0, the two copies come first in sweep order. Dropping the second copy leaves the same order as in the [original example](#a-polygon-with-a-notch)
+
+The fan check takes linear time. The general planar sweep uses linear space for chains. Walking the active list can still take quadratic time. In the crossing sweep, inserting or removing one edge can shift much of the active array. The output itself can grow quadratically if many pairs of segments cross
 
 ## Working with the implementation
 
-To follow the notch example in a debugger, pause at the end of `push` in [`planar-fixed.js`](src/planar-fixed.js). Inspect `chains.subarray(rLo[r], rHi[r])` for region `r` and compare the two calls at vertex 5 with the [chain table](#following-the-boundary). For a shared corner, start in `point`
+To follow the notch example in a debugger, pause at the end of `push` inside `fixedWorkspace` in [`planar.js`](src/planar.js). Inspect `chains.subarray(rLo[r], rHi[r])` for region `r` and compare the two calls at vertex 5 with the [chain table](#following-the-boundary). For a shared corner, start in `point`
 
 Synchronous calls reuse module-level working memory. Let each call finish before entering the same instance again. The [Node worker pool](README.md#batches-in-nodejs) gives each worker its own instance. Keep contours that contribute to the same fill together in one job
 
