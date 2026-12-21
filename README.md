@@ -28,7 +28,7 @@ The number of vertices and the turns along the outline determine whether `triang
 
 In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
-A single contour with 7–12 vertices and several inward corners may split into [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). The diagonal must separate the two sides of the contour, and each fan must cover its side without folding over itself. Rust and WASM try this split when the input consists of packed xy pairs
+A short contour with several inward corners can sometimes be split into [two fans sharing a diagonal](js/DOCS.md#two-fans-sharing-a-diagonal). The diagonal must separate the two sides of the contour, and each fan must cover its side without folding over itself. Rust and WASM try this split when the input consists of packed xy pairs
 
 The planar sweep visits vertices in order of y, then x. Each filled interval keeps a chain of vertices along its unfinished boundary. As the chain grows, the sweep cuts off triangles where new corners become convex
 
