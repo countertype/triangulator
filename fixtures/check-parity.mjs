@@ -10,7 +10,7 @@ import standalone from '../single/triangulator.js';
 import standaloneCdt from '../single/triangulator-cdt.js';
 import js from '../js/src/index.js';
 import ts from '../ts/dist/index.js';
-import {randomCases, readCases, readTilesFixture, splitChain, xy} from './index.mjs';
+import {randomCases, readCases, readTilesFixture, splitChain, touchingSquares, xy} from './index.mjs';
 
 const tiles = readTilesFixture();
 const cases = readCases();
@@ -81,6 +81,29 @@ for (const n of [128, 129, 257, 64]) {
             assert.equal(trianglesArea(mesh), 32);
             assert.deepEqual(typed(vertices, holes, 2, rule), mesh);
             assert.deepEqual(single(vertices, holes, 2, rule), mesh);
+        }
+    }
+}
+
+// Either contour can come first at a shared point. Reversing the vertex
+// sequence also reverses the two incident edges of every square
+for (const count of [2, 28, 32, 33, 256, 4]) {
+    const {vertices, holes} = touchingSquares(count);
+    const reversed = [];
+    for (let i = vertices.length - 2; i >= 0; i -= 2) reversed.push(vertices[i], vertices[i + 1]);
+    for (const data of [vertices, reversed]) {
+        for (const rule of ['nonzero', 'evenodd']) {
+            const label = `touching squares ${count} ${rule}`;
+            for (const [run, typed, single] of [[js, ts, standalone], [jsCdt, tsCdt, standaloneCdt]]) {
+                const mesh = run(data, holes, 2, rule);
+                assert.equal(mesh.vertices, data, label);
+                assert.equal(mesh.triangles.length, 6 * count, label);
+                assert.equal(trianglesArea(mesh), count, label);
+                assert.equal(new Set(mesh.triangles).size, run === jsCdt ? 3 * count + 1 : 4 * count, label);
+                if (run === jsCdt) checkLegal(mesh, label);
+                assert.deepEqual(typed(data, holes, 2, rule), mesh, label);
+                assert.deepEqual(single(data, holes, 2, rule), mesh, label);
+            }
         }
     }
 }

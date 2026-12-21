@@ -79,21 +79,21 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 | Single rings, 100–300 vertices | 35 | — | 25.665 |
 | Stars, 127 vertices with step 61 | 10 | — | 11.641 |
 
-### Small polygon ordering
+### Small polygon ordering and shared corners
 
-The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. The following comparison with `2f7e8cf` also includes the array literals for convex rings of 5–8 vertices. Times are median milliseconds from `bench-paths.mjs` on Node 25.5.0 (V8 14.1)
+The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. This comparison with `2f7e8cf` also includes array literals for convex rings of 5–8 vertices
 
-| Input | Polygons | Previous JS | Packed prefixes |
+Times are milliseconds on Node 25.5.0 (V8 14.1). Each cell is the median of three fresh process medians from `bench-paths.mjs`
+
+| Input | Polygons | Previous JS | Packed prefixes and shared corners |
 |---|---:|---:|---:|
-| Figure eights, 16–128 vertices | 3,000 | 22.31 | 19.95 |
-| Figure eights, 129–368 vertices | 700 | 16.37 | 16.54 |
-| Scaled tiles, 129+ vertices | 1,247 | 56.93 | 57.38 |
-| Original tiles | 119,680 | 121.84 | 118.22 |
-| Touching squares, 112 vertices | 1,000 | 6.90 | 7.34 |
-| Touching squares, 1,024 vertices | 100 | 6.37 | 6.46 |
-| Closed figure eights, 501 vertices | 200 | 11.88 | 11.43 |
-
-The 112-vertex row of squares has many equal heights and arrives nearly in sweep order, a favorable case for the previous insertion sort
+| Figure eights, 16–128 vertices | 3,000 | 22.13 | 20.09 |
+| Figure eights, 129–368 vertices | 700 | 16.67 | 16.67 |
+| Scaled tiles, 129+ vertices | 1,247 | 56.79 | 56.62 |
+| Original tiles | 119,680 | 119.42 | 117.68 |
+| Touching squares, 112 vertices | 1,000 | 6.74 | 6.14 |
+| Touching squares, 1,024 vertices | 100 | 6.38 | 5.51 |
+| Closed figure eights, 501 vertices | 200 | 11.62 | 10.06 |
 
 ### Repeated splits along a long chain
 

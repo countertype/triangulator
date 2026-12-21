@@ -42,3 +42,15 @@ export function splitChain(n, sign = 1) {
     for (let i = 0; i < vertices.length; i += 2) vertices[i] *= sign;
     return {vertices, holes};
 }
+
+// A row of squares touching only at opposite corners exercises a shared
+// event at every join. Translate the row across x = 0 to test search hints
+export function touchingSquares(count) {
+    const vertices = [], holes = [];
+    for (let i = 0; i < count; i++) {
+        if (i) holes.push(4 * i);
+        const x = i - count / 2;
+        vertices.push(x, i, x + 1, i, x + 1, i + 1, x, i + 1);
+    }
+    return {vertices, holes};
+}

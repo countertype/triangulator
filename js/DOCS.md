@@ -149,6 +149,8 @@ Both workspaces follow the same event rules. At an ordinary vertex, the number o
 
 Where a hole touches its outer contour, several vertices can occupy the same point. The general sweep’s [`point` function](src/planar.js) handles them as one event, gathering the contiguous run of ending edges and ordering the starting edges by direction before updating the regions between them
 
+Consider two squares that meet at a corner, with one entirely above the other. The two edges arriving at the corner close a filled interval. The two leaving it open another in the same gap. Once the sweep verifies the order of the edges, it can replace one pair with the other directly. If a hole closes at the corner, the surrounding regions may need to merge instead
+
 Two conditions keep the planar sweep valid
 
 - **Active edges stay in order.** Edges that meet at a vertex must arrive in the order recorded in the active list. A crossing between events reverses two edges without updating the list. An endpoint on the wrong side of its neighbor reveals the reversal

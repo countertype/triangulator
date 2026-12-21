@@ -1,6 +1,6 @@
 // node benchmarks/bench-paths.mjs [previous/js/src/index.js]
 import {pathToFileURL} from 'node:url';
-import {readTilesFixture, splitChain} from '../fixtures/index.mjs';
+import {readTilesFixture, splitChain, touchingSquares} from '../fixtures/index.mjs';
 import triangulate from '../js/src/index.js';
 
 const runs = [triangulate];
@@ -18,18 +18,6 @@ function figures(min, range, count) {
     });
 }
 
-// A row of squares touching only at opposite corners exercises a shared
-// event at every join. Translate the row across x = 0 to test search hints
-function touching(count) {
-    const vertices = [], holes = [];
-    for (let i = 0; i < count; i++) {
-        if (i) holes.push(4 * i);
-        const x = i - count / 2;
-        vertices.push(x, i, x + 1, i, x + 1, i + 1, x, i + 1);
-    }
-    return {vertices, holes};
-}
-
 const tiles = readTilesFixture();
 const large = tiles.filter(d => d.vertices.length > 256);
 const groups = {
@@ -37,8 +25,8 @@ const groups = {
     'Figure eights 129–368': figures(129, 240, 700),
     'Scaled tiles 129+': large.map(d => ({vertices: Array.from(d.vertices, x => x * 0.123), holes: d.holes})),
     'Original tiles': tiles,
-    'Touching squares 112': Array(1000).fill(touching(28)),
-    'Touching squares 1024': Array(100).fill(touching(256)),
+    'Touching squares 112': Array(1000).fill(touchingSquares(28)),
+    'Touching squares 1024': Array(100).fill(touchingSquares(256)),
     'Closed figure eights': figures(500, 1, 200).map(({vertices, holes}) => ({
         vertices: [...vertices, vertices[0], vertices[1]], holes
     })),

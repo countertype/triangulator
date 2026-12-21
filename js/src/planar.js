@@ -691,6 +691,34 @@ function sameDirection(a, b) {
  */
 function point(from, to, leftFence, nonzero) {
     const v0 = ORDER[from] & 0x7fffffff;
+    // Two contours can touch where one region closes and another opens.
+    // The two incident pairs are already known, so replace them in place.
+    // A gap closing inside a filled interval still needs the general merge
+    if (to === from + 2) {
+        const end = (EVENT[from] & 3) === 3 ? from : from + 1;
+        const start = end === from ? from + 1 : from;
+        if ((EVENT[end] & 3) === 3 && (EVENT[start] & 3) === 0) {
+            const v = ORDER[end] & 0x7fffffff, p = EVENT[end] >>> 2;
+            const a = RSIDE[v] ? p : v, b = RSIDE[v] ? v : p;
+            if (!RSIDE[a] && RSIDE[b] && RIGHT[a] === b) {
+                const l = LEFT[a], r = RIGHT[b];
+                const w = ORDER[start] & 0x7fffffff, q = EVENT[start] >>> 2;
+                const turn = side(q, LO[w]);
+                if (!RSIDE[l] || !turn || !(side(l, v) < 0 && side(r, v) > 0 && side(a, UP[b]) < 0)) return false;
+                const c = turn < 0 ? q : w, d = turn < 0 ? w : q;
+                if (!close(REGION[a], links ? v0 : v)) return false;
+                open(c, d, links ? v0 : w);
+                ACTIVE[a] = ACTIVE[b] = 0;
+                LEFT[a] = LEFT[b] = l;
+                LEFT[c] = l; RIGHT[l] = c;
+                LEFT[d] = c; RIGHT[c] = d;
+                LEFT[r] = d; RIGHT[d] = r;
+                ACTIVE[c] = ACTIVE[d] = 1;
+                hints[place(v)] = d;
+                return true;
+            }
+        }
+    }
     const ends = IDX, starts = IDX2; // reuse the sort buffers
     let m = 0, t = 0, first = -1;
     // Classify the edges at the point. A zero-length edge is declined
