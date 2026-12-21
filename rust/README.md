@@ -17,8 +17,6 @@ assert!(added.is_empty());
 
 ## API
 
-Version 0.0.6 adds the `Polygon` methods and constrained Delaunay triangulation
-
 | Use | Triangulation | Constrained Delaunay |
 |---|---|---|
 | One polygon | `polygon.triangulate()` | `polygon.cdt()` |

@@ -54,7 +54,7 @@ Scratch storage is reused across calls. Calls must finish before the next starts
 
 ## Constrained Delaunay triangulation
 
-The `/cdt` entry point in 0.0.6 accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and exact predicates
+The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and exact predicates
 
 ```ts
 import cdt from 'triangulator-ts/cdt';

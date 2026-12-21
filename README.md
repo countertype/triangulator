@@ -24,7 +24,7 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-The number of vertices and the turns along the outline determine whether triangulator can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
+The number of vertices and the turns along the outline determine whether `triangulator` can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
 
 In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
@@ -38,7 +38,7 @@ For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)
 
 ## Constrained Delaunay triangulation
 
-Version 0.0.6 provides `triangulator/cdt` in JavaScript, `triangulator-ts/cdt` in TypeScript and `polygon.cdt()` in Rust. These entry points use the standard fill rules and mesh formats. Only the boundary of the selected fill is constrained. See [how CDT works](js/DOCS.md#constrained-delaunay-triangulation) for the edge and precision checks
+Import `triangulator/cdt` in JavaScript or `triangulator-ts/cdt` in TypeScript. In Rust, call `polygon.cdt()`. These entry points use the standard fill rules and mesh formats. Only the boundary of the selected fill is constrained. See [how CDT works](js/DOCS.md#constrained-delaunay-triangulation) for the edge and precision checks
 
 The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
 
