@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {checkTopology} from '../../fixtures/topology.mjs';
 import {readCases, readTilesFixture, randomCases, xy} from '../../fixtures/index.mjs';
 import {trianglesArea, filledArea} from '../../fixtures/areas.mjs';
+import {polygonArea} from '../../benchmarks/sample.mjs';
 import baseline from '../../benchmarks/baseline/index.mjs';
 import {general as planar, planarOrder} from '../src/planar.js';
 import crossing from '../src/crossing.js';
@@ -81,8 +82,28 @@ for (const points of [dents, dents.slice().reverse()]) {
         assert.deepEqual(fan(rotated.flatMap(([x, y]) => [x, y, 42]), 3), saved);
     }
 }
-for (let n = 7; n <= 12; n++) {
+// A horizontal top ends one rising run even when it crosses the array boundary
+const hex = [[0, 0], [4, 0], [5, 2], [4, 4], [0, 4], [-1, 2]];
+for (const points of [hex, hex.slice().reverse()]) {
+    for (let i = 0; i < points.length; i++) {
+        const vertices = points.slice(i).concat(points.slice(0, i)).flat();
+        assert.equal(trianglesArea({vertices, triangles: fan(vertices, 2)}), 20);
+    }
+}
+for (let n = 5; n <= 17; n++) {
     assert.equal(fan(ring(n, 2), 2), null);
+}
+// Two inward corners on opposite sides exercise the upper end of the mask
+for (let n = 13; n <= 16; n++) {
+    const points = Array.from({length: n}, (_, i) => {
+        const angle = 2 * Math.PI * i / n, radius = i === 0 || i === (n >> 1) ? 60 : 100;
+        return [Math.round(radius * Math.cos(angle)), Math.round(radius * Math.sin(angle))];
+    });
+    for (const vertices of [points.flat(), points.reverse().flat()]) {
+        const triangles = fan(vertices, 2);
+        assert.equal(triangles.length, 3 * (n - 2));
+        assert.equal(trianglesArea({vertices, triangles}), polygonArea({vertices, holes: []}));
+    }
 }
 // No tested diagonal separates the two sides of this notch
 assert.equal(fan([0, 0, 6, 0, 6, 5, 4, 5, 4, 2, 2, 2, 2, 5, 0, 5], 2), null);
@@ -121,7 +142,7 @@ for (const rule of ['evenodd', 'nonzero']) {
         k++;
         const n = c.length / 2;
         const t = adaptive(c, h, 2, rule === 'nonzero');
-        if (!t && n > 12) continue;
+        if (!t && n > 16) continue;
         const want = filledArea(c, h, rule);
         if (t) {
             accepted++;
@@ -229,6 +250,17 @@ for (const n of [128, 129, 513, 180, 64]) {
             assert.deepEqual(standalone(c, [], 2, rule), reference);
         }
     }
+}
+
+// Exercise both ends of each offset field, a duplicate point and a single
+// outlier that forces all keys to use the original heights
+for (const [x, y] of [[2047, 4095], [-2048, -4096], [2048, 0], [-2049, 0],
+    [0, 4096], [0, -4097], [2 ** 32, 0], [0, -(2 ** 32)], [Number.MIN_VALUE, 1]]) {
+    const data = [0, 0, 2047, 4095, -2048, -4096, 4, 1, -4, 1, x, y, 0, 1];
+    adaptive(data, [], 2, true);
+    const expected = [0, 1, 2, 3, 4, 5, 6];
+    expected.sort((a, b) => data[2*a+1] - data[2*b+1] || data[2*a] - data[2*b] || a - b);
+    assert.deepEqual([...planarOrder(7).subarray(0, 7)], expected);
 }
 
 // Equal height prefixes can span negative zero, subnormals, near ties and

@@ -7,7 +7,7 @@ import type {NumericArray} from './types.js';
 // vertices off as ears and repeat on the remaining ring
 
 const CACHE_LIMIT = 128;
-const SHORT_LIMIT = 12;
+const SHORT_LIMIT = 16;
 const patterns: number[][] = [];
 
 /**
@@ -47,41 +47,19 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
         return [3, 0, 1, 3, 1, 2];
     }
 
-    // One fan usually suffices for smaller rings. Bound the search for a
-    // separating diagonal to keep its cost off the path for larger rings
-    if (n >= 7 && n <= SHORT_LIMIT && Number.isInteger(n)) return shortRing(data, n, dim);
+    if (!Number.isInteger(n) || n < 5) return null;
 
-    // Count left and right turns, remember the last vertex of each kind, and accumulate twice the
-    // signed area. Stops as soon as both counts exceed one. A zero turn (collinear vertex) is declined
-    let left = 0, right = 0, lastLeft = 0, lastRight = 0, area = 0;
+    if (n > SHORT_LIMIT) return longRing(data, dim, n);
+
     let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
-    for (let i = 0, k = n - 1; i < end; i += dim) { // k is the vertex the turn is measured at: b
-        const cx = data[i], cy = data[i + 1];
-        const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-        if (turn > 0) { left++; lastLeft = k; } else if (turn < 0) { right++; lastRight = k; } else return null;
-        if (left > 1 && right > 1) return null;
-        area += bx * cy - cx * by;
-        ax = bx; ay = by; bx = cx; by = cy;
-        k = k + 1 < n ? k + 1 : 0;
-    }
-    if (!(area !== 0)) return null;
-    // A single reflex vertex must be the fan center
-    const against = area > 0 ? right : left;
-    if (against > 1) return null;
-    const v = against === 0 ? 0 : area > 0 ? lastRight : lastLeft;
-
-    return finish(data, dim, n, v, area, against === 0);
-}
-
-// A short ring with several inward corners may split into two fans
-function shortRing(data: NumericArray, n: number, dim: number) {
-    const end = data.length;
-    let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
-    let area = 0, bits = 0, bit = 1;
+    let area = 0, bits = 0, bit = 1, rising = +(by > ay), peaks = 0;
     for (let j = 0; j < end; j += dim) {
         const cx = data[j], cy = data[j + 1];
         const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-        if (!turn) return null;
+        if (!turn || !Number.isFinite(turn)) return null;
+        const up = +(cy > by);
+        peaks += rising & (up ^ 1);
+        rising = up;
         bits |= -(turn < 0) & bit; // set this bit for a negative turn
         bit <<= 1;
         area += bx * cy - cx * by;
@@ -94,10 +72,12 @@ function shortRing(data: NumericArray, n: number, dim: number) {
     const all = (1 << n) - 1;
     bits = (bits >>> 1) | ((bits & 1) << (n - 1));
     const reflex = area > 0 ? bits : bits ^ all;
-    if (!(reflex & (reflex - 1))) {
-        const v = reflex ? 31 - Math.clz32(reflex) : 0;
-        return finish(data, dim, n, v, area, !reflex);
-    }
+
+    // With strict turns of one sign, each full turn of the edge directions
+    // ends one run of rising edges. A star makes more than one such turn
+    if (!reflex) return peaks === 1 ? convexPattern(n) : null;
+    if (!(reflex & (reflex - 1))) return finish(data, dim, n, 31 - Math.clz32(reflex), area);
+    if (n < 7) return null;
 
     // Opposite vertices divide the ring into arcs whose lengths differ by at most one
     // For even n the second half of the walk would repeat the same diagonals
@@ -165,32 +145,58 @@ function separates(data: NumericArray, dim: number, a: number, b: number, sign: 
     return true;
 }
 
-// Verify a single fan, then return its triangles or the convex pattern
-function finish(data: NumericArray, dim: number, n: number, v: number, area: number, convex: boolean) {
-    const end = data.length;
-    const vi = v * dim, vx = data[vi], vy = data[vi + 1];
-    let i = vi + dim < end ? vi + dim : 0;
-    const fx = data[i] - vx, fy = data[i + 1] - vy;
-    for (let k = 2, px = fx, py = fy, pastHalf = false; k < n; k++) {
-        i = i + dim < end ? i + dim : 0;
-        const qx = data[i] - vx, qy = data[i + 1] - vy;
-        if (!((px * qy - py * qx) * area > 0)) return null;
+// A single inward corner must be the fan center
+function finish(data: NumericArray, dim: number, n: number, v: number, area: number) {
+    const x = data[v * dim], y = data[v * dim + 1];
+    let i = v + 1 === n ? 0 : v + 1;
+    const fx = data[i * dim] - x, fy = data[i * dim + 1] - y;
+    const triangles = new Array<number>(3 * (n - 2));
+    let px = fx, py = fy, pastHalf = 0;
+    for (let k = 0; k < triangles.length; k += 3) {
+        const j = i + 1 === n ? 0 : i + 1;
+        const qx = data[j * dim] - x, qy = data[j * dim + 1] - y;
+        // Once a spoke passes the opposite ray, returning to the first
+        // half-plane would overlap the beginning of the fan
         const round = (fx * qy - fy * qx) * area;
-        if (!pastHalf) pastHalf = !(round > 0);
-        else if (round > 0 || (round === 0 && fx * qx + fy * qy > 0)) return null;
-        px = qx; py = qy;
+        if (!((px * qy - py * qx) * area > 0) || (pastHalf & +(round >= 0))) return null;
+        pastHalf |= +(round <= 0);
+        triangles[k] = v;
+        triangles[k + 1] = i;
+        triangles[k + 2] = j;
+        px = qx; py = qy; i = j;
     }
+    return triangles;
+}
 
-    const triangles: number[] = [];
-    if (!convex) {
-        // one reflex vertex: fan from it
-        for (let k = 2, a = v + 1 < n ? v + 1 : 0; k < n; k++) {
-            const b = a + 1 < n ? a + 1 : 0;
-            triangles.push(v, a, b);
-            a = b;
-        }
-        return triangles;
+// Long rings skip the diagonal search. Two turns of each sign rule out
+// the single fan before we need to know the winding
+function longRing(data: NumericArray, dim: number, n: number) {
+    const end = data.length;
+    let left = 0, right = 0, lastLeft = 0, lastRight = 0;
+    let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
+    let rising = +(by > ay), peaks = 0, area = 0;
+    for (let j = 0, k = n - 1; j < end; j += dim) {
+        const cx = data[j], cy = data[j + 1];
+        const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+        if (!turn || !Number.isFinite(turn)) return null;
+        if (turn > 0) { left++; lastLeft = k; } else { right++; lastRight = k; }
+        if (left > 1 && right > 1) return null;
+        const up = +(cy > by);
+        peaks += rising & (up ^ 1);
+        rising = up;
+        area += bx * cy - cx * by;
+        ax = bx; ay = by; bx = cx; by = cy;
+        k = k + 1 < n ? k + 1 : 0;
     }
+    if (!area || !Number.isFinite(area)) return null;
+    const against = area > 0 ? right : left;
+    if (!against) return peaks === 1 ? convexPattern(n) : null;
+    if (against > 1) return null;
+    return finish(data, dim, n, area > 0 ? lastRight : lastLeft, area);
+}
+
+function convexPattern(n: number) {
+    const triangles: number[] = [];
     // These are the first four outputs of the stride loop below. V8 can
     // share a literal's storage until the caller writes to the array
     if (n === 5) return [0, 1, 2, 2, 3, 4, 0, 2, 4];

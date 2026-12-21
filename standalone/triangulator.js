@@ -9,11 +9,11 @@
 // in mesh.vertices, just beyond the four input vertices
 
 // A single contour can admit a fan, or two fans separated by a diagonal.
-// Equal turn signs alone would also admit a star. Checking the order of
-// the rays from each fan center rules out triangles that fold back
+// With strict turns of one sign, one run of rising edges establishes
+// convexity. A fan from an inward corner must span less than one turn
 const {fan} = (() => {
     const CACHE_LIMIT = 128;
-    const SHORT_LIMIT = 12;
+    const SHORT_LIMIT = 16;
     const patterns = [];
 
     function fan(data, dim) {
@@ -43,35 +43,19 @@ const {fan} = (() => {
             return [3, 0, 1, 3, 1, 2];
         }
 
-        if (n >= 7 && n <= SHORT_LIMIT && Number.isInteger(n)) return shortRing(data, n, dim);
+        if (!Number.isInteger(n) || n < 5) return null;
 
-        let left = 0, right = 0, lastLeft = 0, lastRight = 0, area = 0;
+        if (n > SHORT_LIMIT) return longRing(data, dim, n);
+
         let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
-        for (let i = 0, k = n - 1; i < end; i += dim) { // k is the vertex the turn is measured at: b
-            const cx = data[i], cy = data[i + 1];
-            const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-            if (turn > 0) { left++; lastLeft = k; } else if (turn < 0) { right++; lastRight = k; } else return null;
-            if (left > 1 && right > 1) return null;
-            area += bx * cy - cx * by;
-            ax = bx; ay = by; bx = cx; by = cy;
-            k = k + 1 < n ? k + 1 : 0;
-        }
-        if (!(area !== 0)) return null;
-        const against = area > 0 ? right : left;
-        if (against > 1) return null;
-        const v = against === 0 ? 0 : area > 0 ? lastRight : lastLeft;
-
-        return finish(data, dim, n, v, area, against === 0);
-    }
-
-    function shortRing(data, n, dim) {
-        const end = data.length;
-        let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
-        let area = 0, bits = 0, bit = 1;
+        let area = 0, bits = 0, bit = 1, rising = +(by > ay), peaks = 0;
         for (let j = 0; j < end; j += dim) {
             const cx = data[j], cy = data[j + 1];
             const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-            if (!turn) return null;
+            if (!turn || !Number.isFinite(turn)) return null;
+            const up = +(cy > by);
+            peaks += rising & (up ^ 1);
+            rising = up;
             bits |= -(turn < 0) & bit; // set this bit for a negative turn
             bit <<= 1;
             area += bx * cy - cx * by;
@@ -82,10 +66,10 @@ const {fan} = (() => {
         const all = (1 << n) - 1;
         bits = (bits >>> 1) | ((bits & 1) << (n - 1));
         const reflex = area > 0 ? bits : bits ^ all;
-        if (!(reflex & (reflex - 1))) {
-            const v = reflex ? 31 - Math.clz32(reflex) : 0;
-            return finish(data, dim, n, v, area, !reflex);
-        }
+
+        if (!reflex) return peaks === 1 ? convexPattern(n) : null;
+        if (!(reflex & (reflex - 1))) return finish(data, dim, n, 31 - Math.clz32(reflex), area);
+        if (n < 7) return null;
 
         const span = n >> 1, count = n & 1 ? n : span, sign = Math.sign(area);
         let indices;
@@ -142,30 +126,53 @@ const {fan} = (() => {
         return true;
     }
 
-    function finish(data, dim, n, v, area, convex) {
-        const end = data.length;
-        const vi = v * dim, vx = data[vi], vy = data[vi + 1];
-        let i = vi + dim < end ? vi + dim : 0;
-        const fx = data[i] - vx, fy = data[i + 1] - vy;
-        for (let k = 2, px = fx, py = fy, pastHalf = false; k < n; k++) {
-            i = i + dim < end ? i + dim : 0;
-            const qx = data[i] - vx, qy = data[i + 1] - vy;
-            if (!((px * qy - py * qx) * area > 0)) return null;
+    function finish(data, dim, n, v, area) {
+        const x = data[v * dim], y = data[v * dim + 1];
+        let i = v + 1 === n ? 0 : v + 1;
+        const fx = data[i * dim] - x, fy = data[i * dim + 1] - y;
+        const triangles = new Array(3 * (n - 2));
+        let px = fx, py = fy, pastHalf = 0;
+        for (let k = 0; k < triangles.length; k += 3) {
+            const j = i + 1 === n ? 0 : i + 1;
+            const qx = data[j * dim] - x, qy = data[j * dim + 1] - y;
             const round = (fx * qy - fy * qx) * area;
-            if (!pastHalf) pastHalf = !(round > 0);
-            else if (round > 0 || (round === 0 && fx * qx + fy * qy > 0)) return null;
-            px = qx; py = qy;
+            if (!((px * qy - py * qx) * area > 0) || (pastHalf & +(round >= 0))) return null;
+            pastHalf |= +(round <= 0);
+            triangles[k] = v;
+            triangles[k + 1] = i;
+            triangles[k + 2] = j;
+            px = qx; py = qy; i = j;
         }
+        return triangles;
+    }
 
-        const triangles = [];
-        if (!convex) {
-            for (let k = 2, a = v + 1 < n ? v + 1 : 0; k < n; k++) {
-                const b = a + 1 < n ? a + 1 : 0;
-                triangles.push(v, a, b);
-                a = b;
-            }
-            return triangles;
+    function longRing(data, dim, n) {
+        const end = data.length;
+        let left = 0, right = 0, lastLeft = 0, lastRight = 0;
+        let ax = data[end - 2 * dim], ay = data[end - 2 * dim + 1], bx = data[end - dim], by = data[end - dim + 1];
+        let rising = +(by > ay), peaks = 0, area = 0;
+        for (let j = 0, k = n - 1; j < end; j += dim) {
+            const cx = data[j], cy = data[j + 1];
+            const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+            if (!turn || !Number.isFinite(turn)) return null;
+            if (turn > 0) { left++; lastLeft = k; } else { right++; lastRight = k; }
+            if (left > 1 && right > 1) return null;
+            const up = +(cy > by);
+            peaks += rising & (up ^ 1);
+            rising = up;
+            area += bx * cy - cx * by;
+            ax = bx; ay = by; bx = cx; by = cy;
+            k = k + 1 < n ? k + 1 : 0;
         }
+        if (!area || !Number.isFinite(area)) return null;
+        const against = area > 0 ? right : left;
+        if (!against) return peaks === 1 ? convexPattern(n) : null;
+        if (against > 1) return null;
+        return finish(data, dim, n, area > 0 ? lastRight : lastLeft, area);
+    }
+
+    function convexPattern(n) {
+        const triangles = [];
         if (n === 5) return [0, 1, 2, 2, 3, 4, 0, 2, 4];
         if (n === 6) return [0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4];
         if (n === 7) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 4, 4, 6, 0];
@@ -189,8 +196,8 @@ const {fan} = (() => {
 // can cut several triangles from one end of the chain. Collinear vertices
 // stay on the chain so neighboring triangles share complete edges
 //
-// For small inputs a height prefix and the vertex index fit in one word.
-// Ties are resolved with the original coordinates. Shared points and
+// Small inputs pack coordinate offsets or a height prefix with the vertex
+// index. Original coordinates resolve ties. Shared points and
 // large inputs use linked chains so splitting a region moves only its pivot
 const {planar, planarOrder, prepareOrder} = (() => {
     const SIZE = 128;
@@ -323,22 +330,31 @@ const {planar, planarOrder, prepareOrder} = (() => {
         }
 
         function orderSmall(data, dim, n) {
+            const ox = (data[0] | 0) - 2048, oy = data[1] | 0;
+            let needsPrefix = 0;
             for (let v = 0, j = 0; v < n; v++, j += dim) {
                 const x = data[j], y = data[j + 1];
-                if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
                 X[v] = x; Y[v] = y;
-                heights[v] = y === 0 ? 0 : y;
-                const bits = EVENTS[v];
-                EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~255) | v;
+                const dx = x - ox, dy = y - oy;
+                needsPrefix |= +(x !== (dx & 4095) + ox) | +(y !== ((dy << 19) >> 19) + oy);
+                EVENTS[v] = (dy << 19) | (dx << 7) | v;
+            }
+            if (needsPrefix) {
+                for (let v = 0; v < n; v++) {
+                    if (!Number.isFinite(X[v]) || !Number.isFinite(Y[v])) return null;
+                    heights[v] = (Y[v] - Y[0]) + 0; // normalize signed zero
+                    const bits = EVENTS[v];
+                    EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~127) | v;
+                }
             }
             const keys = views[n] ??= EVENTS.subarray(0, n);
             keys.sort();
 
             let shared = false;
             for (let i = 0; i < n; i++) {
-                const key = keys[i], v = key & 255;
+                const key = keys[i], v = key & 127;
                 let j = i;
-                if (i && (key >> 8) === (keys[i - 1] >> 8)) {
+                if (i && (key >> 7) === (keys[i - 1] >> 7)) {
                     const x = X[v], y = Y[v];
                     while (j > 0) {
                         const u = ORDER[j - 1];

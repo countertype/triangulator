@@ -9,16 +9,16 @@ const license = read('LICENSE');
 // Each sweep keeps its own scratch space. The short introductions replace
 // the longer notes in the sources, which cover some of the same ground
 const fan = section('fan', 'fan', [], `A single contour can admit a fan, or two fans separated by a diagonal.
-Equal turn signs alone would also admit a star. Checking the order of
-the rays from each fan center rules out triangles that fold back`);
+With strict turns of one sign, one run of rising edges establishes
+convexity. A fan from an inward corner must span less than one turn`);
 
 const planar = section('planar', 'planar', ['planarOrder', 'prepareOrder'], `The planar sweep visits vertices in (y, x) order. Each filled interval
 on the scanline has a chain of unfinished edges above it. A new vertex
 can cut several triangles from one end of the chain. Collinear vertices
 stay on the chain so neighboring triangles share complete edges
 
-For small inputs a height prefix and the vertex index fit in one word.
-Ties are resolved with the original coordinates. Shared points and
+Small inputs pack coordinate offsets or a height prefix with the vertex
+index. Original coordinates resolve ties. Shared points and
 large inputs use linked chains so splitting a region moves only its pivot`);
 
 const crossing = section('crossing', 'crossing', [], `When two edges become neighbors, the sweep checks for a crossing.

@@ -121,11 +121,11 @@ The notch illustrates the planar sweep. For a single contour, [`triangulate`](sr
 
 [fan.js](src/fan.js) handles triangles and quadrilaterals directly. In a convex quadrilateral either diagonal is interior, so the shorter one is used. In a concave quadrilateral the diagonal must meet the inward corner
 
-A longer ring with one inward corner suggests a *fan* from that corner to every nonadjacent vertex. If all the turns have the same sign, any vertex is a candidate
+For a longer ring, count the turns in each direction and the runs of rising edges. If every turn has the same strict sign, each revolution of the edge directions ends one rising run. A horizontal edge at the top ends the run just as a descending edge would. One run establishes convexity. Joining every second vertex of a regular pentagon draws a star that turns the same way at every corner but has two rising runs
 
-Joining every second point of a pentagon draws a star that turns the same way at every corner. To rule out such a fold, follow the rays from the candidate vertex to the others in contour order. Each pair of consecutive rays must form a triangle with the contour’s orientation, and the whole sequence must span less than one revolution
+A ring with one inward corner suggests a *fan* from that corner to every nonadjacent vertex. Follow the rays from the corner to the others in contour order. Each pair of consecutive rays must form a triangle with the contour’s orientation, and the whole sequence must span less than one revolution
 
-Once this test establishes that a ring is convex, we can choose diagonals that avoid a long fan of thin triangles. Cutting off alternate vertices leaves a smaller convex ring. Repeating the operation doubles the stride each time. The resulting pattern depends only on the vertex count, so `fan.js` uses array literals for 5–8 vertices and caches the pattern for 9–128 vertices. Each ring still passes the geometric checks and each caller receives its own index array
+For a convex ring, we can choose diagonals that avoid a long fan of thin triangles. Cutting off alternate vertices leaves a smaller convex ring. Repeating the operation doubles the stride each time. The resulting pattern depends only on the vertex count, so `fan.js` uses array literals for 5–8 vertices and caches the pattern for 9–128 vertices. Each ring still passes the geometric checks and each caller receives its own index array
 
 ### Two fans sharing a diagonal
 
@@ -135,7 +135,7 @@ To divide the ring as evenly as possible, pair each vertex with the one halfway 
 
 For the split to work, the two arcs must lie strictly on opposite sides of the line through the diagonal. Each fan must also pass the ray test above. If both checks succeed, the fans meet along the diagonal and together follow the original outline. If no split works, the planar sweep takes over, as it did for the notch
 
-In [`shortRing`](src/fan.js) the search is limited to 7–12 vertices. A bit per vertex records the inward corners so each arc can be checked with a mask. To avoid thin triangles, the split also requires twice each triangle’s area to exceed 1/128 of the sum of its two squared spoke lengths. Both sides of this comparison scale with the square of the coordinates
+The [diagonal search](src/fan.js) covers rings with 7–16 vertices. A bit per vertex records the inward corners so each arc can be checked with a mask. To avoid thin triangles, the split also requires twice each triangle’s area to exceed 1/128 of the sum of its two squared spoke lengths. Both sides of this comparison scale with the square of the coordinates
 
 ### A planar sweep
 
@@ -240,9 +240,9 @@ For integer coordinates spanning at most 4,096 units per axis, the determinant t
 
 In the notch example, vertex 5 comes third in sweep order. The planar sweep records this as `ORDER[2] = 5` and `RANK[5] = 2`, leaving the caller’s coordinates in contour order. The general loop also uses the high bit of `ORDER` to mark a coincident successor
 
-For up to 128 vertices across all contours, [`orderSmall`](src/planar.js) packs a height prefix and the original vertex index into one 32-bit word. The prefix comes from the high bits of the height rounded to a 32-bit float, with the order of negative magnitudes reversed. Sorting these words puts vertices with different prefixes in sweep order
+For up to 128 vertices across all contours, [`orderSmall`](src/planar.js) sorts one 32-bit word per vertex. Seven bits hold the original index. That leaves 13 bits for a signed y offset and 12 bits for an unsigned x offset, with the first vertex near the center of both ranges. The sweep uses this order only if decoding every offset recovers the original coordinate exactly
 
-Two heights that round to the same value can still differ in the original coordinates. Within each group of equal prefixes, insertion sort compares the original y and x values. Equal points retain their input order. The same storage then holds the events for the sweep
+If any coordinate falls outside that grid, the upper 25 bits of each word hold a prefix of the height relative to the first vertex. Subtracting a common origin helps preserve small differences in a drawing translated far from zero. Equal prefixes can still hide distinct coordinates. Within each group of ties, insertion sort compares the original y and x values. Equal points retain their input order. The same storage then holds the events for the sweep
 
 If all vertices are distinct, each chain fits in a fixed row of byte-sized indices. If any vertices coincide, the general loop uses the order already computed to handle all incident edges at each point together
 

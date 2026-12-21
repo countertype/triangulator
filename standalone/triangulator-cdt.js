@@ -13,8 +13,8 @@
 // can cut several triangles from one end of the chain. Collinear vertices
 // stay on the chain so neighboring triangles share complete edges
 //
-// For small inputs a height prefix and the vertex index fit in one word.
-// Ties are resolved with the original coordinates. Shared points and
+// Small inputs pack coordinate offsets or a height prefix with the vertex
+// index. Original coordinates resolve ties. Shared points and
 // large inputs use linked chains so splitting a region moves only its pivot
 const {planar, planarOrder, prepareOrder} = (() => {
     const SIZE = 128;
@@ -147,22 +147,31 @@ const {planar, planarOrder, prepareOrder} = (() => {
         }
 
         function orderSmall(data, dim, n) {
+            const ox = (data[0] | 0) - 2048, oy = data[1] | 0;
+            let needsPrefix = 0;
             for (let v = 0, j = 0; v < n; v++, j += dim) {
                 const x = data[j], y = data[j + 1];
-                if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
                 X[v] = x; Y[v] = y;
-                heights[v] = y === 0 ? 0 : y;
-                const bits = EVENTS[v];
-                EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~255) | v;
+                const dx = x - ox, dy = y - oy;
+                needsPrefix |= +(x !== (dx & 4095) + ox) | +(y !== ((dy << 19) >> 19) + oy);
+                EVENTS[v] = (dy << 19) | (dx << 7) | v;
+            }
+            if (needsPrefix) {
+                for (let v = 0; v < n; v++) {
+                    if (!Number.isFinite(X[v]) || !Number.isFinite(Y[v])) return null;
+                    heights[v] = (Y[v] - Y[0]) + 0; // normalize signed zero
+                    const bits = EVENTS[v];
+                    EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~127) | v;
+                }
             }
             const keys = views[n] ??= EVENTS.subarray(0, n);
             keys.sort();
 
             let shared = false;
             for (let i = 0; i < n; i++) {
-                const key = keys[i], v = key & 255;
+                const key = keys[i], v = key & 127;
                 let j = i;
-                if (i && (key >> 8) === (keys[i - 1] >> 8)) {
+                if (i && (key >> 7) === (keys[i - 1] >> 7)) {
                     const x = X[v], y = Y[v];
                     while (j > 0) {
                         const u = ORDER[j - 1];
