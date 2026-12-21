@@ -108,9 +108,15 @@ Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, ins
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
 - [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
+### Triangle quality
+
+[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) study triangulations that minimize the largest angle. Their work informed our investigation of local improvements during the planar sweep
+
+For ordinary triangulation of larger polygons, the JavaScript, TypeScript and native Rust implementations can [flip a diagonal](js/DOCS.md#choosing-diagonals) as soon as the triangle on its other side appears. The sweep checks selected diagonals to reduce thin triangles
+
 ### Delaunay edge legalization
 
-The planar sweep carries a neighboring triangle index along each unfinished edge. This gives the legalization pass its starting edges without rebuilding adjacency. [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. Here we defer flips until the sweep ends, so a flip cannot invalidate an unfinished chain
+[Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. For constrained Delaunay triangulation, triangulator records the neighboring triangle along each unfinished edge and defers flips until the sweep ends. This keeps the chains intact and lets legalization begin without rebuilding adjacency
 
 - [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) describes diagonal flips. [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) informed the use of flat triangle indices, paired edges and a stack of pending checks
 - [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) inspired the separation of triangulation and legalization, local propagation after a flip and the use of coordinate bounds to choose arithmetic precision. triangulator works directly with the supplied coordinates
