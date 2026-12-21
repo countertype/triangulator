@@ -17,6 +17,8 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 
 ## API
 
+TypeScript declarations are included for `triangulator`, `triangulator/cdt` and `triangulator/batch`
+
 ```js
 triangulate(data, holeIndices, dim = 2, rule = 'nonzero')
 ```
@@ -156,7 +158,7 @@ Run these commands from the monorepo root. Importing the JavaScript package requ
 ```sh
 npm ci
 npm test -w js                       # check both standalone modules and fill rules
-npm run build -w js                  # generate both standalone ES modules locally
+npm run build -w js                  # build standalone modules and type declarations
 npm run bench                        # one JavaScript sample run
 node benchmarks/bench-small.mjs      # single rings by vertex count
 npm run bench:crossing               # self-intersections against libtess-ts
