@@ -105,6 +105,17 @@ for (let n = 13; n <= 16; n++) {
         assert.equal(trianglesArea({vertices, triangles}), polygonArea({vertices, holes: []}));
     }
 }
+// Inward corners 0, 2, 4 and 6 are never opposite in this decagon.
+// Rotate the split across the mask boundary and check both windings
+const uneven = [[5, 0], [8, 6], [2, 5], [-3, 10], [-4, 3], [-10, 0], [-4, -3], [-3, -10], [3, -10], [8, -6]];
+for (const points of [uneven, uneven.slice().reverse()]) {
+    for (let i = 0; i < points.length; i++) {
+        const vertices = points.slice(i).concat(points.slice(0, i)).flat();
+        const triangles = fan(vertices, 2);
+        assert.equal(triangles.length, 3 * (points.length - 2));
+        assert.equal(trianglesArea({vertices, triangles}), polygonArea({vertices, holes: []}));
+    }
+}
 // No tested diagonal separates the two sides of this notch
 assert.equal(fan([0, 0, 6, 0, 6, 5, 4, 5, 4, 2, 2, 2, 2, 5, 0, 5], 2), null);
 

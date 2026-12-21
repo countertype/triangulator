@@ -131,7 +131,9 @@ For a convex ring, we can choose diagonals that avoid a long fan of thin triangl
 
 A diagonal can turn a ring with several inward corners into two pieces that each admit a fan. The angles at the endpoints change when the ring splits, so only the corners strictly between them count. Each of the two arcs may have at most one inward corner of its own
 
-To divide the ring as evenly as possible, pair each vertex with the one halfway around the contour, rounding down for odd sizes. An octagon has four such diagonals. A heptagon has seven, each dividing the outline into arcs of three and four edges
+With four inward corners, two must be the endpoints of the diagonal. The other two must lie on different arcs. In contour order, the only candidates join the first corner to the third or the second to the fourth. With more than four, the search stops here
+
+With two or three inward corners, the search tries balanced splits. It pairs each vertex with the one halfway around the contour, rounding down for odd sizes. An octagon has four such diagonals. A heptagon has seven, each dividing the outline into arcs of three and four edges
 
 For the split to work, the two arcs must lie strictly on opposite sides of the line through the diagonal. Each fan must also pass the ray test above. If both checks succeed, the fans meet along the diagonal and together follow the original outline. If no split works, the planar sweep takes over, as it did for the notch
 

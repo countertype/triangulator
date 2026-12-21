@@ -76,13 +76,30 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
     // With strict turns of one sign, each full turn of the edge directions
     // ends one run of rising edges. A star makes more than one such turn
     if (!reflex) return peaks === 1 ? convexPattern(n) : null;
-    if (!(reflex & (reflex - 1))) return finish(data, dim, n, 31 - Math.clz32(reflex), area);
+
+    // Clearing the lowest set bit leaves the mask from the second
+    // inward corner onward, then the third and fourth
+    const second = reflex & (reflex - 1);
+    if (!second) return finish(data, dim, n, 31 - Math.clz32(reflex), area);
     if (n < 7) return null;
 
-    // Opposite vertices divide the ring into arcs whose lengths differ by at most one
-    // For even n the second half of the walk would repeat the same diagonals
+    const third = second & (second - 1);
+    const fourth = third & (third - 1);
+    if (fourth & (fourth - 1)) return null;
+
+    // With four inward corners, two must be endpoints of the diagonal
+    // and one must lie on each open arc. In contour order that leaves
+    // only a–c and b–d. XOR isolates the bit cleared at each step
+    if (fourth) {
+        const a = 31 - Math.clz32(reflex ^ second), b = 31 - Math.clz32(second ^ third);
+        const c = 31 - Math.clz32(third ^ fourth), d = 31 - Math.clz32(fourth);
+        const sign = Math.sign(area);
+        return pair(data, dim, n, a, c, 1 << b, fourth, reflex, sign)
+            || pair(data, dim, n, b, d, 1 << c, 1 << a, reflex, sign);
+    }
+
+    // With two or three inward corners, try each balanced split once
     const span = n >> 1, count = n & 1 ? n : span, sign = Math.sign(area);
-    let indices: number[] | undefined;
     for (let i = 0; i < count; i++) {
         const j = i + span < n ? i + span : i + span - n;
         const a = Math.min(i, j), b = Math.max(i, j);
@@ -92,12 +109,8 @@ export default function fan(data: NumericArray, dim: number): number[] | null {
         const inner = reflex & ((1 << b) - (2 << a));
         const outer = reflex & ~((2 << b) - (1 << a));
         if ((inner & (inner - 1)) | (outer & (outer - 1))) continue;
-        if (!separates(data, dim, a, b, sign)) continue;
-
-        // Failed attempts can reuse the array. A successful pair overwrites every entry
-        indices ||= new Array(3 * (n - 2));
-        if (arc(data, dim, n, a, b, inner, reflex, sign, indices, 0) &&
-            arc(data, dim, n, b, a, outer, reflex, sign, indices, 3 * (b - a - 1))) return indices;
+        const out = pair(data, dim, n, a, b, inner, outer, reflex, sign);
+        if (out) return out;
     }
     return null;
 }
@@ -214,4 +227,11 @@ function convexPattern(n: number) {
     }
     if (n <= CACHE_LIMIT) patterns[n] = triangles.slice();
     return triangles;
+}
+
+function pair(data: NumericArray, dim: number, n: number, a: number, b: number, inner: number, outer: number, reflex: number, sign: number) {
+    if (!separates(data, dim, a, b, sign)) return null;
+    const indices = new Array<number>(3 * (n - 2));
+    return arc(data, dim, n, a, b, inner, reflex, sign, indices, 0) &&
+        arc(data, dim, n, b, a, outer, reflex, sign, indices, 3 * (b - a - 1)) ? indices : null;
 }
