@@ -31,9 +31,16 @@ export function createTriangulator(source) {
         } else if (length < 6 || length % 2) return null;
         doubles.set(data, input);
         if (count && !copyHoles(holes, count, length / dim)) return null;
-        const ok = run(length, count, dim, rule === 'evenodd');
+        const result = run(length, count, dim, rule === 'evenodd');
         if (!words.length) refresh();
-        if (!ok) return null;
+        if (!result) return null;
+
+        // V8 can share the storage of an array literal until the caller writes
+        // to it. These are the first four sizes handled by the short-ring test
+        if (result === 5) return {triangles: [0, 1, 2, 2, 3, 4, 0, 2, 4], vertices: data};
+        if (result === 6) return {triangles: [0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4], vertices: data};
+        if (result === 7) return {triangles: [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 4, 4, 6, 0], vertices: data};
+        if (result === 8) return {triangles: [0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 4, 6, 0], vertices: data};
 
         const triangles = readTriangles(words, words[layout + 2] >>> 2, words[layout + 3]);
         const extra = words[layout + 5];

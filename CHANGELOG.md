@@ -2,6 +2,7 @@
 
 ## Unreleased · WebAssembly
 
+- For verified convex rings of 5–8 packed xy pairs, the loader returns a fresh array with the known index pattern and skips the copy from WebAssembly memory
 - The loader uses native base64 decoding where available and reserves space for one short ring at initialization
 - Packed rings of 5–32 vertices share a fan test so V8 can defer compiling the sweeps on convex input
 

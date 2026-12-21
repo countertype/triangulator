@@ -97,6 +97,17 @@ impl Triangulator {
         self.triangulate(data, hole_indices, dim, rule, &mut mesh.triangles, &mut mesh.added)
     }
 
+    /// The WASM loader can return a fresh array literal for a known convex
+    /// pattern. A zero length asks it to read the ordinary output buffer
+    #[doc(hidden)]
+    pub fn triangulate_wasm(&mut self, polygon: Polygon<'_>, mesh: &mut Mesh) -> Option<usize> {
+        self.planar.convex = false;
+        if !self.triangulate_into(polygon, mesh) {
+            return None;
+        }
+        Some(if self.planar.convex { polygon.data.len() / 2 } else { 0 })
+    }
+
     /// Triangulate a polygon into `triangles`, three vertex indices for each
     ///
     /// Each vertex occupies `dim` values in `data`, with x and y first. Each entry in `hole_indices`

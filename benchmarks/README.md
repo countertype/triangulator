@@ -12,11 +12,11 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.082 | 0.126 | 0.117 |
-| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.660 | 0.491 |
-| With holes, 5–80 vertices | 1,000 | 1.358 | 2.126 | 2.863 |
-| Large, 81–512 vertices | 1,000 | 6.620 | 9.796 | 14.590 |
-| Full fixture | 119,680 | 76.472 | 106.917 | 191.390 |
+| Convex, 5–80 vertices | 1,000 | 0.071 | 0.118 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.657 | 0.494 |
+| With holes, 5–80 vertices | 1,000 | 1.309 | 2.085 | 2.782 |
+| Large, 81–512 vertices | 1,000 | 6.992 | 9.895 | 14.855 |
+| Full fixture | 119,680 | 75.169 | 105.377 | 191.029 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -28,9 +28,9 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.529 | 0.208 | 1.478 | 3.016 |
-| Compact WASM | 1.798 | 0.190 | 1.070 | 2.882 |
-| Earstrip WASM 0.5.0 | 2.802 | 0.554 | 1.522 | 4.356 |
+| triangulator WASM | 1.499 | 0.204 | 1.375 | 2.912 |
+| Compact WASM | 1.831 | 0.188 | 1.006 | 2.842 |
+| Earstrip WASM 0.5.0 | 2.784 | 0.544 | 1.516 | 4.334 |
 
 Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for the default build and during import for compact and Earstrip. The total includes both phases
 

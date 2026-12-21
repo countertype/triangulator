@@ -172,7 +172,7 @@ pub(crate) const SHORT: std::ops::RangeInclusive<usize> =
 
 /// Try a fan on packed xy pairs and consider a split for 7–12 vertices
 #[cfg_attr(target_arch = "wasm32", inline(never))]
-pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
+pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>, convex: &mut bool) -> bool {
     let n = data.len() / 2;
     debug_assert!(SHORT.contains(&n));
     let at = |i: usize| (data[2 * i], data[2 * i + 1]);
@@ -200,7 +200,12 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>) -> bool {
     // At most four reflex vertices can participate in this split, one on
     // each open arc and two at the endpoints of the diagonal
     match bits.count_ones() {
-        0 => return finish(&at, n, 0, 0, area, out),
+        0 => {
+            // Consistent turns alone also admit stars. Only a verified fan
+            // can use the convex index pattern
+            *convex = finish(&at, n, 0, 0, area, out);
+            return *convex;
+        }
         1 => return finish(&at, n, bits.trailing_zeros() as usize, 1, area, out),
         2..=4 if (7..=12).contains(&n) => (),
         _ => return false,

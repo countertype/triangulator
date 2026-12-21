@@ -43,28 +43,27 @@ pub extern "C" fn prepare(coordinates: usize, holes: usize) -> *const u32 {
     })
 }
 
-/// Zero indicates a declined input. Output lengths count indices and xy coordinates
+/// Zero declines the input. Every success writes the full layout for older
+/// loaders. Values above one also identify the size of a verified convex ring
 #[no_mangle]
-pub extern "C" fn run(coordinates: usize, holes: usize, dim: usize, even_odd: bool) -> bool {
+pub extern "C" fn run(coordinates: usize, holes: usize, dim: usize, even_odd: bool) -> usize {
     WORK.with(|cell| {
-        let Ok(mut state) = cell.try_borrow_mut() else { return false };
-        let Some(w) = state.as_mut() else { return false };
-        let Some(data) = w.coordinates.get(..coordinates) else { return false };
-        let Some(starts) = w.holes.get(..holes) else { return false };
+        let Ok(mut state) = cell.try_borrow_mut() else { return 0 };
+        let Some(w) = state.as_mut() else { return 0 };
+        let Some(data) = w.coordinates.get(..coordinates) else { return 0 };
+        let Some(starts) = w.holes.get(..holes) else { return 0 };
         let rule = if even_odd { Rule::EvenOdd } else { Rule::NonZero };
         let polygon = Polygon { data, hole_indices: starts, dim, rule };
-        let ok = if cfg!(feature = "bench-cdt") {
-            w.engine.cdt_into(polygon, &mut w.mesh)
+        let pattern = if cfg!(feature = "bench-cdt") {
+            w.engine.cdt_into(polygon, &mut w.mesh).then_some(0)
         } else {
-            w.engine.triangulate_into(polygon, &mut w.mesh)
+            w.engine.triangulate_wasm(polygon, &mut w.mesh)
         };
-        if !ok {
-            return false;
-        }
+        let Some(n) = pattern else { return 0 };
         w.layout[2] = w.mesh.triangles.as_ptr() as u32;
         w.layout[3] = w.mesh.triangles.len() as u32;
         w.layout[4] = w.mesh.added.as_ptr() as u32;
         w.layout[5] = w.mesh.added.len() as u32;
-        true
+        n.max(1)
     })
 }

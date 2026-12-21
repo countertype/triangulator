@@ -86,10 +86,10 @@ Sizes in bytes for the current source build with rustc 1.92.0 and default gzip c
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 106,482 | 40,425 |
-| `triangulator.compact.wasm` | 86,926 | 33,500 |
-| `triangulator.js` | 146,050 | 56,266 |
-| `triangulator.compact.js` | 119,978 | 46,703 |
+| `triangulator.wasm` | 106,533 | 40,444 |
+| `triangulator.compact.wasm` | 86,987 | 33,542 |
+| `triangulator.js` | 146,705 | 56,388 |
+| `triangulator.compact.js` | 120,645 | 46,921 |
 
 ## Speed
 
@@ -101,11 +101,11 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.082 | 0.126 | 0.117 |
-| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.660 | 0.491 |
-| With holes, 5–80 vertices | 1,000 | 1.358 | 2.126 | 2.863 |
-| Large, 81–512 vertices | 1,000 | 6.620 | 9.796 | 14.590 |
-| Full fixture | 119,680 | 76.472 | 106.917 | 191.390 |
+| Convex, 5–80 vertices | 1,000 | 0.071 | 0.118 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.413 | 0.657 | 0.494 |
+| With holes, 5–80 vertices | 1,000 | 1.309 | 2.085 | 2.782 |
+| Large, 81–512 vertices | 1,000 | 6.992 | 9.895 | 14.855 |
+| Full fixture | 119,680 | 75.169 | 105.377 | 191.029 |
 
 ### Startup
 
@@ -113,11 +113,11 @@ The [startup benchmark](https://github.com/countertype/triangulator/blob/main/be
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.529 | 0.208 | 1.478 | 3.016 |
-| Compact WASM | 1.798 | 0.190 | 1.070 | 2.882 |
-| Earstrip WASM 0.5.0 | 2.802 | 0.554 | 1.522 | 4.356 |
+| triangulator WASM | 1.499 | 0.204 | 1.375 | 2.912 |
+| Compact WASM | 1.831 | 0.188 | 1.006 | 2.842 |
+| Earstrip WASM 0.5.0 | 2.784 | 0.544 | 1.516 | 4.334 |
 
-The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps
+The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps. For 5–8 vertices, the loader can return the verified index pattern directly. Each result owns its array
 
 ### Constrained Delaunay triangulation
 

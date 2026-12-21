@@ -76,7 +76,9 @@ fn two_fans_in_both_directions() {
             points.rotate_left(1);
             let data: Vec<_> = points.iter().flatten().copied().collect();
             let mut out = vec![99];
-            assert!(crate::fan::short_ring(&data, &mut out));
+            let mut convex = false;
+            assert!(crate::fan::short_ring(&data, &mut out, &mut convex));
+            assert!(!convex);
             assert_eq!(out[0], 99);
             assert_eq!(out.len(), 19);
             let mut area = 0.;
@@ -98,7 +100,9 @@ fn declined_split_preserves_output() {
         [0., 0., 6., 0., 6., 5., 4., 5., 4., 2., 2., 2., 2., 5., 0., 5.],
         [0., 0., 8., 0., 7., 2., 8., 4., 8., 8., 0., 8., 0.001, 7.999, 0., 4.],
     ] {
-        assert!(!crate::fan::short_ring(&data, &mut out));
+        let mut convex = false;
+        assert!(!crate::fan::short_ring(&data, &mut out, &mut convex));
+        assert!(!convex);
         assert_eq!(out, [99]);
     }
 }

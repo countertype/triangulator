@@ -109,6 +109,7 @@ pub(crate) struct Planar {
     starts: Vec<u32>,
     /// After a run that took a polygon: it has vertices at the same point
     pub(crate) shared: bool,
+    pub(crate) convex: bool,
 }
 
 impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
@@ -580,7 +581,7 @@ impl Planar {
         }
         self.shared = false;
         if holes.is_empty() && dim == 2 && fan::SHORT.contains(&n) {
-            if fan::short_ring(data, out) {
+            if fan::short_ring(data, out, &mut self.convex) {
                 return Ok(());
             }
         } else if holes.is_empty() && n <= FAN_SIZE {

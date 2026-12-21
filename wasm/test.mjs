@@ -26,9 +26,22 @@ assert.equal(triangulate(bow, null, 0), null);
 assert.equal(triangulate(bow, [-1]), null);
 assert.equal(triangulate([0, 0, 1, 0, 0, 1, 9]), null);
 
+// Compare the loader’s short arrays with the indices in the binary. A
+// caller may edit a returned mesh before another call with the same shape
+const direct = new WebAssembly.Instance(module).exports;
+function binaryIndices(vertices) {
+    const layout = direct.prepare(vertices.length, 0) >>> 2;
+    const input = new Uint32Array(direct.memory.buffer)[layout] >>> 3;
+    new Float64Array(direct.memory.buffer).set(vertices, input);
+    assert.ok(direct.run(vertices.length, 0, 2, false));
+    const words = new Uint32Array(direct.memory.buffer);
+    const start = words[layout + 2] >>> 2;
+    return Array.from(words.subarray(start, start + words[layout + 3]));
+}
+
 // Clockwise rings use every bit of the turn mask at 32 vertices. Check
 // both sides of the cutoff before a larger call grows the workspace
-for (const n of [5, 6, 7, 12, 13, 31, 32, 33]) {
+for (const n of [5, 6, 7, 8, 9, 12, 13, 31, 32, 33]) {
     for (const sign of [-1, 1]) {
         const vertices = Array.from({length: n}, (_, i) => {
             const a = sign * i * 2 * Math.PI / n;
@@ -37,6 +50,16 @@ for (const n of [5, 6, 7, 12, 13, 31, 32, 33]) {
         const mesh = triangulate(vertices);
         assert.equal(mesh.triangles.length, 3 * (n - 2));
         assert.deepEqual(compact(vertices), mesh);
+        const indices = binaryIndices(vertices);
+        assert.deepEqual(mesh.triangles, indices);
+        const changed = triangulate(vertices);
+        changed.triangles.fill(0);
+        assert.deepEqual(mesh.triangles, indices);
+        assert.deepEqual(triangulate(vertices).triangles, indices);
+        // A reflex corner changes the diagonals even at the same vertex count
+        const dent = vertices.slice();
+        dent[2] = dent[3] = 0;
+        assert.deepEqual(triangulate(dent).triangles, binaryIndices(dent));
         assert.ok(Math.abs(trianglesArea(mesh) - n * Math.sin(2 * Math.PI / n) / 2) < 1e-10);
     }
 }
