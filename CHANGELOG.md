@@ -1,5 +1,11 @@
 # Changelog
 
+## JavaScript 0.0.9 · TypeScript 0.0.8
+
+- Convex rings are verified in one pass. For rings with 7–16 vertices, the fan test uses the positions of inward corners to find a separating diagonal
+- The planar sweep packs both coordinate offsets and the vertex index into one sort key when the offsets fit exactly
+- Above 128 vertices, the planar sweep remembers a diagonal in each filled region. This reduces thin triangles and can change the triangle indices returned by ordinary triangulation
+
 ## Rust 0.0.7 · WebAssembly 0.0.5
 
 - The planar sweep handles shared corners where one filled region closes and another opens, including constrained Delaunay meshes in Rust
