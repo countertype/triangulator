@@ -11,6 +11,8 @@ Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. It handle
 
 Each package has its own release cycle and zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
 
+For a single JavaScript file, copy [triangulator.js](single/triangulator.js) or [triangulator-cdt.js](single/triangulator-cdt.js). Both are [standalone ES modules](single/README.md)
+
 The [WebAssembly build](wasm/README.md) runs the Rust triangulator in browsers and Node.js. Choose a standalone ES module or load the binary separately
 
 ## Fill rules
@@ -61,7 +63,7 @@ Use Node.js 22 or newer, npm and a recent stable Rust toolchain. Run from the re
 
 ```sh
 npm ci
-npm run build       # standalone JS modules and compiled TypeScript
+npm run build       # refresh single/ and build JavaScript declarations and TypeScript
 npm test            # JS and TS tests, then exact mesh comparisons
 npm run test:rust   # export fixtures, run Cargo tests and the geometry checks
 rustup target add wasm32-unknown-unknown

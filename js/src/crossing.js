@@ -43,7 +43,7 @@ let cap = 0; // input vertex and edge capacity
 /** @type {Int32Array} */ let TOP; // original upper vertex, used with LO for line tests
 /** @type {Float64Array} */ let SPLIT; // last split of each edge in this sweep
 /** @type {Int32Array} */ let ORDER; // input vertices in sweep order
-/** @type {Int32Array} */ let ORDER2; // sort buffer; afterwards the inverse of ORDER
+/** @type {Int32Array} */ let ORDER2; // sort buffer, then the inverse of ORDER
 /** @type {Int32Array} */ let POS; // per edge: its index in `act` when it was last placed
 /** @type {Uint32Array} */ let K0; // radix sort keys, and a second buffer to sort into
 /** @type {Uint32Array} */ let K1;
@@ -78,11 +78,11 @@ const zeros = [];
 let added = []; // x, y of each vertex added at a crossing, in output order
 // Scratch for `handlePoint`, describing the point being processed:
 /** @type {number[]} */
-const leaving = []; // edges that leave it, left to right
+const leaving = []; // edges leaving the current event, left to right
 /** @type {number[]} */
 const leavingWind = []; // winding number of the interval to the right of each
 /** @type {number[]} */
-const here = []; // input vertices located at it
+const here = []; // input vertices at the current event
 
 // Pending crossing events: a binary min-heap ordered by (y, x), stored as parallel arrays. Entry i
 // says that active edges heapA[i] and heapB[i], adjacent when it was pushed, meet at (heapX[i], heapY[i]).
@@ -672,7 +672,7 @@ function handlePoint(px, py, rep, count, lo, hi) {
         }
         was = now;
     }
-    let renamed = -1; // a region that the gaps further right have to go from
+    let renamed = -1; // previous region index for intervals to the right
     if (boundaries > 0) {
         if (inRight) { b = regionOf[act[hi - 1]]; prependLeft(b, rep); }
         if (boundariesLeaving === 0 && a >= 0) {

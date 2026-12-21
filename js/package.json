@@ -40,7 +40,7 @@
     "self-intersection"
   ],
   "scripts": {
-    "build": "node scripts/build-single.mjs && npm run build:types",
+    "build": "node scripts/build-single.mjs --update && npm run build:types",
     "build:types": "tsc -p ../ts --emitDeclarationOnly --declarationMap false --outDir dist/types && node ../ts/scripts/copy-batch.mjs --types-only",
     "prepack": "npm run build:types",
     "test": "node test/check-fast.mjs && node test/check-fan.mjs && npm run build:types && tsc --noEmit --strict --target ES2022 --module NodeNext test/types.mts"

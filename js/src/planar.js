@@ -160,7 +160,7 @@ function locate(v, leftFence) {
     } else {
         // e is right of v, or through it: walk left to the first edge that is left of v
         for (;;) {
-            if (e === leftFence) return false; // only with coordinates too large for the sentinel offset
+            if (e === leftFence) return false; // the search reached the left fence
             l = LEFT[e];
             const sl = side(l, v);
             if (sl < 0) break;
