@@ -90,22 +90,42 @@ pub(crate) fn by_counting_points(pts: &[[f64; 2]], n: usize, rank: &mut [u32]) {
     count_rows(&xs[..n], &ys[..n], &mut rank[..n]);
 }
 
-/// By insertion: for not very many vertices, any coordinates, and vertices at the same point, which end
-/// up next to each other
-pub(crate) fn by_insertion(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mut [u32]) {
+/// Rounding heights to f32 preserves their order except for ties. Keep
+/// the high 24 bits of a sortable height and use the low byte for the
+/// input index, so even an unstable sort keeps equal points in input order
+pub(crate) fn by_prefix(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mut [u32]) {
+    const { assert!(crate::planar::SMALL <= 256) };
+    debug_assert!(n <= crate::planar::SMALL);
     for v in 0..n {
-        let [x, y] = pts[v];
-        let mut i = v;
-        while i > 0 {
-            let u = order[i - 1];
-            let [ux, uy] = pts[u as usize];
-            if uy < y || (uy == y && ux <= x) {
-                break;
+        let y = pts[v][1];
+        // Normalize signed zero before dropping precision. Reverse the
+        // magnitude ordering for negatives and place positives above them
+        let bits = (if y == 0. { 0.0 } else { y as f32 }).to_bits();
+        let key = if bits >> 31 != 0 { !bits } else { bits ^ (1 << 31) };
+        order[v] = (key & !255) | v as u32;
+    }
+    order[..n].sort_unstable();
+    // Recover the full (y, x) order within each prefix, including
+    // values that rounded to infinity or underflowed to zero
+    let mut previous = 0;
+    for i in 0..n {
+        let key = order[i];
+        let v = key & 255;
+        let mut j = i;
+        if i > 0 && key >> 8 == previous >> 8 {
+            let [x, y] = pts[v as usize];
+            while j > 0 {
+                let u = order[j - 1];
+                let [ux, uy] = pts[u as usize];
+                if uy < y || (uy == y && ux <= x) {
+                    break;
+                }
+                order[j] = u;
+                j -= 1;
             }
-            order[i] = u;
-            i -= 1;
         }
-        order[i] = v as u32;
+        order[j] = v;
+        previous = key;
     }
     finish(pts, n, order, rank)
 }

@@ -101,29 +101,29 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ### Standard polygon triangulation
 
-Node 25.5.0, V8 14.1 on an Apple M2 Max. Each cell gives the median of three process medians in milliseconds for the complete group, including input conversion and collection of indices. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
+The comparison uses triangulator 0.0.8 and triangulator-ts 0.0.7 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. Each cell gives the median of three process medians in milliseconds for the complete group, including input conversion and collection of indices. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator JS | 0.076 | 0.590 | 1.906 | 12.047 |
-| triangulator TS | 0.077 | 0.586 | 1.908 | 12.154 |
-| Earcut | 0.131 | 0.841 | 5.237 | 31.385 |
-| libtess-ts | 1.625 | 4.604 | 12.200 | 58.717 |
-| Delaunator | 1.257 | — | — | — |
+| triangulator JS | 0.068 | 0.600 | 2.034 | 12.049 |
+| triangulator TS | 0.066 | 0.612 | 1.925 | 12.095 |
+| Earcut | 0.132 | 0.843 | 5.429 | 31.868 |
+| libtess-ts | 1.655 | 4.699 | 12.651 | 58.735 |
+| Delaunator | 1.263 | — | — | — |
 
 ### CDT and refinement
 
-The triangulator JS and TS rows use the new `/cdt` entry points. Rows marked `+ refine` include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
+The triangulator JS and TS rows use the `/cdt` entry points. Rows marked `+ refine` include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
 
 | Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
 |---|---:|---:|---:|---:|
-| triangulator JS CDT | 0.243 | 1.396 | 3.950 | 8.578 |
-| triangulator TS CDT | 0.270 | 1.378 | 3.812 | 8.515 |
-| Earcut + refine | 0.381 | 1.618 | 6.622 | 15.850 |
-| Delaunator + Constrainautor | 1.568 | 5.425 | 12.777 | 28.444 |
-| poly2tri | 1.601 | 5.314 | 13.218 | 29.348 |
-| cdt2d | 7.819 | 37.483 | 113.078 | 297.769 |
-| Delaunator | 1.117 | — | — | — |
+| triangulator JS CDT | 0.230 | 1.553 | 4.087 | 8.467 |
+| triangulator TS CDT | 0.231 | 1.439 | 4.207 | 8.306 |
+| Earcut + refine | 0.365 | 1.690 | 6.698 | 16.524 |
+| Delaunator + Constrainautor | 1.677 | 5.594 | 13.778 | 29.403 |
+| poly2tri | 1.614 | 5.430 | 13.756 | 29.750 |
+| cdt2d | 7.992 | 37.806 | 114.084 | 303.766 |
+| Delaunator | 1.141 | — | — | — |
 
 See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
 
@@ -133,23 +133,23 @@ The [small ring comparison](https://github.com/countertype/triangulator/blob/mai
 
 This separate benchmark uses 20,000 random polygons, most of which cross themselves. Times are milliseconds per group, best of 15 passes on Node 25.5.0. Every pass includes all inputs, including calls that throw
 
-| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.5 |
+| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.8 |
 |---|---|--:|--:|--:|
-| Up to 12 | even-odd | 18,347 | 87.0 | **42.3** |
-| Up to 12 | nonzero | 18,347 | 88.9 | **42.5** |
-| 13 or more | even-odd | 1,653 | 750.1 | **265.6** |
-| 13 or more | nonzero | 1,653 | 818.9 | **256.2** |
+| Up to 12 | even-odd | 18,347 | 88.1 | **44.1** |
+| Up to 12 | nonzero | 18,347 | 89.6 | **43.4** |
+| 13 or more | even-odd | 1,653 | 769.2 | **272.6** |
+| 13 or more | nonzero | 1,653 | 825.5 | **262.3** |
 
 Both fill rules passed every area check in triangulator. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
 
 ### Size
 
-Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.2, then compressed with Node’s default gzip settings. The bundles export the default function for triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
+Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.7, then compressed with Node’s default gzip settings. The bundles export the default function for triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
 
 | | minified | gzipped |
 |---|--:|--:|
-| triangulator, current source | 27,538 | 11,631 |
-| triangulator/cdt, current source | 30,052 | 12,500 |
+| triangulator 0.0.8 | 25,696 | 11,134 |
+| triangulator/cdt 0.0.8 | 27,934 | 11,978 |
 | earcut 3.2.5 | 7,398 | 3,149 |
 | libtess-ts 0.1.0 | 22,870 | 8,941 |
 

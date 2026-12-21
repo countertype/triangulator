@@ -1,13 +1,14 @@
-//! Run the four workloads from benchmarks/bench-paths.mjs and stress repeated edge splits
+//! Compare sweep workloads, including shared corners and explicit closing vertices
 //!
 //!     cargo run --release --example bench_paths
+//!     cargo run --release --example bench_paths -- --cdt
 
 #[allow(dead_code)]
 mod common;
 use common::Polygon;
 use std::hint::black_box;
 use std::time::Instant;
-use triangulator::{Rule, Triangulator};
+use triangulator::{Mesh, Polygon as Input, Triangulator};
 
 fn figures(min: usize, range: usize, count: usize) -> Vec<Polygon> {
     (0..count)
@@ -38,13 +39,35 @@ fn regular(sizes: impl Iterator<Item = usize>, step: usize) -> Vec<Polygon> {
         .collect()
 }
 
+fn touching(n: u32, count: usize) -> Vec<Polygon> {
+    let mut data = Vec::new();
+    for i in 0..n {
+        let y = i as f64;
+        let x = y - n as f64 / 2.;
+        data.extend([x, y, x + 1., y, x + 1., y + 1., x, y + 1.]);
+    }
+    let holes: Vec<_> = (1..n).map(|i| 4 * i).collect();
+    (0..count)
+        .map(|_| Polygon { data: data.clone(), holes: holes.clone(), evenodd: n as f64, nonzero: n as f64 })
+        .collect()
+}
+
+fn closed(n: usize, count: usize) -> Vec<Polygon> {
+    let mut polygons = figures(n, 1, count);
+    for p in &mut polygons {
+        p.data.extend_from_within(..2);
+    }
+    polygons
+}
+
 fn main() {
     let tiles = common::read("tiles.bin");
-    let scaled = tiles
-        .iter()
-        .filter(|p| p.data.len() > 256)
-        .map(|p| Polygon { data: p.data.iter().map(|x| x * 0.123).collect(), holes: p.holes.clone(), evenodd: 0., nonzero: 0. })
-        .collect();
+    let scaled = |sizes: std::ops::RangeInclusive<usize>| {
+        tiles.iter()
+            .filter(|p| sizes.contains(&(p.data.len() / 2)))
+            .map(|p| Polygon { data: p.data.iter().map(|x| x * 0.123).collect(), holes: p.holes.clone(), evenodd: 0., nonzero: 0. })
+            .collect()
+    };
     let dense = common::read("cases.bin")
         .into_iter()
         .filter(|p| p.holes.is_empty() && (100..=300).contains(&(p.data.len() / 2)))
@@ -53,7 +76,12 @@ fn main() {
     let groups = [
         ("Figure eights 16–128", figures(16, 113, 3000)),
         ("Figure eights 129–368", figures(129, 240, 700)),
-        ("Scaled tiles 129+", scaled),
+        ("Scaled tiles 129+", scaled(129..=usize::MAX)),
+        ("Scaled tiles 17–128", scaled(17..=128)),
+        ("Touching squares 112", touching(28, 1000)),
+        ("Touching squares 1024", touching(256, 100)),
+        ("Closed figure eights 101", closed(100, 1000)),
+        ("Closed figure eights 501", closed(500, 200)),
         ("Original tiles", tiles),
         ("Convex rings 9–128", regular((9..=128).cycle().take(5000), 1)),
         ("Convex octagons", regular(std::iter::repeat_n(8, 45000), 1)),
@@ -61,14 +89,32 @@ fn main() {
         ("Stars 127, step 61", regular(std::iter::repeat_n(127, 10), 61)),
     ];
     let mut tri = Triangulator::new();
-    let (mut out, mut added) = (vec![], vec![]);
-    for (name, polygons) in groups {
+    let mut mesh = Mesh::default();
+    let cdt = std::env::args().any(|arg| arg == "--cdt");
+    for (name, mut polygons) in groups {
+        // Near a crossing, a rounded vertex can leave a degenerate face.
+        // Report declines separately so early exits cannot lower the timings
+        if cdt {
+            let total = polygons.len();
+            polygons.retain(|p| {
+                let input = Input { hole_indices: &p.holes, ..Input::new(&p.data) };
+                tri.cdt_into(input, &mut mesh)
+            });
+            if polygons.len() < total {
+                println!("{name}: {} of {total} declined before timing", total - polygons.len());
+            }
+            if polygons.is_empty() {
+                continue;
+            }
+        }
         let mut times = Vec::with_capacity(17);
         for round in 0..21 {
             let start = Instant::now();
             for p in &polygons {
-                assert!(tri.triangulate(black_box(&p.data), &p.holes, 2, Rule::NonZero, &mut out, &mut added));
-                black_box((&out, &added));
+                let input = Input { hole_indices: &p.holes, ..Input::new(black_box(&p.data)) };
+                let ok = if cdt { tri.cdt_into(input, &mut mesh) } else { tri.triangulate_into(input, &mut mesh) };
+                assert!(ok, "{name}");
+                black_box(&mesh);
             }
             if round >= 4 {
                 times.push(start.elapsed());

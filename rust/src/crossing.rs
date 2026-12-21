@@ -960,6 +960,14 @@ impl Crossing {
         done
     }
 
+    #[inline(always)]
+    fn orient(&mut self, i: i32, j: i32, reversed: bool) {
+        let mask = -(reversed as i32);
+        let up = (j & mask) | (i & !mask);
+        let lo = (i & mask) | (j & !mask);
+        self.edges[i as usize] = Edge { up, lo, top: up, wind: 1 + 2 * mask, ..Edge::default() };
+    }
+
     fn sweep(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, ranks: &[u32]) -> bool {
         let n = data.len() / dim;
         self.reason = "";
@@ -1040,31 +1048,44 @@ impl Crossing {
         if m == 0 {
             return true;
         }
-        // Reconstruct the stable order unless the loader discarded vertices
-        // The low bit flags coincident neighbors and is not part of the position
-        if m == n && ranks.len() == n {
-            for (v, &r) in ranks.iter().enumerate() {
-                let k = r >> 1;
-                self.order[k as usize] = v as i32;
-                self.order2[v] = k as i32;
+        // The low bit marks a coincident successor. Removing vertices
+        // leaves gaps but preserves relative order, including ties
+        if ranks.len() == n {
+            if m < n {
+                self.order2[..n].fill(-1);
+            }
+            for k in 0..m {
+                let i = if m == n { k as i32 } else { self.order[k] };
+                let j = self.edges[i as usize].lo;
+                let rank = ranks[i as usize];
+                let pos = (rank >> 1) as usize;
+                if m == n {
+                    self.order[pos] = i;
+                } else {
+                    self.order2[pos] = i;
+                }
+                self.orient(i, j, ranks[j as usize] < rank);
+            }
+            if m < n {
+                let mut k = 0;
+                for &v in &self.order2[..n] {
+                    if v >= 0 {
+                        self.order[k] = v;
+                        k += 1;
+                    }
+                }
+                debug_assert_eq!(k, m);
             }
         } else {
             self.sort_vertices(m);
             for k in 0..m {
                 self.order2[self.order[k] as usize] = k as i32;
             }
-        }
-
-        // Which end of each edge is the upper one, from the places of the two in the order: picked with a
-        // mask rather than a test, which the processor can't guess the outcome of. (The two are never at
-        // the same point, so their places say which comes first.)
-        for k in 0..m {
-            let i = self.order[k];
-            let j = self.edges[i as usize].lo;
-            let j_upper = (self.order2[j as usize] - k as i32) >> 31; // all ones if j comes first, else zero
-            let up = (j & j_upper) | (i & !j_upper);
-            let lo = (i & j_upper) | (j & !j_upper);
-            self.edges[i as usize] = Edge { up, lo, top: up, wind: 1 + 2 * j_upper, ..Edge::default() };
+            for k in 0..m {
+                let i = self.order[k];
+                let j = self.edges[i as usize].lo;
+                self.orient(i, j, self.order2[j as usize] < k as i32);
+            }
         }
 
         self.na = 0;

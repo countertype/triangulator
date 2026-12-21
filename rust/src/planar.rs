@@ -606,18 +606,29 @@ impl Planar {
         }
     }
 
-    pub(crate) fn cdt(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, out: &mut Vec<u32>, links: &mut Links) -> bool {
+    /// On a decline, return the stable ranks if ordering completed
+    pub(crate) fn cdt(
+        &mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, out: &mut Vec<u32>, links: &mut Links,
+    ) -> Result<(), &[u32]> {
         let n = data.len() / dim;
         // The high bit of a half-edge index is reserved for unresolved splits
         if !(3..=(i32::MAX as usize - 16) / 9).contains(&n) || holes.len() >= n / 3 {
-            return false;
+            return Err(&[]);
         }
         let done = if n <= SMALL {
-            self.sweep::<true>(data, holes, dim, n, nonzero, out, links).is_ok()
+            self.sweep::<true>(data, holes, dim, n, nonzero, out, links)
         } else {
-            self.sweep::<false>(data, holes, dim, n, nonzero, out, links).is_ok()
+            self.sweep::<false>(data, holes, dim, n, nonzero, out, links)
         };
-        done && links.legalize(&self.pts[..n], out)
+        if let Err(ranks) = done {
+            let len = ranks.len();
+            return Err(&self.rank[..len]);
+        }
+        if links.legalize(&self.pts[..n], out) {
+            Ok(())
+        } else {
+            Err(&self.rank[..n])
+        }
     }
 
     #[cfg_attr(target_arch = "wasm32", inline(never))]
@@ -669,8 +680,11 @@ impl Planar {
                 order::by_counting_rows(&self.xs, &self.ys, n, &mut self.rank)
             } else if n <= order::POINTS {
                 order::by_counting_points(&self.pts, n, &mut self.rank)
+            } else if cfg!(target_arch = "wasm32") {
+                // Reuse the large sweep's height bins to avoid linking another sort into WASM
+                order::by_height(&self.pts, n, min[1], max[1], &mut self.order, &mut self.rank);
             } else {
-                order::by_insertion(&self.pts, n, &mut self.order, &mut self.rank);
+                order::by_prefix(&self.pts, n, &mut self.order, &mut self.rank);
             }
         } else if !(whole
             && order::by_bytes(&self.pts, n, min, max[0] - min[0], max[1] - min[1], &mut self.wide, &mut self.spare, &mut self.rank))
@@ -830,9 +844,6 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
             }
             let Event { vertex: v, prev: p, kind } = *at!(self.events, k);
             if v & SAME != 0 {
-                if self.adjacency.links().is_some() {
-                    return false;
-                }
                 // several vertices at one point: all of them at once
                 self.s.shared = true;
                 let mut end = k + 1;
@@ -957,10 +968,76 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
         self.edges[n].right == right && !self.s.full
     }
 
-    /// The vertices at places `from..to` in the order are all at one point. (Kept apart from the rest, as
-    /// it is long and seldom wanted.) Returns what has changed, and false if the polygon isn't one to take
+    // If one filled interval ends where another begins, their edge pairs
+    // occupy the same gap. Replacing them directly avoids gathering and
+    // sorting a general incident fan. A closing hole still needs a merge
+    #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
+    fn touch(&mut self, first: Event, second: Event) -> Option<bool> {
+        let (end, start) = if first.kind == 3 { (first, second) } else { (second, first) };
+        if end.kind != 3 || start.kind != 0 {
+            return None;
+        }
+        let v = end.vertex & !SAME;
+        let w = start.vertex & !SAME;
+        // A zero-length edge may connect the two input vertices. It has
+        // never entered the active list, so its links cannot be read
+        if self.spans[end.prev as usize].up == w || self.spans[v as usize].up == w {
+            return Some(false);
+        }
+        let (el, er) = if self.edges[v as usize].right_side { (end.prev, v) } else { (v, end.prev) };
+        let (left, right) = (self.edges[el as usize], self.edges[er as usize]);
+        if left.right_side || !right.right_side || left.right != er {
+            return None;
+        }
+        let (l, r) = (left.left, right.right);
+        let turn = self.side(start.prev, self.spans[w as usize].lo);
+        let incoming = self.side(el, self.spans[er as usize].up);
+        if !self.edges[l as usize].right_side || !(turn < 0. || turn > 0.) || !(incoming < 0.) || !self.between(v, l, r) {
+            return Some(false);
+        }
+        let (a, b) = if turn < 0. { (start.prev, w) } else { (w, start.prev) };
+        // CDT pairs sides by index, so both faces use the same representative
+        let (last, next) = if self.adjacency.links().is_some() {
+            let rep = first.vertex & !SAME;
+            (rep, rep)
+        } else {
+            (v, w)
+        };
+        if !self.close(left.region, last) {
+            return Some(false);
+        }
+        self.open(a, b, next);
+        self.edges[l as usize].right = a;
+        self.edges[r as usize].left = b;
+        self.edges[a as usize].left = l;
+        self.edges[a as usize].right = b;
+        self.edges[b as usize].left = a;
+        self.edges[b as usize].right = r;
+        if !FIXED {
+            for e in [el, er] {
+                let edge = &mut self.edges[e as usize];
+                (edge.active, edge.left) = (false, l);
+            }
+            self.edges[a as usize].active = true;
+            self.edges[b as usize].active = true;
+            self.hint(v, b);
+        }
+        Some(true)
+    }
+
+    /// Keep multi-vertex events out of the ordinary vertex loop
     #[inline(never)]
     fn point(mut self, from: usize, to: usize, left: u32, nonzero: bool) -> (State, bool) {
+        if to == from + 2 {
+            if let Some(done) = self.touch(self.events[from], self.events[from + 1]) {
+                return (self.s, done);
+            }
+        }
+        // Other shared events need the crossing sweep to unify CDT indices
+        if self.adjacency.links().is_some() {
+            return (self.s, false);
+        }
         // room for the edges that end and that start there
         let (mut ends, mut starts) = (std::mem::take(self.ends), std::mem::take(self.starts));
         let done = self.point_with(from, to, left, &mut ends, &mut starts, nonzero);
