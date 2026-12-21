@@ -82,16 +82,18 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Sizes for version 0.0.2 are in bytes with rustc 1.92.0 and default gzip compression. The standalone modules include the loader and an embedded binary
+Sizes in bytes for the current source build with rustc 1.92.0 and default gzip compression. Each standalone ES module includes the loader and its binary, so only one file is needed
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 107,708 | 40,343 |
-| `triangulator.compact.wasm` | 84,492 | 31,876 |
-| `triangulator.js` | 146,427 | 56,052 |
-| `triangulator.compact.js` | 115,471 | 44,595 |
+| `triangulator.wasm` | 110,994 | 42,100 |
+| `triangulator.compact.wasm` | 86,926 | 33,500 |
+| `triangulator.js` | 152,066 | 58,452 |
+| `triangulator.compact.js` | 119,978 | 46,703 |
 
 ## Speed
+
+### Sustained throughput
 
 The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Both triangulator builds use even-odd fill
 
@@ -105,7 +107,17 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 | Large, 81–512 vertices | 1,000 | 6.687 | 9.948 | 14.897 |
 | Full fixture | 119,680 | 75.705 | 106.219 | 190.630 |
 
-The [startup benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly-startup) measures import, the first call and the first 1,000 convex polygons in fresh processes
+### Startup
+
+The [startup benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly-startup) loads one build per fresh Node process. Times are milliseconds, reported as the median of three runs of 15 processes per build. The first 1,000 convex polygons include the first call. Total time starts at import and ends after the last polygon
+
+| Build | Import | First call | First 1,000 after import | Total |
+|---|---:|---:|---:|---:|
+| triangulator WASM | 1.527 | 0.214 | 1.488 | 3.026 |
+| Compact WASM | 1.774 | 0.189 | 1.070 | 2.868 |
+| Earstrip WASM 0.5.0 | 2.766 | 0.536 | 1.520 | 4.267 |
+
+The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps
 
 ### Constrained Delaunay triangulation
 
@@ -130,6 +142,7 @@ npm ci
 npm run build:wasm
 npm run test:wasm
 npm run bench:wasm
+npm run bench:wasm:startup
 npm pack -w wasm
 ```
 

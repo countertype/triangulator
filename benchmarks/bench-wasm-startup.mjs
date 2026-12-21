@@ -29,6 +29,23 @@ if (process.argv[2]) {
     console.log(JSON.stringify({import: ready - start, first: first - ready, batch: end - ready, total: end - start}));
 } else {
     const input = JSON.stringify(sample(groupTiles(readTilesFixture()).convex));
+    const runs = Array.from({length: 3}, () => measure(input));
+    const results = {};
+    for (const name of Object.keys(modules)) {
+        const row = results[name] = {};
+        for (const key of Object.keys(runs[0][name])) {
+            row[key] = median(runs.map(run => run[name][key])).toFixed(3);
+        }
+    }
+    console.log(process.version, 'V8', process.versions.v8, 'median ms over 3 runs of 15 fresh processes per build');
+    console.table(results);
+}
+
+function median(values) {
+    return values.sort((a, b) => a - b)[values.length >> 1];
+}
+
+function measure(input) {
     const names = Object.keys(modules), results = {};
     for (let pass = 0; pass < 15; pass++) {
         for (let j = 0; j < names.length; j++) {
@@ -39,8 +56,7 @@ if (process.argv[2]) {
         }
     }
     for (const times of Object.values(results)) {
-        for (const key in times) times[key] = times[key].sort((a, b) => a - b)[7].toFixed(3);
+        for (const key in times) times[key] = median(times[key]);
     }
-    console.log(process.version, 'V8', process.versions.v8, 'median ms over 15 fresh processes per build');
-    console.table(results);
+    return results;
 }

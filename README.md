@@ -46,13 +46,13 @@ The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 
 
 The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-The [WebAssembly benchmark](benchmarks/README.md#webassembly-comparison) measures one call per polygon on Node 25.5.0. These are median times for the full 119,680-polygon map fixture, including input and output copies
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) measure the current source builds on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
-| Implementation | Milliseconds |
-|---|---:|
-| triangulator WASM | 75.705 |
-| triangulator WASM, compact | 106.219 |
-| Earstrip WASM 0.5.0 | 190.630 |
+| Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
+|---|---:|---:|
+| triangulator WASM | 3.026 | 75.705 |
+| triangulator WASM, compact | 2.868 | 106.219 |
+| Earstrip WASM 0.5.0 | 4.267 | 190.630 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 

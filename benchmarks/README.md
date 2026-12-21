@@ -22,17 +22,17 @@ The four samples exclude repeated coordinates. The [library comparisons](peers/R
 
 ### WebAssembly startup
 
-After building the modules, run `node benchmarks/bench-wasm-startup.mjs`. Each child process reads the same 1,000 convex polygons before importing one library. The timer includes module loading, decoding, initialization and any compilation during the measured calls. Process launch and fixture preparation are outside the timer
+Run `npm run bench:wasm:startup` from the repository root. Each child process reads the same 1,000 convex polygons before importing one library. The timer includes module loading, decoding, initialization and any compilation during the measured calls. Process launch and fixture preparation are outside the timer
 
-Times are milliseconds on the same machine and V8 version as above. Each cell is the median of three runs of 15 fresh processes per build. The first call is part of the first 1,000. The total measures import through the end of that group in each process, so the medians need not add up
+Times are milliseconds on the same machine and V8 version as above. The benchmark takes the median of 15 fresh processes per build, repeats this three times and reports the median of those three values. The first call is part of the first 1,000. The total measures import through the end of that group in each process, so the medians need not add up
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.549 | 0.215 | 1.522 | 3.084 |
-| Compact WASM | 1.826 | 0.202 | 1.107 | 2.916 |
-| Earstrip WASM 0.5.0 | 2.775 | 0.560 | 1.528 | 4.319 |
+| triangulator WASM | 1.527 | 0.214 | 1.488 | 3.026 |
+| Compact WASM | 1.774 | 0.189 | 1.070 | 2.868 |
+| Earstrip WASM 0.5.0 | 2.766 | 0.536 | 1.520 | 4.267 |
 
-The first 1,000 calls after import were close. Across the three runs, medians ranged from 1.456 to 1.550 ms for the default build and from 1.521 to 1.562 ms for Earstrip
+The first 1,000 calls after import took similar time for the default build and Earstrip. An earlier measurement on the same builds gave 1.522 ms and 1.528 ms respectively
 
 To see how short timings change after warmup, run `node benchmarks/bench-wasm.mjs --convex-warmup`. It times the convex group once per pass, then 64 times per pass, then once again. This diagnostic validates the sample before timing, so it excludes first calls
 
@@ -137,6 +137,8 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 | `node benchmarks/bench-small.mjs` | Single rings with 3–16 vertices, grouped and by individual size |
 | `node benchmarks/bench-sweeps.mjs` | JS sweep selection, fallback counts and timings |
 | `npm run bench:wasm` | Both triangulator WASM builds and Earstrip on four samples and the full fixture |
+| `npm run bench:wasm:startup` | Import, first call and first 1,000 convex polygons in fresh Node processes |
+| `node benchmarks/bench-wasm.mjs --convex-warmup` | Short and repeated passes over the convex sample after `npm run build:wasm` |
 | `npm run bench:batch -- 8` | Serial JS and eight Node workers on map and random inputs |
 | `npm run bench:skia` | Skia m124 and native Rust on Apple Silicon (macOS) |
 | `npm run bench:rust` | Rust and the earcut crate on the full tile fixture |

@@ -8,6 +8,7 @@
     "build:wasm": "npm run build -w wasm",
     "test:wasm": "npm test -w wasm",
     "bench:wasm": "npm run build:wasm && node benchmarks/bench-wasm.mjs",
+    "bench:wasm:startup": "npm run build:wasm && node benchmarks/bench-wasm-startup.mjs",
     "test": "npm test -w js -w ts && npm run test:parity && node --test fixtures/check-batch.mjs",
     "test:parity": "node fixtures/check-parity.mjs",
     "fixtures": "node fixtures/export-cases.mjs",

@@ -42,7 +42,7 @@ The CDT checks excluded 94 Earcut inputs by triangle count. On the original inpu
 
 ## WebAssembly
 
-The [web adapters](web.mjs) include the cost of moving data between JavaScript and WebAssembly on every call
+The [web adapters](web.mjs) include the cost of moving data between JavaScript and WebAssembly on every call. Separate benchmarks measure [startup in fresh processes](../README.md#webassembly-startup) and [throughput on the full fixture](../README.md#webassembly-comparison)
 
 ### Standard WebAssembly triangulation
 
