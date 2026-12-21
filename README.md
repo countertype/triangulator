@@ -46,12 +46,12 @@ The [native CDT benchmark](rust/README.md#native-cdt) at `f539506` measured **66
 
 The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use the build from `f539506` with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use triangulator-wasm 0.0.6 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
 | Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
 |---|---:|---:|
-| triangulator WASM | 3.016 | 75.944 |
-| Earstrip WASM 0.5.0 | 4.508 | 191.807 |
+| triangulator WASM | 2.988 | 77.190 |
+| Earstrip WASM 0.5.0 | 4.483 | 192.474 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.2× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
@@ -108,9 +108,15 @@ Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, ins
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
 - [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
 
+### Triangle quality
+
+[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) study triangulations that minimize the largest angle. Their work informed our investigation of local improvements during the planar sweep
+
+For ordinary triangulation of larger polygons, the JavaScript, TypeScript, Rust and WebAssembly implementations can [flip a diagonal](js/DOCS.md#choosing-diagonals) as soon as the triangle on its other side appears. The sweep checks selected diagonals to reduce thin triangles
+
 ### Delaunay edge legalization
 
-The planar sweep carries a neighboring triangle index along each unfinished edge. This gives the legalization pass its starting edges without rebuilding adjacency. [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. Here we defer flips until the sweep ends, so a flip cannot invalidate an unfinished chain
+[Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) describe legalization during a sweep. For constrained Delaunay triangulation, triangulator records the neighboring triangle along each unfinished edge and defers flips until the sweep ends. This keeps the chains intact and lets legalization begin without rebuilding adjacency
 
 - [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) describes diagonal flips. [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) informed the use of flat triangle indices, paired edges and a stack of pending checks
 - [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) inspired the separation of triangulation and legalization, local propagation after a flip and the use of coordinate bounds to choose arithmetic precision. triangulator works directly with the supplied coordinates

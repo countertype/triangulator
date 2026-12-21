@@ -99,3 +99,17 @@ fn height_prefixes_preserve_full_precision_order() {
         assert_eq!(rank[v as usize], 2 * i as u32 + same as u32);
     }
 }
+
+#[test]
+fn radix_pass_boundaries() {
+    let (mut keys, mut spare) = (vec![], vec![]);
+    // Exercise every possible width of the final byte, including a
+    // duplicate in its highest bucket and a key with no significant bits
+    for width in 0..=32 {
+        let high = ((1u64 << width) - 1) as f64;
+        let pts = [[0., high], [0., 0.], [0., high]];
+        let mut rank = [0; 3];
+        assert!(order::by_bytes(&pts, 3, [0.; 2], 0., high, &mut keys, &mut spare, &mut rank));
+        assert_eq!(rank, if width == 0 { [1, 3, 4] } else { [3, 0, 4] });
+    }
+}

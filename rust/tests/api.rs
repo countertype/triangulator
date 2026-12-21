@@ -279,3 +279,32 @@ fn aligned_holes_keep_shared_edge_endpoints() {
         }
     }
 }
+
+#[test]
+fn thin_diagonal_survives_interleaved_regions() {
+    // The wide diamond emits its first triangle before the narrow
+    // diamonds do. All their first triangles precede its second one
+    let mut worker = Triangulator::new();
+    let (mut triangles, mut added) = (Vec::new(), Vec::new());
+    for sign in [1., -1.] {
+        let mut data = vec![0., 0., 144., sign, 0., 3. * sign, -144., 2. * sign];
+        let mut holes = Vec::new();
+        for i in 0..32 {
+            let x = 160. + 4. * i as f64;
+            holes.push((data.len() / 2) as u32);
+            data.extend([x, 0., x + 1., sign, x, 3. * sign, x - 1., 2. * sign]);
+        }
+        for rule in [Rule::EvenOdd, Rule::NonZero] {
+            assert!(worker.triangulate(&data, &holes, 2, rule, &mut triangles, &mut added));
+            assert!(added.is_empty());
+            assert_eq!(triangles.len(), 33 * 6);
+            let mut wide = 0;
+            for face in triangles.chunks_exact(3).filter(|t| t.iter().any(|&v| v < 4)) {
+                assert!(face.contains(&0) && face.contains(&2));
+                assert!(face.contains(&1) || face.contains(&3));
+                wide += 1;
+            }
+            assert_eq!(wide, 2);
+        }
+    }
+}

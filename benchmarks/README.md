@@ -1,6 +1,6 @@
 # Benchmarks
 
-The latest runs use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
+The library comparisons use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
 
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
@@ -8,17 +8,17 @@ The latest runs use `f539506` on an Apple M2 Max. The sweep order section record
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-The benchmark uses the WebAssembly build at `f539506` and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
+The benchmark uses triangulator-wasm 0.0.6 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
 | Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.075 | 0.122 |
-| Other single rings, 5–80 vertices | 1,000 | 0.405 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.312 | 2.770 |
-| Large, 81–512 vertices | 1,000 | 6.727 | 14.996 |
-| Full fixture | 119,680 | 75.944 | 191.807 |
+| Convex, 5–80 vertices | 1,000 | 0.074 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.404 | 0.487 |
+| With holes, 5–80 vertices | 1,000 | 1.366 | 2.915 |
+| Large, 81–512 vertices | 1,000 | 6.626 | 14.612 |
+| Full fixture | 119,680 | 77.190 | 192.474 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -30,8 +30,8 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.641 | 0.200 | 1.386 | 3.016 |
-| Earstrip WASM 0.5.0 | 2.888 | 0.558 | 1.574 | 4.508 |
+| triangulator WASM | 1.589 | 0.203 | 1.409 | 2.988 |
+| Earstrip WASM 0.5.0 | 2.886 | 0.565 | 1.544 | 4.483 |
 
 Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for triangulator and during import for Earstrip. The total includes both phases
 
@@ -169,6 +169,30 @@ The [native Skia comparison](skia.md) measures CPU triangulation with and withou
 ## Triangle quality
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows cover quadrilaterals and polygons with at least 129 vertices. The last row includes all sizes
+
+### Remembering a diagonal per region
+
+In JavaScript and TypeScript, the [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
+
+| Stored triangle | Mean minimum angle | Below 1° | Below 5° |
+|---|---:|---:|---:|
+| Last in the sweep | 17.07° | 6.44% | 24.82% |
+| Last in each region | 19.39° | 4.45% | 19.25% |
+
+With even-odd fill, the same 1,247 polygons took 52.24 ms before the change and 53.17 ms after it. The full fixture took 111.89 ms and 113.51 ms respectively. These are medians of five Node 25.5.0 process medians on an Apple M2 Max. Each process alternated the two versions over four warmups and nine timed passes
+
+### Native Rust · One pending diagonal
+
+The native sweep keeps one candidate across all regions. A triangle with area `A` and a new diagonal of horizontal span `dx` becomes the candidate when `160 × A < dx²`. A later triangle must share that diagonal and pass the convexity and in-circle checks before the sweep replaces it
+
+The comparison uses even-odd fill on the same 1,247 map polygons with at least 129 vertices. Both versions produced 614,069 triangles. The new version also skips unused work in the integer radix sort
+
+| Native Rust | Mean minimum angle | Below 1° | Below 5° | Time |
+|---|---:|---:|---:|---:|
+| 0.0.7 | 15.86° | 7.96% | 28.34% | 19.83 ms |
+| 0.0.8 | 16.17° | 5.54% | 26.81% | 20.65 ms |
+
+The full fixture took 46.98 ms and 48.02 ms respectively. Each time is the median of five process medians on an Apple M2 Max with rustc 1.92.0, optimization level 3 and link-time optimization. Each process alternated both implementations over five warmups and 15 timed passes with reusable output buffers
 
 ## Command line
 

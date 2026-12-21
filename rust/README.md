@@ -45,6 +45,10 @@ One-shot calls return `Option<Mesh>`. Both `_into` methods clear the output buff
 - `mesh.triangles` contains three vertex indices per triangle
 - `mesh.added` contains new intersections as xy pairs regardless of the input stride. Their indices start at `data.len() / dim`. Both triangles of the bow tie above use vertex 4
 
+### Local diagonal choice
+
+On native targets, the planar sweep for more than 128 vertices remembers one thin triangle at a time. If a later triangle shares its diagonal, the sweep can replace that diagonal when the pair is convex and the in-circle test favors the alternative. The input vertices and boundary stay in place. Most diagonals receive no test
+
 ### Constrained Delaunay triangulation
 
 `cdt()` preserves the boundary of the region selected by the fill rule. A contour inside a solid region can disappear under nonzero fill. The method adds vertices at crossings as needed and introduces no other points. It accepts polygon contours rather than an arbitrary list of internal constraints

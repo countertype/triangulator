@@ -1,4 +1,4 @@
-// triangulator 0.0.8 · Constrained Delaunay triangulation
+// triangulator 0.0.9 · Constrained Delaunay triangulation
 // https://github.com/countertype/triangulator
 // Generated from js/src by js/scripts/build-single.mjs
 //
@@ -13,8 +13,8 @@
 // can cut several triangles from one end of the chain. Collinear vertices
 // stay on the chain so neighboring triangles share complete edges
 //
-// For small inputs a height prefix and the vertex index fit in one word.
-// Ties are resolved with the original coordinates. Shared points and
+// Small inputs pack coordinate offsets or a height prefix with the vertex
+// index. Original coordinates resolve ties. Shared points and
 // large inputs use linked chains so splitting a region moves only its pivot
 const {planar, planarOrder, prepareOrder} = (() => {
     const SIZE = 128;
@@ -147,22 +147,31 @@ const {planar, planarOrder, prepareOrder} = (() => {
         }
 
         function orderSmall(data, dim, n) {
+            const ox = (data[0] | 0) - 2048, oy = data[1] | 0;
+            let needsPrefix = 0;
             for (let v = 0, j = 0; v < n; v++, j += dim) {
                 const x = data[j], y = data[j + 1];
-                if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
                 X[v] = x; Y[v] = y;
-                heights[v] = y === 0 ? 0 : y;
-                const bits = EVENTS[v];
-                EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~255) | v;
+                const dx = x - ox, dy = y - oy;
+                needsPrefix |= +(x !== (dx & 4095) + ox) | +(y !== ((dy << 19) >> 19) + oy);
+                EVENTS[v] = (dy << 19) | (dx << 7) | v;
+            }
+            if (needsPrefix) {
+                for (let v = 0; v < n; v++) {
+                    if (!Number.isFinite(X[v]) || !Number.isFinite(Y[v])) return null;
+                    heights[v] = (Y[v] - Y[0]) + 0; // normalize signed zero
+                    const bits = EVENTS[v];
+                    EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~127) | v;
+                }
             }
             const keys = views[n] ??= EVENTS.subarray(0, n);
             keys.sort();
 
             let shared = false;
             for (let i = 0; i < n; i++) {
-                const key = keys[i], v = key & 255;
+                const key = keys[i], v = key & 127;
                 let j = i;
-                if (i && (key >> 8) === (keys[i - 1] >> 8)) {
+                if (i && (key >> 7) === (keys[i - 1] >> 7)) {
                     const x = X[v], y = Y[v];
                     while (j > 0) {
                         const u = ORDER[j - 1];
@@ -359,6 +368,7 @@ const {planar, planarOrder, prepareOrder} = (() => {
     function newRegion(v) {
         const r = numRegions++, k = nodes++;
         firstNode[r] = lastNode[r] = pivot[r] = k;
+        KEY[r] = 0;
         vertex[k] = v;
         return r;
     }
@@ -367,22 +377,22 @@ const {planar, planarOrder, prepareOrder} = (() => {
         const d = right ? 1 : -1, vx = X[v], vy = Y[v];
         const lo = firstNode[r], hi = lastNode[r];
         const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-        const o = out, prev = refine ? filled - 2 : -1;
+        const o = out, prev = KEY[r];
         let e = right ? hi : lo, end = filled;
         while (e !== far) {
             const next = inward[e], b = vertex[e], a = vertex[next];
             const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
             if (!(t > 0)) break;
             let mid = b;
-            if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+            if (prev && o[prev - d] === a && o[prev + d] === b) {
                 const p = o[prev];
                 const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
                 const dx = X[p] - vx, dy = Y[p] - vy;
                 const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
-                if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
-                    o[prev - d] = v;
-                    mid = p;
-                }
+                const inside = (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t;
+                const mask = -(+(u > 0) & +(w > 0) & +inside);
+                o[prev - d] = (v & mask) | (a & ~mask);
+                mid = (p & mask) | (b & ~mask);
             }
             o[end++] = right ? a : v;
             o[end++] = mid;
@@ -390,6 +400,7 @@ const {planar, planarOrder, prepareOrder} = (() => {
             if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
             e = next;
         }
+        if (refine && end !== filled) KEY[r] = end - 2;
         filled = end;
         const k = nodes++;
         vertex[k] = v;

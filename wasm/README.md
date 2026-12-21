@@ -74,30 +74,34 @@ const module = await WebAssembly.compileStreaming(fetch('/assets/triangulator.wa
 const triangulate = createTriangulator(module);
 ```
 
+## Triangle quality
+
+For inputs above 128 vertices, the planar sweep can remember a thin triangle and check its diagonal when the neighboring triangle appears. On the 1,247 map polygons in this size range, the share of triangles with an angle below 1° fell from 7.96% in 0.0.5 to 5.54% in 0.0.6. Both versions produced 614,069 triangles
+
 ## Size
 
-Sizes in bytes for the 0.0.5 npm build from `f539506` with rustc 1.92.0 and default gzip compression. Compressed sizes can vary slightly between builds. The standalone ES module includes the loader and its binary, so only one file is needed
+Sizes in bytes for the 0.0.6 npm build with rustc 1.92.0 and default gzip compression. Compressed sizes can vary slightly between builds. The standalone ES module includes the loader and its binary, so only one file is needed
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 110,732 | 41,947 |
-| `triangulator.js` | 152,305 | 58,331 |
+| `triangulator.wasm` | 121,411 | 44,570 |
+| `triangulator.js` | 166,545 | 62,723 |
 
 ## Speed
 
 ### Sustained throughput
 
-The benchmark uses the WebAssembly build at `f539506` and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
+The benchmark uses triangulator-wasm 0.0.6 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
 | Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.075 | 0.122 |
-| Other single rings, 5–80 vertices | 1,000 | 0.405 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.312 | 2.770 |
-| Large, 81–512 vertices | 1,000 | 6.727 | 14.996 |
-| Full fixture | 119,680 | 75.944 | 191.807 |
+| Convex, 5–80 vertices | 1,000 | 0.074 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.404 | 0.487 |
+| With holes, 5–80 vertices | 1,000 | 1.366 | 2.915 |
+| Large, 81–512 vertices | 1,000 | 6.626 | 14.612 |
+| Full fixture | 119,680 | 77.190 | 192.474 |
 
 ### Startup
 
@@ -105,8 +109,8 @@ The [startup benchmark](https://github.com/countertype/triangulator/blob/main/be
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.641 | 0.200 | 1.386 | 3.016 |
-| Earstrip WASM 0.5.0 | 2.888 | 0.558 | 1.574 | 4.508 |
+| triangulator WASM | 1.589 | 0.203 | 1.409 | 2.988 |
+| Earstrip WASM 0.5.0 | 2.886 | 0.565 | 1.544 | 4.483 |
 
 The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps. For 5–8 vertices, the loader can return the verified index pattern directly. Each result owns its array
 

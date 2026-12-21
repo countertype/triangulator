@@ -76,6 +76,24 @@ struct Region {
     end: u32,
 }
 
+// A thin triangle can wait for its neighbor while the sweep visits other
+// regions. The two endpoints identify the diagonal left on the chain
+#[derive(Clone, Copy)]
+struct Pending {
+    edge: u64,
+    opposite: u32,
+    slot: u32,
+}
+
+impl Pending {
+    const NONE: Self = Self { edge: u64::MAX, opposite: 0, slot: 0 };
+
+    // Input indices are below u32::MAX, so no diagonal matches NONE
+    fn key(left: u32, right: u32) -> u64 {
+        (left as u64) << 32 | right as u64
+    }
+}
+
 /// What changes as the sweep goes through the vertices, apart from what is in the rows
 #[derive(Clone, Copy)]
 struct State {
@@ -83,6 +101,7 @@ struct State {
     top: u32,         // how much of `chains` has been given out
     full: bool,       // there wasn't enough
     shared: bool,     // there has been such a point
+    pending: Pending,
     triangles: usize, // number of initialized triples in the spare capacity
 }
 
@@ -210,8 +229,8 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
 
     /// Keep straight corners so adjacent triangles share edge endpoints.
     /// The reserved end slot lets us postpone writing v until the last cut
-    // Let the WASM optimizer share this loop across call sites
-    #[cfg_attr(not(target_arch = "wasm32"), inline(always))]
+    // Inlining lets each call site specialize the direction of the cut on V8
+    #[inline(always)]
     fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32, mut incoming: u32) -> (u32, u32) {
         let d: isize = if right { 1 } else { -1 };
         let sign = d as f64;
@@ -225,6 +244,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
             if !(t > 0.0) {
                 break;
             }
+            let mut mid = b;
             let (first, third) = if right { (a, v) } else { (v, a) };
             if let Some(links) = self.adjacency.links() {
                 // Prepending reverses the first two sides of the triangle.
@@ -234,8 +254,35 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                 links.attach(base, edge + !right as u32);
                 links.attach(incoming, edge + right as u32);
                 incoming = edge + 2;
+            } else if !FIXED {
+                // The shared edge runs in the opposite direction in the saved triangle
+                let (left, right_vertex) = if right { (a, b) } else { (b, a) };
+                let pending = self.s.pending;
+                if pending.edge == Pending::key(left, right_vertex) {
+                    self.s.pending = Pending::NONE;
+                    let pp = self.p(pending.opposite);
+                    let (ax, ay) = (pa[0] - pv[0], pa[1] - pv[1]);
+                    let (bx, by) = (pb[0] - pv[0], pb[1] - pv[1]);
+                    let (dx, dy) = (pp[0] - pv[0], pp[1] - pv[1]);
+                    let u = sign * (ax * dy - ay * dx);
+                    let w = sign * (dx * by - dy * bx);
+                    // Both replacement triangles must have positive area.
+                    // Keep the old diagonal when the in-circle test ties
+                    let inside = (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t;
+                    let flip = (u > 0.) & (w > 0.) & inside;
+                    self.triangles[pending.slot as usize][if right { 0 } else { 2 }].write(if flip { v } else { a });
+                    if flip {
+                        mid = pending.opposite;
+                    }
+                }
+                // The new diagonal joins a to v. Twice the area divided by
+                // squared length is altitude over length. Using just the
+                // horizontal span selects a subset of especially flat triangles
+                if t * 80. < (pa[0] - pv[0]).powi(2) && self.events.len() > SMALL {
+                    self.s.pending = Pending { edge: Pending::key(first, third), opposite: mid, slot: self.s.triangles as u32 };
+                }
             }
-            self.put(first, b, third);
+            self.put(first, mid, third);
             e -= d;
             count -= 1;
         }
@@ -757,7 +804,7 @@ impl Planar {
             let work = Work::<FIXED, _> {
                 adjacency,
                 pts: &self.pts,
-                events: &self.events,
+                events: &self.events[..n],
                 spans: &self.spans,
                 edges: &mut self.edges,
                 regions: &mut self.regions,
@@ -769,7 +816,7 @@ impl Planar {
                 ends: &mut self.ends,
                 starts: &mut self.starts,
                 triangles: out.spare_capacity_mut().as_chunks_mut::<3>().0,
-                s: State { regions_used: 0, top: 0, full: false, shared: false, triangles: 0 },
+                s: State { regions_used: 0, top: 0, full: false, shared: false, pending: Pending::NONE, triangles: 0 },
             };
             let (state, done) = work.events(n, nonzero);
             self.shared = state.shared;

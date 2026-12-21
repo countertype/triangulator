@@ -70,7 +70,7 @@ function fixedWorkspace() {
     const Y = new Float64Array(SIZE + 4);
     const ORDER = new Int32Array(SIZE); // vertices in sweep order
     const RANK = new Int32Array(SIZE); // inverse of ORDER
-    // Vertex and predecessor each occupy one byte, so SIZE must stay at or below 256. Bits 16 and 17
+    // Vertex and predecessor each occupy one byte. Bits 16 and 17
     // say whether the preceding and following edges respectively end here
     const EVENTS = new Int32Array(SIZE);
     // Sorting and event dispatch never overlap. Borrow the event words for keys
@@ -206,17 +206,28 @@ function fixedWorkspace() {
         return (UP[a] === a) === (UP[b] === b);
     }
 
-    // A rounded height prefix is monotone, so distinct prefixes are already
-    // in sweep order. Reverse the magnitude bits for negatives and normalize
-    // signed zero. The low byte holds the input index to break ties stably
+    // A 32-bit key can hold a signed 13-bit y offset, an unsigned 12-bit
+    // x offset and the 7-bit vertex index. Check the decoded coordinates
+    // against the input so even a tiny fractional part forces the fallback
     function orderSmall(data: NumericArray, dim: number, n: number) {
+        const ox = (data[0] | 0) - 2048, oy = data[1] | 0;
+        let needsPrefix = 0;
         for (let v = 0, j = 0; v < n; v++, j += dim) {
             const x = data[j], y = data[j + 1];
-            if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
             X[v] = x; Y[v] = y;
-            heights[v] = y === 0 ? 0 : y;
-            const bits = EVENTS[v];
-            EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~255) | v;
+            const dx = x - ox, dy = y - oy;
+            needsPrefix |= +(x !== (dx & 4095) + ox) | +(y !== ((dy << 19) >> 19) + oy);
+            EVENTS[v] = (dy << 19) | (dx << 7) | v;
+        }
+        if (needsPrefix) {
+            // A relative height retains more useful bits for translated rings.
+            // Subtracting the same origin preserves order, including rounded ties
+            for (let v = 0; v < n; v++) {
+                if (!Number.isFinite(X[v]) || !Number.isFinite(Y[v])) return null;
+                heights[v] = (Y[v] - Y[0]) + 0; // normalize signed zero
+                const bits = EVENTS[v];
+                EVENTS[v] = ((bits ^ ((bits >> 31) & 0x7fffffff)) & ~127) | v;
+            }
         }
         const keys = views[n] ??= EVENTS.subarray(0, n);
         keys.sort();
@@ -225,9 +236,9 @@ function fixedWorkspace() {
         // doubles outside the range or precision of a Float32
         let shared = false;
         for (let i = 0; i < n; i++) {
-            const key = keys[i], v = key & 255;
+            const key = keys[i], v = key & 127;
             let j = i;
-            if (i && (key >> 8) === (keys[i - 1] >> 8)) {
+            if (i && (key >> 7) === (keys[i - 1] >> 7)) {
                 const x = X[v], y = Y[v];
                 while (j > 0) {
                     const u = ORDER[j - 1];
@@ -470,6 +481,9 @@ function locate(v: number, leftFence: number) {
 function newRegion(v: number) {
     const r = numRegions++, k = nodes++;
     firstNode[r] = lastNode[r] = pivot[r] = k;
+    // Each region can open only at a starting edge. After sorting, KEY
+    // has room for one pending triangle per region. Zero means none
+    KEY[r] = 0;
     vertex[k] = v;
     return r;
 }
@@ -483,27 +497,27 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
     const d = right ? 1 : -1, vx = X[v], vy = Y[v];
     const lo = firstNode[r], hi = lastNode[r];
     const far = right ? lo : hi, inward = right ? prevNode : nextNode;
-    const o = out, prev = refine ? filled - 2 : -1;
+    const o = out, prev = KEY[r];
     let e = right ? hi : lo, end = filled;
     // Stop at the opposite end. Links outside the chain may be stale
     while (e !== far) {
         const next = inward[e], b = vertex[e], a = vertex[next];
         const t = d * ((X[b] - X[a]) * (vy - Y[b]) - (Y[b] - Y[a]) * (vx - X[b]));
         if (!(t > 0)) break;
-        // CDT defers flips until the chain no longer references these edges.
-        // Otherwise test p-v if the preceding triangle shares a-b
-        // The signed areas u and w must both be positive to keep the quad convex
+        // A different region may have emitted triangles in the meantime.
+        // Check that our saved triangle still borders this chain segment
         let mid = b;
-        if (prev >= 0 && o[prev - d] === a && o[prev + d] === b) {
+        if (prev && o[prev - d] === a && o[prev + d] === b) {
             const p = o[prev];
             const ax = X[a] - vx, ay = Y[a] - vy, bx = X[b] - vx, by = Y[b] - vy;
             const dx = X[p] - vx, dy = Y[p] - vy;
             const u = d * (ax * dy - ay * dx), w = d * (dx * by - dy * bx);
-            // In-circle test translated to v. Keep the original diagonal on a tie
-            if (u > 0 && w > 0 && (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t) {
-                o[prev - d] = v;
-                mid = p;
-            }
+            // Keep a-b on a tie or if either replacement would fold over.
+            // A single mask selects both output indices for the same diagonal
+            const inside = (ax * ax + ay * ay) * w + (bx * bx + by * by) * u > (dx * dx + dy * dy) * t;
+            const mask = -(+(u > 0) & +(w > 0) & +inside);
+            o[prev - d] = (v & mask) | (a & ~mask);
+            mid = (p & mask) | (b & ~mask);
         }
         o[end++] = right ? a : v;
         o[end++] = mid;
@@ -511,6 +525,9 @@ function push(r: number, right: boolean, v: number, incoming?: number) {
         if (links) incoming = links.cut(right ? next : e, right, end - 3, incoming);
         e = next;
     }
+    // Only the last cut can leave a new diagonal on the chain.
+    // CDT records its own adjacency and legalizes after the sweep
+    if (refine && end !== filled) KEY[r] = end - 2;
     filled = end;
     const k = nodes++;
     vertex[k] = v;
