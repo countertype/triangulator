@@ -26,6 +26,21 @@ assert.equal(triangulate(bow, null, 0), null);
 assert.equal(triangulate(bow, [-1]), null);
 assert.equal(triangulate([0, 0, 1, 0, 0, 1, 9]), null);
 
+// Clockwise rings use every bit of the turn mask at 32 vertices. Check
+// both sides of the cutoff before a larger call grows the workspace
+for (const n of [5, 6, 7, 12, 13, 31, 32, 33]) {
+    for (const sign of [-1, 1]) {
+        const vertices = Array.from({length: n}, (_, i) => {
+            const a = sign * i * 2 * Math.PI / n;
+            return [Math.cos(a), Math.sin(a)];
+        }).flat();
+        const mesh = triangulate(vertices);
+        assert.equal(mesh.triangles.length, 3 * (n - 2));
+        assert.deepEqual(compact(vertices), mesh);
+        assert.ok(Math.abs(trianglesArea(mesh) - n * Math.sin(2 * Math.PI / n) / 2) < 1e-10);
+    }
+}
+
 // Force memory growth in both the input and output workspaces
 const circle = new Float64Array(200000);
 for (let i = 0; i < circle.length; i += 2) {

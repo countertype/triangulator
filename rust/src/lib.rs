@@ -125,9 +125,10 @@ impl Triangulator {
         if n * dim != data.len() {
             return false;
         }
-        // Triangles and quads have direct tests. The small sweep checks fans
-        // for itself. A large fan is worth catching before sorting
-        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > planar::SMALL) && fan::fan(data, dim, triangles) {
+        // The small sweep checks short rings itself. On WASM try the direct
+        // fan on longer rings before paying for compilation of either sweep
+        let fan_limit = if cfg!(target_arch = "wasm32") { *fan::SHORT.end() } else { planar::SMALL };
+        if hole_indices.is_empty() && n >= 3 && (n <= 4 || n > fan_limit) && fan::fan(data, dim, triangles) {
             return true;
         }
         let nonzero = rule == Rule::NonZero;

@@ -946,6 +946,7 @@ impl Crossing {
 
     /// Triangulate into `triangles`, with the coordinates of any vertices added at crossings in `added`
     /// (their indices follow the input's). Returns false if the sweep can't make sense of the input
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(crate) fn run(&mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, triangles: &mut Vec<u32>, added: &mut Vec<f64>, ranks: &[u32]) -> bool {
         std::mem::swap(&mut self.out, triangles);
         std::mem::swap(&mut self.added, added);

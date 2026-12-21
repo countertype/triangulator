@@ -24,7 +24,13 @@ thread_local! {
 pub extern "C" fn prepare(coordinates: usize, holes: usize) -> *const u32 {
     WORK.with(|cell| {
         let Ok(mut state) = cell.try_borrow_mut() else { return std::ptr::null() };
-        let w = state.get_or_insert_with(Workspace::default);
+        let w = state.get_or_insert_with(|| {
+            // The loader reserves the first short ring at startup. Its n - 2
+            // triangles fit without reallocating as successive rings grow
+            let mut w = Workspace::default();
+            w.mesh.triangles.reserve_exact(3 * (32 - 2));
+            w
+        });
         if coordinates > w.coordinates.len() {
             w.coordinates.resize(coordinates, 0.);
         }

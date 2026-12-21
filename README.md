@@ -50,9 +50,9 @@ The [WebAssembly benchmark](benchmarks/README.md#webassembly-comparison) measure
 
 | Implementation | Milliseconds |
 |---|---:|
-| triangulator WASM | 78.144 |
-| triangulator WASM, compact | 113.663 |
-| Earstrip WASM 0.5.0 | 190.259 |
+| triangulator WASM | 75.705 |
+| triangulator WASM, compact | 106.219 |
+| Earstrip WASM 0.5.0 | 190.630 |
 
 [Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 

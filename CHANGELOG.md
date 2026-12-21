@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · WebAssembly
+
+- The loader uses native base64 decoding where available and reserves space for one short ring at initialization
+- Packed rings of 5–32 vertices share a fan test so V8 can defer compiling the sweeps on convex input
+
 ## Unreleased · JavaScript and TypeScript
 
 - `triangulator/cdt` and `triangulator-ts/cdt` compute constrained Delaunay meshes. Both use the same inputs, fill rules and output format as ordinary triangulation

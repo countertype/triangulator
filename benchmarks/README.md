@@ -12,13 +12,29 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.093 | 0.137 | 0.115 |
-| Other single rings, 5–80 vertices | 1,000 | 0.442 | 0.722 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.429 | 2.351 | 2.837 |
-| Large, 81–512 vertices | 1,000 | 6.845 | 10.472 | 14.637 |
-| Full fixture | 119,680 | 78.144 | 113.663 | 190.259 |
+| Convex, 5–80 vertices | 1,000 | 0.082 | 0.128 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.416 | 0.670 | 0.500 |
+| With holes, 5–80 vertices | 1,000 | 1.322 | 2.089 | 2.825 |
+| Large, 81–512 vertices | 1,000 | 6.687 | 9.948 | 14.897 |
+| Full fixture | 119,680 | 75.705 | 106.219 | 190.630 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
+
+### WebAssembly startup
+
+After building the modules, run `node benchmarks/bench-wasm-startup.mjs`. Each child process reads the same 1,000 convex polygons before importing one library. The timer includes module loading, decoding, initialization and any compilation during the measured calls. Process launch and fixture preparation are outside the timer
+
+Times are milliseconds on the same machine and V8 version as above. Each cell is the median of three runs of 15 fresh processes per build. The first call is part of the first 1,000. The total measures import through the end of that group in each process, so the medians need not add up
+
+| Build | Import | First call | First 1,000 after import | Total |
+|---|---:|---:|---:|---:|
+| triangulator WASM | 1.549 | 0.215 | 1.522 | 3.084 |
+| Compact WASM | 1.826 | 0.202 | 1.107 | 2.916 |
+| Earstrip WASM 0.5.0 | 2.775 | 0.560 | 1.528 | 4.319 |
+
+The first 1,000 calls after import were close. Across the three runs, medians ranged from 1.456 to 1.550 ms for the default build and from 1.521 to 1.562 ms for Earstrip
+
+To see how short timings change after warmup, run `node benchmarks/bench-wasm.mjs --convex-warmup`. It times the convex group once per pass, then 64 times per pass, then once again. This diagnostic validates the sample before timing, so it excludes first calls
 
 ## Native constrained Delaunay triangulation
 

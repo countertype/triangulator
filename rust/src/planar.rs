@@ -579,7 +579,7 @@ impl Planar {
             return Err(&[]);
         }
         self.shared = false;
-        if holes.is_empty() && dim == 2 && (7..=12).contains(&n) {
+        if holes.is_empty() && dim == 2 && fan::SHORT.contains(&n) {
             if fan::short_ring(data, out) {
                 return Ok(());
             }
@@ -619,6 +619,7 @@ impl Planar {
         done && links.legalize(&self.pts[..n], out)
     }
 
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn sweep<const FIXED: bool>(
         &mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool,
         out: &mut Vec<u32>, adjacency: &mut impl Adjacency,

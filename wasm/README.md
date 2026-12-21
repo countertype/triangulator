@@ -99,11 +99,13 @@ Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 
 
 | Group | Count | triangulator WASM | Compact WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.093 | 0.137 | 0.115 |
-| Other single rings, 5–80 vertices | 1,000 | 0.442 | 0.722 | 0.494 |
-| With holes, 5–80 vertices | 1,000 | 1.429 | 2.351 | 2.837 |
-| Large, 81–512 vertices | 1,000 | 6.845 | 10.472 | 14.637 |
-| Full fixture | 119,680 | 78.144 | 113.663 | 190.259 |
+| Convex, 5–80 vertices | 1,000 | 0.082 | 0.128 | 0.116 |
+| Other single rings, 5–80 vertices | 1,000 | 0.416 | 0.670 | 0.500 |
+| With holes, 5–80 vertices | 1,000 | 1.322 | 2.089 | 2.825 |
+| Large, 81–512 vertices | 1,000 | 6.687 | 9.948 | 14.897 |
+| Full fixture | 119,680 | 75.705 | 106.219 | 190.630 |
+
+The [startup benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly-startup) measures import, the first call and the first 1,000 convex polygons in fresh processes
 
 ### Constrained Delaunay triangulation
 
@@ -113,10 +115,10 @@ These times are median milliseconds per group across three processes with nine t
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
-| triangulator WASM CDT | 0.561 | 1.642 | 5.239 | 21.806 |
-| triangulator WASM compact CDT | 0.681 | 2.332 | 7.345 | 30.472 |
-| Trueform WASM | 38.094 | 57.604 | 98.358 | 270.271 |
-| Triangle WASM | 4.739 | 12.522 | 31.982 | 126.660 |
+| triangulator WASM CDT | 0.765 | 1.737 | 5.561 | 23.882 |
+| triangulator WASM compact CDT | 1.042 | 2.358 | 7.773 | 33.512 |
+| Trueform WASM | 49.328 | 63.624 | 108.341 | 295.161 |
+| Triangle WASM | 6.337 | 14.295 | 34.935 | 138.732 |
 
 ## Development
 

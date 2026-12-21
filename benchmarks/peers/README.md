@@ -48,9 +48,9 @@ The [web adapters](web.mjs) include the cost of moving data between JavaScript a
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 0.096 | 0.433 | 1.406 | 7.023 |
-| triangulator WASM compact | 0.136 | 0.715 | 2.318 | 10.644 |
-| Earstrip WASM | 0.116 | 0.489 | 2.862 | 14.858 |
+| triangulator WASM | 0.087 | 0.407 | 1.379 | 6.861 |
+| triangulator WASM compact | 0.132 | 0.662 | 2.129 | 10.081 |
+| Earstrip WASM | 0.115 | 0.494 | 2.908 | 14.877 |
 
 ### WebAssembly CDT
 
@@ -58,10 +58,10 @@ The triangulator WASM CDT rows use experimental builds of the Rust implementatio
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
-| triangulator WASM CDT | 0.561 | 1.642 | 5.239 | 21.806 |
-| triangulator WASM compact CDT | 0.681 | 2.332 | 7.345 | 30.472 |
-| Trueform WASM | 38.094 | 57.604 | 98.358 | 270.271 |
-| Triangle WASM | 4.739 | 12.522 | 31.982 | 126.660 |
+| triangulator WASM CDT | 0.765 | 1.737 | 5.561 | 23.882 |
+| triangulator WASM compact CDT | 1.042 | 2.358 | 7.773 | 33.512 |
+| Trueform WASM | 49.328 | 63.624 | 108.341 | 295.161 |
+| Triangle WASM | 6.337 | 14.295 | 34.935 | 138.732 |
 
 On the original input coordinates, 49 Trueform outputs had at least one interior edge that failed the in-circle check
 
