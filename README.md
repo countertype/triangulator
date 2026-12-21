@@ -40,20 +40,20 @@ For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)
 
 Import `triangulator/cdt` in JavaScript or `triangulator-ts/cdt` in TypeScript. In Rust, call `polygon.cdt()`. These entry points use the standard fill rules and mesh formats. Only the boundary of the selected fill is constrained. See [how CDT works](js/DOCS.md#constrained-delaunay-triangulation) for the edge and precision checks
 
-The [native CDT benchmark](rust/README.md#native-cdt) measured **67.32 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
+The [native CDT benchmark](rust/README.md#native-cdt) at `f539506` measured **66.42 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
 
 ## Performance
 
 The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
 
-The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) measure triangulator-wasm 0.0.4 on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
+The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use the build from `f539506` with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
 
 | Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
 |---|---:|---:|
-| triangulator WASM | 2.880 | 75.449 |
-| Earstrip WASM 0.5.0 | 4.271 | 190.025 |
+| triangulator WASM | 3.016 | 75.944 |
+| Earstrip WASM 0.5.0 | 4.508 | 191.807 |
 
-[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.1× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.2× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
 
 ## Development
 

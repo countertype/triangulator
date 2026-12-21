@@ -1,22 +1,24 @@
 # Benchmarks
 
+The latest runs use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
+
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
 ## WebAssembly comparison
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-The benchmark measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
+The benchmark uses the WebAssembly build at `f539506` and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
 Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
 | Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.068 | 0.110 |
-| Other single rings, 5–80 vertices | 1,000 | 0.388 | 0.473 |
-| With holes, 5–80 vertices | 1,000 | 1.312 | 2.768 |
-| Large, 81–512 vertices | 1,000 | 6.314 | 14.200 |
-| Full fixture | 119,680 | 75.449 | 190.025 |
+| Convex, 5–80 vertices | 1,000 | 0.075 | 0.122 |
+| Other single rings, 5–80 vertices | 1,000 | 0.405 | 0.494 |
+| With holes, 5–80 vertices | 1,000 | 1.312 | 2.770 |
+| Large, 81–512 vertices | 1,000 | 6.727 | 14.996 |
+| Full fixture | 119,680 | 75.944 | 191.807 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -28,8 +30,8 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.518 | 0.201 | 1.366 | 2.880 |
-| Earstrip WASM 0.5.0 | 2.728 | 0.543 | 1.529 | 4.271 |
+| triangulator WASM | 1.641 | 0.200 | 1.386 | 3.016 |
+| Earstrip WASM 0.5.0 | 2.888 | 0.558 | 1.574 | 4.508 |
 
 Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for triangulator and during import for Earstrip. The total includes both phases
 
@@ -37,7 +39,7 @@ To see how short timings change after warmup, run `node benchmarks/bench-wasm.mj
 
 ## Native constrained Delaunay triangulation
 
-The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 67.32 ms. Running the ordinary sweep followed by the earcut refiner took 85.72 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
+The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 66.42 ms. Running the ordinary sweep followed by the earcut refiner took 86.39 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
 
 ```sh
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_cdt
@@ -47,14 +49,14 @@ The [benchmark](../rust/comparisons/examples/bench_cdt.rs) checks each method on
 
 ## Node worker batches
 
-Run `npm run bench:batch -- 8` for the JS 0.0.5 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
+Run `npm run bench:batch -- 8` for the JS 0.0.8 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
 
 | Input | Count | Serial JS | 8 workers | Speedup |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 125.26 | 30.98 | 4.04x |
-| Random contours | 20,000 | 318.17 | 71.96 | 4.42x |
+| Map polygons | 119,680 | 127.26 ms | 32.55 ms | 3.91x |
+| Random contours | 20,000 | 325.99 ms | 71.13 ms | 4.58x |
 
-The first tile batch took 205.98 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
+The first tile batch took 119.63 ms including pool startup. The random contours use a separate 20,000-input fixture. See the [Rust batch measurements](../rust/README.md#parallel-batches) for native threads
 
 ## Sweep order
 
@@ -83,9 +85,9 @@ The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Bot
 
 When two contours meet where one region closes and another opens, the planar sweep can replace both edges directly. CDT uses one vertex index for the shared point. For a crossing, the sweep reuses the ranks computed by the planar pass even when it drops a repeated closing vertex
 
-The table compares the Rust source at `1d42ce3` with these changes and the new height sort for fractional coordinates. Times are median milliseconds across three runs with rustc 1.92.0 on Apple Silicon. Each run alternated the two implementations for four warmups and seven timed passes using nonzero fill. The synthetic rows repeat one input per group. The map row includes all 119,680 polygons, including crossings and repeated coordinates where present
+The table compares `1d42ce3` with `f539506`, which also changes how the sweep sorts fractional heights. Times are median milliseconds across three runs with rustc 1.92.0 on Apple Silicon. Each run alternated the two implementations for four warmups and seven timed passes using nonzero fill. The synthetic rows repeat one input per group. The map row includes all 119,680 polygons, including crossings and repeated coordinates where present
 
-| Workload | Calls | Previous | Current | Previous CDT | Current CDT |
+| Workload | Calls | Previous | Updated | Previous CDT | Updated CDT |
 |---|---:|---:|---:|---:|---:|
 | Touching squares, 112 vertices | 1,000 | 2.193 | 1.755 | 19.438 | 2.048 |
 | Touching squares, 1,024 vertices | 100 | 2.248 | 1.746 | 18.561 | 2.259 |
@@ -97,7 +99,7 @@ The figure eights in `bench_paths` vary the phase of the curve. In the four figu
 
 ### Small polygon ordering and shared corners
 
-The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. This comparison with `2f7e8cf` also includes array literals for convex rings of 5–8 vertices
+The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. The comparison between `2f7e8cf` and `e4217c8` also includes array literals for convex rings of 5–8 vertices
 
 Times are milliseconds on Node 25.5.0 (V8 14.1). Each cell is the median of three fresh process medians from `bench-paths.mjs`
 
@@ -117,7 +119,7 @@ The [synthetic fixture](../fixtures/index.mjs) places a row of diamond-shaped ho
 
 Median milliseconds on Node 25.5.0 (V8 14.1) with the same 17-pass procedure. Each synthetic row measures one polygon. The last row gives the full map workload for context
 
-| Input | Vertices | Previous JS (`82079ca`) | Linked chains |
+| Input | Vertices | Previous JS (`82079ca`) | Linked chains (`f377285`) |
 |---|---:|---:|---:|
 | 400 holes | 2,003 | 0.64 | 0.14 |
 | 800 holes | 4,003 | 2.32 | 0.33 |
@@ -128,22 +130,22 @@ Median milliseconds on Node 25.5.0 (V8 14.1) with the same 17-pass procedure. Ea
 
 Run `node benchmarks/bench-small.mjs` to measure every single ring in the tile fixture through 16 vertices. An optional path to an earlier `js/src/index.js` adds a column for that version. The `direct` column counts rings that finish in `fan.js`. Each method returns an index array and its triangle area is checked before timing
 
-The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to triangulator 0.0.5 time within any one process
+The table uses five fresh Node 25.5.0 processes (V8 14.1), each comparing all three implementations. Each process rotates the methods through four warmups and 15 timed passes. A pass repeats the group to process at least 16,000 rings. Times are the median of the five process medians, in nanoseconds per polygon. The last column gives the smallest ratio of Earcut time to triangulator 0.0.8 time within any one process
 
-| Vertices | Rings | Direct | Earcut 3.2.5 | triangulator 0.0.4 | triangulator 0.0.5 | Minimum ratio |
+| Vertices | Rings | Direct | Earcut 3.2.5 | triangulator 0.0.4 | triangulator 0.0.8 | Minimum ratio |
 |---|---:|---:|---:|---:|---:|---:|
-| 3–4 | 39,163 | 39,153 | 84.2 | 37.9 | 36.6 | 1.76× |
-| 5–8 | 32,290 | 28,660 | 244.3 | 213.3 | 173.7 | 1.26× |
-| 9–12 | 17,143 | 10,097 | 556.5 | 517.8 | 403.5 | 1.15× |
-| 13–16 | 8,432 | 83 | 923.5 | 732.8 | 749.1 | 1.06× |
-| 5 | 9,345 | 9,133 | 147.0 | 94.7 | 100.7 | 1.30× |
-| 6 | 9,219 | 7,680 | 201.9 | 137.2 | 143.1 | 1.17× |
-| 7 | 6,936 | 6,446 | 250.9 | 248.5 | 163.9 | 1.27× |
-| 8 | 6,790 | 5,401 | 323.2 | 356.8 | 214.1 | 1.46× |
-| 9 | 5,176 | 4,150 | 422.9 | 415.6 | 281.0 | 1.32× |
-| 10 | 4,759 | 3,002 | 485.9 | 467.7 | 323.0 | 1.30× |
-| 11 | 3,855 | 2,068 | 569.7 | 515.4 | 404.6 | 1.20× |
-| 12 | 3,353 | 877 | 664.4 | 564.4 | 509.4 | 1.10× |
+| 3–4 | 39,163 | 39,153 | 91.5 | 44.8 | 44.5 | 1.86× |
+| 5–8 | 32,290 | 28,660 | 217.9 | 214.0 | 177.9 | 1.15× |
+| 9–12 | 17,143 | 10,097 | 509.7 | 528.8 | 417.2 | 1.22× |
+| 13–16 | 8,432 | 83 | 867.9 | 759.4 | 782.3 | 1.03× |
+| 5 | 9,345 | 9,133 | 136.8 | 95.7 | 95.8 | 1.28× |
+| 6 | 9,219 | 7,680 | 196.6 | 139.9 | 151.5 | 1.20× |
+| 7 | 6,936 | 6,446 | 243.8 | 237.2 | 166.2 | 1.30× |
+| 8 | 6,790 | 5,401 | 285.3 | 349.4 | 227.2 | 1.18× |
+| 9 | 5,176 | 4,150 | 386.7 | 432.9 | 277.9 | 1.30× |
+| 10 | 4,759 | 3,002 | 429.5 | 486.3 | 331.1 | 1.27× |
+| 11 | 3,855 | 2,068 | 501.0 | 532.2 | 416.9 | 1.19× |
+| 12 | 3,353 | 877 | 584.9 | 569.1 | 517.0 | 1.09× |
 
 The first four rows time mixed sizes in fixture order. The remaining rows time each size from 5 to 12 separately. The 9–12 vertex group now has 10,097 direct triangulations, up from 433 in 0.0.4. Timings include selecting diagonals from the turn pattern and checking both fans against the current coordinates
 
@@ -155,10 +157,10 @@ The first table counts how often each stage accepts a polygon. The second times 
 
 These are median milliseconds over seven passes on Node 25.5.0 after four warmups, with even-odd fill and rotating method order. Pass an odd number of rounds to change the default of seven
 
-| Input | Count | Five stages | Fan and crossing | JS 0.0.5 |
+| Input | Count | Five stages | Fan and crossing | JS 0.0.8 |
 |---|--:|--:|--:|--:|
-| Map polygons | 119,680 | 141.708 | 222.625 | 114.985 |
-| Bow ties | 1,000 | 4.378 | 3.319 | 3.821 |
+| Map polygons | 119,680 | 140.648 | 231.442 | 116.298 |
+| Bow ties | 1,000 | 4.428 | 3.422 | 3.733 |
 
 ## Skia
 

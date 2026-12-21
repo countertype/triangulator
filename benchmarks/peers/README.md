@@ -18,11 +18,11 @@ Delaunator fills the convex hull of a point set, so only the convex group gives 
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator JS | 0.076 | 0.590 | 1.906 | 12.047 |
-| triangulator TS | 0.077 | 0.586 | 1.908 | 12.154 |
-| Earcut | 0.131 | 0.841 | 5.237 | 31.385 |
-| libtess-ts | 1.625 | 4.604 | 12.200 | 58.717 |
-| Delaunator | 1.257 | — | — | — |
+| triangulator JS | 0.068 | 0.600 | 2.034 | 12.049 |
+| triangulator TS | 0.066 | 0.612 | 1.925 | 12.095 |
+| Earcut | 0.132 | 0.843 | 5.429 | 31.868 |
+| libtess-ts | 1.655 | 4.699 | 12.651 | 58.735 |
+| Delaunator | 1.263 | — | — | — |
 
 ### CDT and refinement on V8
 
@@ -30,13 +30,13 @@ The JS and TS rows use the `/cdt` entry points. Earcut runs its own refinement p
 
 | Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
 |---|---:|---:|---:|---:|
-| triangulator JS CDT | 0.243 | 1.396 | 3.950 | 8.578 |
-| triangulator TS CDT | 0.270 | 1.378 | 3.812 | 8.515 |
-| Earcut + refine | 0.381 | 1.618 | 6.622 | 15.850 |
-| Delaunator + Constrainautor | 1.568 | 5.425 | 12.777 | 28.444 |
-| poly2tri | 1.601 | 5.314 | 13.218 | 29.348 |
-| cdt2d | 7.819 | 37.483 | 113.078 | 297.769 |
-| Delaunator | 1.117 | — | — | — |
+| triangulator JS CDT | 0.230 | 1.553 | 4.087 | 8.467 |
+| triangulator TS CDT | 0.231 | 1.439 | 4.207 | 8.306 |
+| Earcut + refine | 0.365 | 1.690 | 6.698 | 16.524 |
+| Delaunator + Constrainautor | 1.677 | 5.594 | 13.778 | 29.403 |
+| poly2tri | 1.614 | 5.430 | 13.756 | 29.750 |
+| cdt2d | 7.992 | 37.806 | 114.084 | 303.766 |
+| Delaunator | 1.141 | — | — | — |
 
 The CDT checks excluded 94 Earcut inputs by triangle count. On the original input coordinates, 788 poly2tri outputs had at least one interior edge that failed the in-circle check. Exclusions overlap
 
@@ -48,8 +48,8 @@ The [web adapters](web.mjs) include the cost of moving data between JavaScript a
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 0.078 | 0.423 | 1.378 | 6.723 |
-| Earstrip WASM | 0.117 | 0.503 | 2.898 | 14.838 |
+| triangulator WASM | 0.078 | 0.422 | 1.353 | 6.785 |
+| Earstrip WASM | 0.118 | 0.490 | 2.819 | 14.906 |
 
 ### WebAssembly CDT
 
@@ -57,28 +57,28 @@ The triangulator WASM CDT row uses an experimental build of the Rust implementat
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
-| triangulator WASM CDT | 0.765 | 1.737 | 5.561 | 23.882 |
-| Trueform WASM | 49.328 | 63.624 | 108.341 | 295.161 |
-| Triangle WASM | 6.337 | 14.295 | 34.935 | 138.732 |
+| triangulator WASM CDT | 0.340 | 1.074 | 3.747 | 14.175 |
+| Trueform WASM | 28.352 | 43.623 | 74.580 | 210.978 |
+| Triangle WASM | 2.987 | 7.691 | 19.594 | 81.087 |
 
 On the original input coordinates, 49 Trueform outputs had at least one interior edge that failed the in-circle check
 
 ## Native Rust
 
-Rust 1.92.0, release profile, one thread. Inputs are prepared in the format each library expects. Timings include producing a triangle list and any work needed to remove exterior faces. The [native adapters](../../rust/comparisons/examples/bench_peers.rs) reuse output storage where supported. i_triangle uses prepared input with its earcut option enabled. GHX uses clockwise outer boundaries. Spade uses bulk loading followed by a traversal from the convex hull that toggles parity across constraints
+Rust 1.92.0, release profile, one thread. Each cell gives the median of three process medians. Inputs are prepared in the format each library expects. Timings include producing a triangle list and any work needed to remove exterior faces. The [native adapters](../../rust/comparisons/examples/bench_peers.rs) reuse output storage where supported. i_triangle uses prepared input with its earcut option enabled. GHX uses clockwise outer boundaries. Spade uses bulk loading followed by a traversal from the convex hull that toggles parity across constraints
 
 ### Standard triangulation in Rust
 
 | Method | Convex (1,000) | Other rings (1,000) | Holes (999) | Large (990) |
 |---|---:|---:|---:|---:|
-| triangulator | 0.051 | 0.284 | 0.989 | 4.802 |
-| earcut | 0.085 | 0.724 | 4.148 | 14.663 |
-| earcutr | 0.351 | 1.321 | 5.942 | 32.858 |
-| lyon_tessellation | 0.407 | 1.334 | 4.206 | 19.386 |
-| i_triangle | 0.059 | 0.823 | 2.787 | 11.726 |
-| libtess | 0.404 | 1.184 | 3.305 | 13.920 |
-| tess2-rust | 2.837 | 6.522 | 15.952 | 67.038 |
-| polyclip | 3.009 | 5.376 | 11.295 | 38.379 |
+| triangulator | 0.043 | 0.284 | 1.077 | 4.477 |
+| earcut | 0.080 | 0.633 | 4.286 | 14.839 |
+| earcutr | 0.322 | 1.271 | 6.106 | 32.808 |
+| lyon_tessellation | 0.392 | 1.436 | 4.301 | 19.388 |
+| i_triangle | 0.061 | 0.671 | 2.813 | 11.722 |
+| libtess | 0.414 | 1.166 | 3.418 | 13.905 |
+| tess2-rust | 2.731 | 6.573 | 15.975 | 67.228 |
+| polyclip | 2.829 | 5.355 | 11.646 | 38.299 |
 
 Eleven Lyon inputs did not pass the strict index and area check. The test uses the returned single-precision coordinates and requires equality with the integer tile area
 
@@ -86,15 +86,15 @@ Eleven Lyon inputs did not pass the strict index and area check. The test uses t
 
 | Method | Convex (1,000) | Other rings (995) | Holes (935) | Large (897) |
 |---|---:|---:|---:|---:|
-| triangulator CDT | 0.217 | 0.656 | 2.032 | 9.663 |
-| earcut + refine | 0.221 | 1.163 | 5.511 | 20.812 |
-| earcutr + refine | 0.495 | 1.799 | 7.589 | 37.041 |
-| Spade | 2.114 | 5.733 | 14.031 | 61.413 |
-| i_triangle | 0.239 | 1.534 | 4.791 | 20.189 |
-| cdt | 2.639 | 6.267 | 13.560 | 50.875 |
-| ghx_constrained_delaunay | 1.970 | 4.693 | 9.794 | 37.556 |
-| polyclip | 3.168 | 6.855 | 13.773 | 47.490 |
-| tess2-rust | 2.859 | 7.446 | 16.449 | 68.866 |
+| triangulator CDT | 0.206 | 0.706 | 2.075 | 9.491 |
+| earcut + refine | 0.210 | 1.254 | 5.518 | 20.474 |
+| earcutr + refine | 0.480 | 1.902 | 7.455 | 37.325 |
+| Spade | 2.079 | 5.920 | 14.150 | 61.048 |
+| i_triangle | 0.227 | 1.514 | 4.654 | 20.017 |
+| cdt | 2.706 | 6.431 | 13.580 | 51.600 |
+| ghx_constrained_delaunay | 2.088 | 4.710 | 9.816 | 37.815 |
+| polyclip | 3.294 | 6.884 | 13.862 | 47.921 |
+| tess2-rust | 2.979 | 7.355 | 16.541 | 68.478 |
 
 Both `+ refine` rows use the earcut crate’s reusable refiner. Across the four groups, the checks excluded 94 earcut, 31 earcutr, 56 cdt and 34 GHX inputs, with overlap. The [larger native CDT comparison](../../rust/README.md#native-cdt) uses a different common set and includes a second i_triangle configuration
 
@@ -114,7 +114,7 @@ The extra npm packages and Rust dependencies are confined to the comparison tool
 
 ## Library selection and versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The comparison uses triangulator 0.0.6 for JavaScript, TypeScript and Rust and triangulator-wasm 0.0.3 for standard WebAssembly triangulation. The WASM CDT build is for benchmarking only
+The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The measurements use JavaScript 0.0.8, TypeScript 0.0.7 and the Rust and WebAssembly sources at `f539506`. The latter include changes since Rust 0.0.6 and WebAssembly 0.0.4. The WASM CDT build is for benchmarking only
 
 The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
 
