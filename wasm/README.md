@@ -91,42 +91,9 @@ Sizes in bytes for the 0.0.7 npm build with rustc 1.92.0 and default gzip compre
 
 ## Speed
 
-### Sustained throughput
+WebAssembly 0.0.7 triangulated 119,680 map polygons in 82.964 ms, including input and output copies (Node 22.22.1, Apple M2 Max).
 
-The benchmark uses triangulator-wasm 0.0.7 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
-
-Times are median milliseconds per group on Node 22.22.1 (V8 12.4) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
-
-| Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
-|---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.075 | 0.120 |
-| Other single rings, 5–80 vertices | 1,000 | 0.456 | 0.502 |
-| With holes, 5–80 vertices | 1,000 | 1.419 | 2.772 |
-| Large, 81–512 vertices | 1,000 | 7.342 | 15.006 |
-| Full fixture | 119,680 | 82.964 | 190.500 |
-
-### Startup
-
-The [startup benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly-startup) loads one build per fresh Node process. Times are milliseconds, reported as the median of three runs of 15 processes per build. The first 1,000 convex polygons include the first call. Total time starts at import and ends after the last polygon
-
-| Build | Import | First call | First 1,000 after import | Total |
-|---|---:|---:|---:|---:|
-| triangulator WASM | 1.947 | 0.150 | 0.969 | 2.888 |
-| Earstrip WASM 0.5.0 | 2.982 | 0.496 | 1.512 | 4.429 |
-
-The loader reserves space for 32 vertices and 30 triangles during initialization. For a convex ring of 5–32 packed xy pairs, the fan test lets V8 defer compiling both sweeps. For 5–8 vertices, the loader can return the verified index pattern directly. Each result owns its array
-
-### Constrained Delaunay triangulation
-
-The triangulator WASM CDT row uses the experimental build at `f539506`. The published WASM entry points do not expose CDT
-
-These times are median milliseconds per group across three processes with nine timed passes each. Each group includes only polygons that passed all three methods’ checks. The [comparison notes](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md#webassembly) describe the checks and adapters
-
-| Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
-|---|---:|---:|---:|---:|
-| triangulator WASM CDT | 0.340 | 1.074 | 3.747 | 14.175 |
-| Trueform WASM | 28.352 | 43.623 | 74.580 | 210.978 |
-| Triangle WASM | 2.987 | 7.691 | 19.594 | 81.087 |
+[Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly)
 
 ## Development
 

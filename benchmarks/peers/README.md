@@ -1,6 +1,6 @@
 # Polygon library comparisons
 
-Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
+These comparisons use triangulator at `f539506`. Times are median milliseconds for the number of polygons in each column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 
 Each group starts with 1,000 equally spaced map polygons in fixture order, excluding repeated coordinates. All methods run on an Apple M2 Max. The benchmark rotates the starting method over four warmups and nine measured passes. The input order stays fixed. Each call triangulates one polygon
 
@@ -96,7 +96,7 @@ Eleven Lyon inputs did not pass the strict index and area check. The test uses t
 | polyclip | 3.294 | 6.884 | 13.862 | 47.921 |
 | tess2-rust | 2.979 | 7.355 | 16.541 | 68.478 |
 
-Both `+ refine` rows use the earcut crate’s reusable refiner. Across the four groups, the checks excluded 94 earcut, 31 earcutr, 56 cdt and 34 GHX inputs, with overlap. The [larger native CDT comparison](../../rust/README.md#native-cdt) uses a different common set and includes a second i_triangle configuration
+Both `+ refine` rows use the earcut crate’s reusable refiner. Across the four groups, the checks excluded 94 earcut, 31 earcutr, 56 cdt and 34 GHX inputs, with overlap. The [larger native CDT comparison](../rust.md#native-cdt) uses a different common set and includes a second i_triangle configuration
 
 ## Reproducing the comparison
 

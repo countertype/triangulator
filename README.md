@@ -46,7 +46,16 @@ Import `triangulator/cdt` in JavaScript or `triangulator-ts/cdt` in TypeScript. 
 
 ## Performance
 
-The [sweep benchmarks](benchmarks/README.md#sweep-order) measure integer and fractional map polygons, shared corners and self-intersections. The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) include startup and the cost of copying inputs and outputs. For comparisons with other libraries, see the [matched samples and correctness checks](benchmarks/peers/README.md).
+Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max.
+
+| Implementation | Version | Nonzero | Even-odd |
+|---|---|---:|---:|
+| [JavaScript](benchmarks/README.md#javascript-and-typescript) | 0.0.10 | 115.94 ms | 109.90 ms |
+| [TypeScript](benchmarks/README.md#sweep-order) | 0.0.9 | 113.68 ms | — |
+| [Rust](benchmarks/README.md#rust) | 0.0.9 | 47.265 ms | — |
+| [WebAssembly](benchmarks/README.md#webassembly) | 0.0.7 | — | 82.964 ms |
+
+A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmark methods](benchmarks/README.md) · [Other libraries](benchmarks/peers/README.md)
 
 ## Development
 
@@ -99,7 +108,7 @@ The planar sweep checks the order of neighboring edges. The crossing sweep queue
 Eric Veach’s work on **libtess**, the GLU tessellator at Silicon Graphics, inspired how triangulator handles self-intersections. The sweep splits edges where they cross and uses winding numbers to decide which regions to fill
 
 - Eric Veach. [`libtess/sweep.c`](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c), Silicon Graphics, July 1994
-- [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](rust/README.md#rust-libraries)
+- [libtess](https://crates.io/crates/libtess), the Rust port of the GLU tessellator used in the [native comparisons](benchmarks/rust.md#rust-libraries)
 
 ### Triangle quality
 

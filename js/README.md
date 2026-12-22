@@ -116,11 +116,9 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-On an Apple M2 Max with Node 22.22.1, triangulator 0.0.10 triangulated 119,680 integer map polygons in 115.94 ms. This is the median of 17 passes after four warmups, using nonzero fill and a fresh output for each polygon.
+JavaScript 0.0.10 triangulated 119,680 map polygons in 109.9 ms with even-odd fill. Earcut 3.2.5 took 449.2 ms on the same inputs (Node 22.22.1, Apple M2 Max).
 
-With even-odd fill on the same fixture, the [JavaScript throughput benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-throughput-on-map-polygons) measured 109.9 ms for triangulator and 449.2 ms for Earcut 3.2.5.
-
-See the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order) for the commands and fractional inputs. The [library comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) report earlier releases on matched samples, including CDT.
+[Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-and-typescript)
 
 ## Development
 
