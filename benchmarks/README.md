@@ -148,4 +148,4 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 
 The [Rust benchmark guide](rust.md#reproducing) lists commands for native Rust, C++, batch and self-intersection comparisons. Run `npm test` to compare the JS and compiled TS meshes under both fill rules
 
-[Implementation history and triangle quality](history.md) | [Library selection and versions](peers/README.md#library-selection-and-versions)
+[Implementation history and triangle quality](history.md) | [Tested versions](peers/README.md#tested-versions)
