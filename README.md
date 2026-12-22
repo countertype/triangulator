@@ -29,17 +29,17 @@ Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](docs/README
 
 ## Fill rules
 
-Follow the outline of the *e*. It winds twice around the two orange patches where the crossbar overlaps the curve
+Both squares run clockwise. Nonzero (the default) fills the overlap once. Even-odd leaves a gap
 
-![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right](docs/figures/winding.svg)
+![The two squares form a single mesh under nonzero fill. Even-odd leaves the overlap empty](docs/figures/overlap.svg)
 
-Nonzero (the default) fills those patches once. Even-odd cuts them out. [See what happens with nested contours](docs/README.md#nested-contours)
+Reverse one square and the windings cancel. Both rules now leave a gap. [More fill examples](docs/README.md#deciding-which-intervals-to-fill)
 
 ## The algorithm
 
 `triangulator` combines fans and sweeps. A simple outline can often be cut into [one or two fans](docs/README.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](docs/README.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes
 
-When an outline [crosses itself](docs/README.md#intersections), the sweep uses the fill rule to decide which parts to cover. In the middle *e* above, the triangles go straight across the overlap
+When an outline [crosses itself](docs/README.md#intersections), the sweep uses the fill rule to decide which parts to cover
 
 ## Constrained Delaunay triangulation
 

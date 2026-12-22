@@ -52,11 +52,11 @@ At the right end, a positive result cuts off the triangle. At the left end the s
 
 ## Deciding which intervals to fill
 
-Two clockwise squares wind twice around their overlap, just like the [crossbar of the *e*](../README.md#fill-rules). Nonzero fills it. Even-odd leaves a gap
+The crossbar of the *e* overlaps the curve in two places. The outline winds twice around each orange patch, just like the [overlapping squares](../README.md#fill-rules)
 
-![The two squares form a single mesh under nonzero fill. Even-odd leaves the overlap empty](figures/overlap.svg)
+![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right](figures/winding.svg)
 
-Reverse one square and the windings cancel. Both rules now leave a gap
+Nonzero fills both patches. Even-odd cuts them out
 
 ### Nested contours
 
