@@ -16,33 +16,14 @@ const outline = [0, 0, 4, 4, 0, 4, 4, 0];
 const mesh = triangulate(outline);
 ```
 
-The outline crosses at `(2, 2)`. Both triangles use the new point at index 4, so read coordinates from `mesh.vertices`. Each group of three indices in `mesh.triangles` describes one triangle
+Both triangles use vertex 4, the crossing at `(2, 2)`. Read its coordinates from `mesh.vertices`.
 
-The minified files have the same default and named exports as their readable counterparts. The standard, CDT and WASM modules accept the same [arguments and fill rules](../js/README.md#api). They can choose different valid diagonals.
+The minified files have the same exports as the readable versions.
 
-The [index-only module](../js/README.md#index-only-triangulation) exports `triangulateIndices` as both the default and a named export. It uses the planar paths only and requires no `BigInt`. It returns a flat index array or `null`.
-
-The [WebAssembly module](../wasm/README.md) initializes synchronously on import. It requires WebAssembly SIMD and permission to compile WebAssembly. There is no separate file to fetch
-
-To keep a copy tied to a particular revision, open the file on GitHub and press `y` to get a permalink
+- Standard JS and CDT use [the same arguments](../js/README.md#api) and require `BigInt`.
+- [`triangulateIndices`](../js/README.md#index-only-triangulation) returns a flat index array or `null`. The standalone version needs no `BigInt`.
+- [WebAssembly](../wasm/README.md) initializes on import. It requires SIMD and permission to compile WebAssembly.
 
 ## Updating the files
 
-Run the commands for the implementation you changed from the repository root after `npm ci`
-
-For the [JavaScript modules](../js/scripts/build-single.mjs), edit `js/src/` or [the exact replay source](../ts/src/precise.ts). The build regenerates `js/src/precise.js` and uses Rolldown to minify each standalone JS module independently. The standard and CDT modules require a runtime with `BigInt` support.
-
-```sh
-npm run build -w js
-npm test -w js
-```
-
-For the [WebAssembly module](../wasm/build.mjs) edit the Rust sources or the loader in `wasm/index.js` and run
-
-```sh
-rustup target add wasm32-unknown-unknown
-npm run build:wasm
-npm run test:wasm
-```
-
-Commit the regenerated files with the source changes. The JavaScript tests compare the files byte for byte. Rust toolchains can produce different binaries, so the WebAssembly tests compare meshes instead
+Edit the [source files](../CONTRIBUTING.md), then regenerate the modules. Press `y` on GitHub to link to a specific revision.
