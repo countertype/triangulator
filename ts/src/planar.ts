@@ -7,7 +7,7 @@ import type {Adjacency, NumericArray} from './types.js';
 // incident edges do not overlap and filled gaps alternate with empty ones.
 // For nonzero fill the two boundaries must cancel. Otherwise crossing
 // reuses the sorted order and handles intersections or interior edges.
-// Equal coordinates form one event in point(). See js/DOCS.md for details.
+// Equal coordinates form one event in point(). See docs/README.md for details.
 //
 // The active list can take quadratic time to walk. Scratch is shared
 // between calls, so let each call finish before starting another.

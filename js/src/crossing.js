@@ -6,7 +6,7 @@ import {prepareOrder, outputBuffer} from './planar.js';
 // region of the gap on its right. Only changes in fill extend a chain.
 //
 // TOP and LO are immutable. Splitting an edge invalidates queued pairs
-// through its generation stamp. See js/DOCS.md for the sweep invariants.
+// through its generation stamp. See docs/README.md for the sweep invariants.
 // Workspaces are reused across non-overlapping calls.
 
 // The fast pass can abandon a rounded event and replay from the input

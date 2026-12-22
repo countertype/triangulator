@@ -16,7 +16,7 @@ const mesh = triangulate(square);
 if (mesh) console.log(mesh.triangles.length / 3); // 2
 ```
 
-Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](js/DOCS.md#intersections) can add vertices. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
+Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](docs/README.md#intersections) can add vertices. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](js/DOCS.md#
 | WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [WebAssembly API](wasm/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [Rust API](rust/README.md) |
 
-[Standalone ES modules](standalone/README.md) | [Changelog](CHANGELOG.md)
+[Illustrated guide](docs/README.md) | [Standalone ES modules](standalone/README.md) | [Changelog](CHANGELOG.md)
 
 ## Fill rules
 
@@ -33,17 +33,17 @@ Follow the outline of the *e*. It winds twice around the two orange patches wher
 
 ![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right.](docs/figures/winding.svg)
 
-**Nonzero** (the default) fills those patches once. **Even-odd** cuts them out. [See what happens with nested contours](js/DOCS.md#nested-contours).
+**Nonzero** (the default) fills those patches once. **Even-odd** cuts them out. [See what happens with nested contours](docs/README.md#nested-contours).
 
 ## The algorithm
 
-Triangulator combines fans and sweeps. A simple outline can often be cut into [one or two fans](js/DOCS.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](js/DOCS.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes.
+Triangulator combines fans and sweeps. A simple outline can often be cut into [one or two fans](docs/README.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](docs/README.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes.
 
-The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes.
+The [crossing sweep](docs/README.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes.
 
 ## Constrained Delaunay triangulation
 
-Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](js/DOCS.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
+Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](docs/README.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
 
 ## Performance
 
@@ -81,7 +81,7 @@ Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-1
 
 ### Triangle quality
 
-[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) on minimizing the largest angle informed our [local diagonal checks](js/DOCS.md#choosing-diagonals).
+[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) on minimizing the largest angle informed our [local diagonal checks](docs/README.md#choosing-diagonals).
 
 ### Delaunay edge legalization
 

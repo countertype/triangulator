@@ -55,7 +55,7 @@ The sweep can retry ambiguous crossings with exact event ordering. The output st
 
 ## Constrained Delaunay triangulation
 
-The ordinary sweep checks selected diagonals on larger inputs. Use `cdt()` to [check all interior edges](https://github.com/countertype/triangulator/blob/main/js/DOCS.md#constrained-delaunay-triangulation). Only the boundary of the fill is constrained. Crossings can add vertices. Cocircular points keep their existing diagonal.
+The ordinary sweep checks selected diagonals on larger inputs. Use `cdt()` to [check all interior edges](https://github.com/countertype/triangulator/blob/main/docs/README.md#constrained-delaunay-triangulation). Only the boundary of the fill is constrained. Crossings can add vertices. Cocircular points keep their existing diagonal.
 
 ## Independent polygons
 
@@ -87,7 +87,7 @@ The returned slice borrows the batch’s buffers. Entries follow input order, wi
 
 Rust 0.0.9 triangulated 119,680 map polygons in 47.265 ms on one thread with reusable buffers (rustc 1.92.0, Apple M2 Max).
 
-[Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#rust)
+[Illustrated guide](https://github.com/countertype/triangulator/blob/main/docs/README.md) | [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#rust)
 
 ## Correctness checks
 

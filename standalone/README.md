@@ -27,4 +27,4 @@ Each group of three indices in `mesh.triangles` identifies a triangle in `mesh.v
 
 Minified files have the same exports as the readable versions. Standard JS and CDT require `BigInt`. The index-only module works without it. The WASM module initializes on import and requires SIMD and permission to compile WebAssembly.
 
-[API](../js/README.md#api) | [How it works](../js/DOCS.md) | [Regenerate the files](../CONTRIBUTING.md)
+[API](../js/README.md#api) | [How it works](../docs/README.md) | [Regenerate the files](../CONTRIBUTING.md)
