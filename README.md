@@ -66,9 +66,6 @@ A dash means no timing is reported. Rust reuses output buffers. The web builds r
 
 Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c) at SGI inspired the treatment of self-intersections and winding
 
-<details>
-<summary>References and acknowledgments</summary>
-
 ### Triangulation during the sweep
 
 - M. R. Garey, D. S. Johnson, F. P. Preparata, R. E. Tarjan. *Triangulating a simple polygon.* Information Processing Letters 7(4), 1978, 175–179
@@ -89,8 +86,6 @@ Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-1
 - [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) for paired edges and the stack of pending checks
 - [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) for separating triangulation from legalization and choosing precision from coordinate bounds
 - [Shewchuk (1997)](https://doi.org/10.1007/PL00009321) for floating-point error bounds and [Trueform](https://github.com/polydera/trueform/blob/9c39e59e9ded5a0c5941026930601a882f99aefe/include/trueform/topology/cdt/build_delaunay_topology.hpp) for predicate selection in Rust
-
-</details>
 
 ## License
 
