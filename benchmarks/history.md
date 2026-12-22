@@ -100,7 +100,7 @@ These are median milliseconds over seven passes on Node 25.5.0 after four warmup
 
 ### WebAssembly
 
-On 1,247 map polygons above 128 vertices, the share of triangles with an angle below 1° fell from 7.96% in 0.0.5 to 5.54% in 0.0.6. Both versions produced 614,069 triangles.
+On 1,247 map polygons above 128 vertices, the share of triangles with an angle below 1° fell from 7.96% in 0.0.5 to 5.54% in 0.0.6. Both versions produced 614,069 triangles
 
 Run `node benchmarks/quality.mjs` to measure the smallest angle in each output triangle across the tile fixture. Each triangle contributes equally to the mean and to the percentages below 1° and 5°. The first two rows cover quadrilaterals and polygons with at least 129 vertices. The last row includes all sizes
 

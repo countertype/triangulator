@@ -70,7 +70,7 @@ At `f539506`, triangulator and five comparison paths processed the same 117,005 
 | iTriangle 0.53.0, prepared input | 166.345 |
 | iTriangle 0.53.0, input validation enabled | 263.788 |
 
-All iTriangle runs enable Delaunay triangulation. Input conversion happens before timing. Each method reuses its buffers. The [benchmark](../rust/comparisons/examples/bench_cdt.rs) checks triangle count and area before timing. Each boundary edge must appear once. Each interior edge must pair with its reverse and pass the in-circle test. The verifier uses `i128` arithmetic on integer tile coordinates.
+All iTriangle runs enable Delaunay triangulation. Input conversion happens before timing. Each method reuses its buffers. The [benchmark](../rust/comparisons/examples/bench_cdt.rs) checks triangle count and area before timing. Each boundary edge must appear once. Each interior edge must pair with its reverse and pass the in-circle test. The verifier uses `i128` arithmetic on integer tile coordinates
 
 Of 117,338 polygons with distinct coordinates, triangulator CDT passed every check. The triangle count differed from the count for an unsimplified boundary on 268 inputs for earcut and 76 for iTriangle with validation. Timings exclude the union of those inputs
 

@@ -2,16 +2,16 @@
 
 ## JavaScript 0.0.11 | TypeScript 0.0.10
 
-- JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified index-only builds omit the crossing sweep.
-- The JS package includes self-contained ES modules in `dist/` for standard, index-only and constrained Delaunay triangulation. Rolldown minifies these files at build time. The existing package imports and return types are unchanged.
+- JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified index-only builds omit the crossing sweep
+- The JS package includes self-contained ES modules in `dist/` for standard, index-only and constrained Delaunay triangulation. Rolldown minifies these files at build time. The existing package imports and return types are unchanged
 
 ## JavaScript 0.0.10 | TypeScript 0.0.9 | Rust 0.0.9 | WebAssembly 0.0.7
 
-- Ambiguous crossings can trigger a second sweep that orders intersections exactly. This fixes incorrect filled areas on some nearly coincident inputs. When distinct events cannot be represented by a valid binary64 mesh, triangulation can now report failure. Check the return value before reading the mesh.
-- The JS and TS entry points reject invalid contour offsets. Both implementations require `BigInt` support for exact replay.
-- The sweeps reuse vertex order, keep shared corners together and avoid copying long chains when splitting regions. Triangle order and diagonal choices can change. The public signatures and fill rules are unchanged.
-- JS and TS share the replay implementation. The standalone JS files refer to the repository [LICENSE](LICENSE). Include it when copying either module.
-- The WASM module includes the Rust replay code. The raw binary grew from 121,411 to 161,933 bytes.
+- Ambiguous crossings can trigger a second sweep that orders intersections exactly. This fixes incorrect filled areas on some nearly coincident inputs. When distinct events cannot be represented by a valid binary64 mesh, triangulation can now report failure. Check the return value before reading the mesh
+- The JS and TS entry points reject invalid contour offsets. Both implementations require `BigInt` support for exact replay
+- The sweeps reuse vertex order, keep shared corners together and avoid copying long chains when splitting regions. Triangle order and diagonal choices can change. The public signatures and fill rules are unchanged
+- JS and TS share the replay implementation. The standalone JS files refer to the repository [LICENSE](LICENSE). Include it when copying either module
+- The WASM module includes the Rust replay code. The raw binary grew from 121,411 to 161,933 bytes
 
 ## Rust 0.0.8 | WebAssembly 0.0.6
 

@@ -9,7 +9,7 @@ The [Earcut](https://github.com/mapbox/earcut) snapshot in `earcut/` includes th
 It is used only for testing and benchmarking. See the [ISC notice](earcut/LICENSE)
 
 - `npm test` compares JS and compiled TS indices and coordinates exactly under each fill rule. For CDT it also checks the standalone module and uses independent adaptive predicates to verify orientation and local edge legality
-- [Crossing regression cases](check-events.mjs) check filled area, original vertex indices, extra coordinates, dense intersections and failures caused by rounding. The web suites run these checks on the package and standalone entry points. Rust has corresponding cases in [its API tests](../rust/tests/api.rs).
+- [Crossing regression cases](check-events.mjs) check filled area, original vertex indices, extra coordinates, dense intersections and failures caused by rounding. The web suites run these checks on the package and standalone entry points. Rust has corresponding cases in [its API tests](../rust/tests/api.rs)
 - `topology.mjs` checks that each boundary segment occurs once and each interior edge twice. It covers aligned holes, a self-intersection and the 117,338 tile polygons with distinct input coordinates. Repeated coordinates can have multiple valid vertex indices, so those tiles retain the area and parity checks
 - `npm run fixtures` writes `rust/tiles.bin` and `rust/cases.bin` for the native examples.
   These files are generated locally and ignored by Git

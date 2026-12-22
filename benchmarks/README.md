@@ -2,13 +2,13 @@
 
 [JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly) | [Sweep order](#sweep-order) | [Commands](#reproduce-the-benchmarks)
 
-Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixtures/README.md) unless noted. The first three groups have 5–80 vertices, the large group 81–512. Standard runs used JS 0.0.11, TS 0.0.10, Rust 0.0.9 and WASM 0.0.7.
+Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixtures/README.md) unless noted. The first three groups have 5–80 vertices, the large group 81–512. Lower is faster
 
 <a id="javascript-throughput-on-map-polygons"></a>
 
 ## JavaScript and TypeScript
 
-On all 119,680 polygons, triangulator took **109.94 ms** (107.91 ms minified) and Earcut took **449.54 ms**. That's **4.09×** the throughput.
+On all 119,680 polygons, triangulator took **109.94 ms** (107.91 ms minified) and Earcut took **449.54 ms**. That's **4.09×** the throughput
 
 | Method | Convex | Other rings | Holes | Large |
 |---|---:|---:|---:|---:|
@@ -18,7 +18,7 @@ On all 119,680 polygons, triangulator took **109.94 ms** (107.91 ms minified) an
 | libtess-ts | 1.751 | 4.663 | 12.773 | 60.622 |
 | Delaunator | 1.317 | — | — | — |
 
-Delaunator fills the convex hull, so only the convex sample is comparable.
+Delaunator fills the convex hull, so only the convex sample is comparable
 
 ### CDT and refinement
 
@@ -36,7 +36,7 @@ JS 0.0.8 and TS 0.0.7 on Node 25.5.0 (`f539506`).
 
 ## Rust
 
-All 119,680 polygons took **47.265 ms** on one thread with reusable buffers.
+All 119,680 polygons took **47.265 ms** on one thread with reusable buffers
 
 | Method | Convex | Other rings | Holes (999) | Large (990) |
 |---|---:|---:|---:|---:|
@@ -67,7 +67,7 @@ All 119,680 polygons took **47.265 ms** on one thread with reusable buffers.
 
 ## WebAssembly
 
-All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with Earstrip, including copies in and out of WASM.
+All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with Earstrip, including copies in and out of WASM
 
 | Method | Convex | Other rings | Holes | Large |
 |---|---:|---:|---:|---:|
@@ -85,6 +85,9 @@ All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with 
 
 ### CDT
 
+<details>
+<summary>CDT</summary>
+
 This comparison used the experimental build at `f539506` on Node 25.5.0. The published WASM package does not expose CDT.
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
@@ -95,7 +98,7 @@ This comparison used the experimental build at `f539506` on Node 25.5.0. The pub
 
 ## Sweep order
 
-Nonzero fill, median of 17 passes after four warmups. The fractional sample scales each coordinate by 0.123.
+Nonzero fill, median of 17 passes after four warmups. The fractional sample scales each coordinate by 0.123
 
 | Workload | Polygons | JS | TS | Rust |
 |---|---:|---:|---:|---:|
@@ -111,7 +114,7 @@ Nonzero fill, median of 17 passes after four warmups. The fractional sample scal
 
 ## Reproduce the benchmarks
 
-Run from the repository root with Node 22.22.1 and rustc 1.92.0.
+Run from the repository root with Node 22.22.1 and rustc 1.92.0
 
 ```sh
 npm ci
@@ -139,9 +142,9 @@ npm ci --prefix benchmarks/peers --ignore-scripts
 for i in 1 2 3; do npm run bench:peers:web; done
 ```
 
-The [web](peers/web.mjs) and [Rust](../rust/comparisons/examples/bench_peers.rs) tables report the median of three process medians, each with four warmups and nine measured passes in rotating order. Each group includes only polygons that passed every participating method’s checks. We check indices and area before timing. CDT also checks triangle count, nondegenerate faces, edge pairing, boundaries and local Delaunay legality.
+The [web](peers/web.mjs) and [Rust](../rust/comparisons/examples/bench_peers.rs) tables report the median of three process medians, each with four warmups and nine measured passes in rotating order. Each group includes only polygons that passed every participating method’s checks. We check indices and area before timing. CDT also checks triangle count, nondegenerate faces, edge pairing, boundaries and local Delaunay legality
 
-The [full JS fixture](bench-throughput.mjs) uses the same timing schedule. The [WASM fixture](bench-wasm.mjs) uses 15 timed passes. Both use even-odd fill. Startup measures import through the first 1,000 convex polygons in 15 fresh processes per build, repeated three times.
+The [full JS fixture](bench-throughput.mjs) uses the same timing schedule. The [WASM fixture](bench-wasm.mjs) uses 15 timed passes. Both use even-odd fill. Startup measures import through the first 1,000 convex polygons in 15 fresh processes per build, repeated three times
 
 See the [web lockfile](../package-lock.json), [CDT dependencies](peers/package-lock.json) and [Rust dependencies](../rust/comparisons/Cargo.toml) for versions. The [Earcut fixture](../fixtures/README.md) includes Earcut 3.2.5.
 
