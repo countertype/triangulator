@@ -108,6 +108,12 @@ async function build(file, entry, name, title, sections, note = '') {
     const stop = source.indexOf(end);
     if (start < 0 || declaration < start || stop < declaration) throw Error('Missing public entry point in ' + entry);
     const helpers = implementation(source.slice(0, start));
+    const example = entry === 'indices'
+        ? `const indices = ${name}([0, 0, 4, 0, 4, 4, 0, 4]);`
+        : `const mesh = ${name}([0, 0, 4, 4, 0, 4, 4, 0]);
+//
+// The two diagonals meet at (2, 2). Both triangles refer to vertex 4
+// in mesh.vertices, just beyond the four input vertices`;
     const output = [
         `// triangulator ${version} · ${title}
 // https://github.com/countertype/triangulator
@@ -115,10 +121,7 @@ async function build(file, entry, name, title, sections, note = '') {
 // MIT license (see LICENSE). ${copyright}
 //
 //     import ${name} from './${file}';
-//     const mesh = ${name}([0, 0, 4, 4, 0, 4, 4, 0]);
-//
-// The two diagonals meet at (2, 2). Both triangles refer to vertex 4
-// in mesh.vertices, just beyond the four input vertices`,
+//     ${example}`,
         ...sections,
         ...(helpers ? [comments(note) + '\n' + helpers] : []),
         source.slice(start, stop + end.length)
@@ -160,7 +163,9 @@ function withoutAdjacency(source) {
     return plain;
 }
 
-await build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, withoutAdjacency(planar), precise, crossing]);
+const plain = withoutAdjacency(planar);
+await build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, plain, precise, crossing]);
+await build('triangulator-indices.js', 'indices', 'triangulateIndices', 'Index-only triangulation', [fan, plain]);
 
 await build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [planar, precise, crossing],
     `The edges bounding the fill are fixed. Each interior edge links two

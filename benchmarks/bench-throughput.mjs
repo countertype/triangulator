@@ -1,19 +1,20 @@
 // Run in three fresh processes with starting positions 0, 1 and 2.
 import earcut from '../fixtures/earcut/earcut.js';
-import triangulate from '../js/src/index.js';
+import triangulate, {triangulateIndices} from '../js/src/index.js';
 import minified from '../standalone/triangulator.min.js';
 import {readTilesFixture} from '../fixtures/index.mjs';
 import {trianglesArea} from '../fixtures/areas.mjs';
 import {groupTiles, polygonArea, sample} from './sample.mjs';
 
-const offset = Number(process.argv[2] ?? 0);
+const indices = process.argv.includes('--indices');
+const offset = Number(process.argv.slice(2).find(arg => arg !== '--indices') ?? 0);
 if (![0, 1, 2].includes(offset)) throw Error('Expected starting position 0, 1 or 2');
 const tiles = readTilesFixture();
 const groups = groupTiles(tiles);
 const methods = [
     p => earcut(p.vertices, p.holes),
     p => triangulate(p.vertices, p.holes, 2, 'evenodd').triangles,
-    p => minified(p.vertices, p.holes, 2, 'evenodd').triangles
+    indices ? p => triangulateIndices(p.vertices, p.holes) : p => minified(p.vertices, p.holes, 2, 'evenodd').triangles
 ];
 let checksum = 0;
 
@@ -23,7 +24,7 @@ function measure(set, repeats) {
         const area = polygonArea(p);
         for (const run of methods) {
             const triangles = run(p);
-            if (triangles.length % 3 ||
+            if (!triangles || triangles.length % 3 ||
                 triangles.some(i => !Number.isInteger(i) || i < 0 || i * 2 >= p.vertices.length) ||
                 trianglesArea({vertices: p.vertices, triangles}) !== area) throw Error('Invalid mesh');
         }
@@ -38,9 +39,9 @@ function measure(set, repeats) {
             if (pass >= 4) times[i].push((performance.now() - start) / repeats);
         }
     }
-    const [earcut, js, min] = times.map(t => t.sort((a, b) => a - b)[4]);
+    const [earcut, js, third] = times.map(t => t.sort((a, b) => a - b)[4]);
     return {polygons: set.length, 'Earcut ms': earcut.toFixed(4), 'JS ms': js.toFixed(4),
-        'Minified ms': min.toFixed(4), 'JS throughput vs Earcut': (earcut / js).toFixed(2) + '×'};
+        [indices ? 'Index-only ms' : 'Minified ms']: third.toFixed(4), 'JS throughput vs Earcut': (earcut / js).toFixed(2) + '×'};
 }
 
 console.log(process.version, 'V8', process.versions.v8);

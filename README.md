@@ -13,6 +13,8 @@ Each package has its own release cycle and zero runtime dependencies. See the [c
 
 To use a [standalone ES module](standalone/README.md), copy the [license](LICENSE) and one of [triangulator.js](standalone/triangulator.js), [triangulator-cdt.js](standalone/triangulator-cdt.js) or [triangulator-wasm.js](standalone/triangulator-wasm.js). The WASM file embeds its binary. The [npm package](wasm/README.md#load-a-binary-separately) also lets you load the binary separately
 
+For existing vertex buffers, the JS and TS packages export [`triangulateIndices`](js/README.md#index-only-triangulation). Its [standalone module](standalone/triangulator-indices.js) contains only the fan and planar sweep code.
+
 ## Fill rules
 
 Each contour closes automatically from its last vertex to its first. The fill rule determines which regions become triangles

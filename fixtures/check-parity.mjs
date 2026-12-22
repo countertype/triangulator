@@ -11,12 +11,23 @@ import minified from '../standalone/triangulator.min.js';
 import minifiedCdt from '../standalone/triangulator-cdt.min.js';
 import standalone from '../standalone/triangulator.js';
 import standaloneCdt from '../standalone/triangulator-cdt.js';
-import js from '../js/src/index.js';
-import ts from '../ts/dist/index.js';
+import {checkFaces} from './check-indices.mjs';
+import singleIndices from '../standalone/triangulator-indices.js';
+import minIndices from '../standalone/triangulator-indices.min.js';
+import js, {triangulateIndices as jsIndices} from '../js/src/index.js';
+import ts, {triangulateIndices as tsIndices} from '../ts/dist/index.js';
 import {randomCases, readCases, readTilesFixture, splitChain, touchingSquares, xy} from './index.mjs';
 
 const tiles = readTilesFixture();
 const cases = readCases();
+for (const tile of tiles) {
+    const {vertices, holes} = tile;
+    const indices = jsIndices(vertices, holes);
+    checkFaces(vertices, indices, polygonArea(tile));
+    checkTileEdges(vertices, holes, indices, 'index-only tile');
+    for (const run of [tsIndices, singleIndices, minIndices]) assert.deepEqual(run(vertices, holes), indices);
+}
+console.log(tiles.length, 'matching index-only meshes');
 for (const rule of ['nonzero', 'evenodd']) {
     for (const [name, inputs] of [['tiles', tiles], ['fixtures', cases], ['random', randomCases(30000)]]) {
         let count = 0;

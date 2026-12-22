@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified standalone builds omit the crossing sweep.
+
 ## JavaScript 0.0.10 · TypeScript 0.0.9 · Rust 0.0.9 · WebAssembly 0.0.7
 
 - Ambiguous crossings can trigger a second sweep that orders intersections exactly. This fixes incorrect filled areas on some nearly coincident inputs. When distinct events cannot be represented by a valid binary64 mesh, triangulation can now report failure. Check the return value before reading the mesh.

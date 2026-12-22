@@ -1,3 +1,4 @@
+import {checkIndices} from '../../fixtures/check-indices.mjs';
 import {checkEvents} from '../../fixtures/check-events.mjs';
 import cdt, {cdt as namedCdt} from 'triangulator/cdt';
 import {checkCdt} from '../../fixtures/cdt.mjs';
@@ -11,12 +12,13 @@ import baseline from '../../benchmarks/baseline/index.mjs';
 import {general as planar, planarOrder} from '../src/planar.js';
 import crossing from '../src/crossing.js';
 import fan from '../src/fan.js';
-import {default as fast, adaptive} from '../src/index.js';
+import {default as fast, adaptive, triangulateIndices} from '../src/index.js';
 
 // Rebuild in dist so a stale tracked copy fails the test without changing it
 await import('../scripts/build-single.mjs');
 for (const [file, name] of [
     ['triangulator.js', 'triangulate'], ['triangulator.min.js', 'triangulate'],
+    ['triangulator-indices.js', 'triangulateIndices'], ['triangulator-indices.min.js', 'triangulateIndices'],
     ['triangulator-cdt.js', 'cdt'], ['triangulator-cdt.min.js', 'cdt']
 ]) {
     const tracked = new URL('../../standalone/' + file, import.meta.url);
@@ -26,7 +28,9 @@ for (const [file, name] of [
     const module = await import(tracked);
     assert.deepEqual(Object.keys(module), [name, 'default'].sort());
     assert.equal(module.default, module[name]);
+    if (name === 'triangulateIndices') checkIndices(module.default);
 }
+checkIndices(triangulateIndices);
 const {default: standalone} = await import('../../standalone/triangulator.js');
 
 // Neither the first result nor later cache hits may expose the stored pattern

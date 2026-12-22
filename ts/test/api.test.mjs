@@ -3,8 +3,12 @@ import {checkCdt} from '../../fixtures/cdt.mjs';
 import assert from 'node:assert/strict';
 import {checkTopology} from '../../fixtures/topology.mjs';
 import test from 'node:test';
-import triangulate, {adaptive, triangulate as named, triangulateOneSweep} from 'triangulator-ts';
+import triangulate, {triangulateIndices, adaptive, triangulate as named, triangulateOneSweep} from 'triangulator-ts';
 import {filledArea, trianglesArea} from '../../fixtures/areas.mjs';
+
+import {checkIndices} from '../../fixtures/check-indices.mjs';
+
+test('index-only output uses original vertices and counterclockwise faces', () => checkIndices(triangulateIndices));
 
 const rules = ['nonzero', 'evenodd'];
 

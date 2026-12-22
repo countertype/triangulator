@@ -24,6 +24,8 @@ Each method gets the same decoded coordinates and contour offsets. Index and are
 for start in 0 1 2; do node benchmarks/bench-throughput.mjs "$start"; done
 ```
 
+Add `--indices` after the starting position to compare the JS package’s `triangulateIndices` export in place of the minified module. Any declined tile fails validation before timing.
+
 ## WebAssembly comparison
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root

@@ -24,8 +24,10 @@
   "files": [
     "src",
     "dist/triangulator.min.js",
+    "dist/triangulator-indices.min.js",
     "dist/triangulator-cdt.min.js",
     "dist/types/index.d.ts",
+    "dist/types/indices.d.ts",
     "dist/types/cdt.d.ts",
     "dist/types/batch.d.ts",
     "dist/types/types.d.ts",

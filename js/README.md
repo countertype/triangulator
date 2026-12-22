@@ -48,6 +48,21 @@ Calls share working memory. Let each call finish before starting another
 
 The ES modules require a runtime with `BigInt` support. When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `null`.
 
+## Index-only triangulation
+
+Use `triangulateIndices` when the triangle indices must refer to an existing vertex buffer.
+
+```js
+import { triangulateIndices } from 'triangulator';
+
+const indices = triangulateIndices([0, 0, 0, 4, 4, 4, 4, 0]);
+if (indices) console.log(indices.length); // 6
+```
+
+`triangulateIndices(data, holeIndices?, dim = 2)` accepts a simple outline and disjoint holes inside it. Either winding works. Omit repeated closing points. The result is a flat array of counterclockwise index triples. Only x and y are used, and the indices count vertices regardless of stride.
+
+The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
+
 ## Constrained Delaunay triangulation
 
 The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and in-circle predicates
