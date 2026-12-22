@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340" role="img" aria-labelledby="title desc">
+<title id="title">Flipping a diagonal</title>
+<desc id="desc">Vertex 3 falls inside the circle through 0, 1 and 2. The Delaunay triangulation replaces diagonal 0–2 with 1–3.</desc>
+<rect width="720" height="340" fill="#faf9f5"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+<circle cx="176" cy="160" r="123.33" fill="#e5ebff" stroke="#294bd6" stroke-width="1.8"/>
+<path d="M59 121L293 121L215 277Z" fill="#b5c6ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M59 121L215 277L59 160Z" fill="#d2ddff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M59 121L293 121L215 277L59 160Z" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M59 121L215 277" fill="none" stroke="#d64019" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="59" cy="121" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="293" cy="121" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="215" cy="277" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="59" cy="160" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<g fill="#18213c" aria-label="0" transform="translate(41 119.85) scale(0.025 -0.025)">
+<path transform="translate(-298 0)" d="M298 -10C462 -10 555 126 555 362C555 598 462 734 298 734C133 734 41 598 41 362C41 126 133 -10 298 -10ZM298 68C187 68 128 172 128 362C128 552 187 656 298 656C408 656 468 552 468 362C468 172 408 68 298 68Z"/>
+</g>
+<g fill="#18213c" aria-label="1" transform="translate(312 120.85) scale(0.025 -0.025)">
+<path transform="translate(-170 0)" d="M184 0H270V724H184C166 665 105 630 25 628V550C98 550 153 571 182 609H184Z"/>
+</g>
+<g fill="#18213c" aria-label="2" transform="translate(228 302.85) scale(0.025 -0.025)">
+<path transform="translate(-268 0)" d="M41 0H502V76H157L350 285C413 353 487 428 487 538C487 659 396 734 265 734C98 734 15 611 41 467L124 479C109 564 146 658 260 658C343 658 401 609 401 533C401 452 335 388 288 337L41 69Z"/>
+</g>
+<g fill="#18213c" aria-label="3" transform="translate(38 175.85) scale(0.025 -0.025)">
+<path transform="translate(-282.5 0)" d="M290 -10C430 -10 531 70 531 197C531 314 444 371 381 380V382C431 386 502 448 502 547C502 662 409 734 275 734C134 734 48 656 35 536L122 524C127 605 184 656 275 656C358 656 415 612 415 536C415 468 370 417 293 417H198V342H293C375 342 443 296 443 206C443 118 381 68 289 68C189 68 125 127 116 213L30 192C43 75 140 -10 290 -10Z"/>
+</g>
+<circle cx="59" cy="160" r="4.8" fill="#d64019" stroke="#faf9f5" stroke-width="1.0"/>
+<path d="M663 121L585 277L429 160Z" fill="#b5c6ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M663 121L429 160L429 121Z" fill="#d2ddff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M429 121L663 121L585 277L429 160Z" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M663 121L429 160" fill="none" stroke="#d64019" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="429" cy="121" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="663" cy="121" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="585" cy="277" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="429" cy="160" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<g fill="#18213c" aria-label="0" transform="translate(411 119.85) scale(0.025 -0.025)">
+<path transform="translate(-298 0)" d="M298 -10C462 -10 555 126 555 362C555 598 462 734 298 734C133 734 41 598 41 362C41 126 133 -10 298 -10ZM298 68C187 68 128 172 128 362C128 552 187 656 298 656C408 656 468 552 468 362C468 172 408 68 298 68Z"/>
+</g>
+<g fill="#18213c" aria-label="1" transform="translate(682 120.85) scale(0.025 -0.025)">
+<path transform="translate(-170 0)" d="M184 0H270V724H184C166 665 105 630 25 628V550C98 550 153 571 182 609H184Z"/>
+</g>
+<g fill="#18213c" aria-label="2" transform="translate(598 302.85) scale(0.025 -0.025)">
+<path transform="translate(-268 0)" d="M41 0H502V76H157L350 285C413 353 487 428 487 538C487 659 396 734 265 734C98 734 15 611 41 467L124 479C109 564 146 658 260 658C343 658 401 609 401 533C401 452 335 388 288 337L41 69Z"/>
+</g>
+<g fill="#18213c" aria-label="3" transform="translate(408 175.85) scale(0.025 -0.025)">
+<path transform="translate(-282.5 0)" d="M290 -10C430 -10 531 70 531 197C531 314 444 371 381 380V382C431 386 502 448 502 547C502 662 409 734 275 734C134 734 48 656 35 536L122 524C127 605 184 656 275 656C358 656 415 612 415 536C415 468 370 417 293 417H198V342H293C375 342 443 296 443 206C443 118 381 68 289 68C189 68 125 127 116 213L30 192C43 75 140 -10 290 -10Z"/>
+</g>
+<path d="M340 166L380 166" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M370 157L380 166L370 175" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

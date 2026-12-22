@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="278" viewBox="0 0 720 278" role="img" aria-labelledby="title desc">
+<title id="title">A crossing becomes a vertex</title>
+<desc id="desc">The contour visits 0, 1, 2, 3. The two output triangles share a new vertex, 4, at (2, 2).</desc>
+<rect width="720" height="278" fill="#faf9f5"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+<path d="M94 48L276 230L94 230L276 48Z" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150.62 104.62L135.23 97.38L143.38 89.23Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M177 230L193 224.24L193 235.76Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150.62 173.38L143.38 188.77L135.23 180.62Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M177 48L193 42.24L193 53.76Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="94" cy="48" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="276" cy="230" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="94" cy="230" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="276" cy="48" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<g fill="#18213c" aria-label="0" transform="translate(74 49.85) scale(0.025 -0.025)">
+<path transform="translate(-298 0)" d="M298 -10C462 -10 555 126 555 362C555 598 462 734 298 734C133 734 41 598 41 362C41 126 133 -10 298 -10ZM298 68C187 68 128 172 128 362C128 552 187 656 298 656C408 656 468 552 468 362C468 172 408 68 298 68Z"/>
+</g>
+<g fill="#18213c" aria-label="1" transform="translate(296 245.85) scale(0.025 -0.025)">
+<path transform="translate(-170 0)" d="M184 0H270V724H184C166 665 105 630 25 628V550C98 550 153 571 182 609H184Z"/>
+</g>
+<g fill="#18213c" aria-label="2" transform="translate(74 245.85) scale(0.025 -0.025)">
+<path transform="translate(-268 0)" d="M41 0H502V76H157L350 285C413 353 487 428 487 538C487 659 396 734 265 734C98 734 15 611 41 467L124 479C109 564 146 658 260 658C343 658 401 609 401 533C401 452 335 388 288 337L41 69Z"/>
+</g>
+<g fill="#18213c" aria-label="3" transform="translate(296 49.85) scale(0.025 -0.025)">
+<path transform="translate(-282.5 0)" d="M290 -10C430 -10 531 70 531 197C531 314 444 371 381 380V382C431 386 502 448 502 547C502 662 409 734 275 734C134 734 48 656 35 536L122 524C127 605 184 656 275 656C358 656 415 612 415 536C415 468 370 417 293 417H198V342H293C375 342 443 296 443 206C443 118 381 68 289 68C189 68 125 127 116 213L30 192C43 75 140 -10 290 -10Z"/>
+</g>
+<path d="M445 48L627 48L536 139Z" fill="#b5c6ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M445 230L536 139L627 230Z" fill="#d2ddff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M445 48L627 230" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M445 230L627 48" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M445 48L627 48" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M445 230L627 230" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="536" cy="139" r="8" fill="#d64019" stroke="#faf9f5" stroke-width="2"/>
+<g fill="#d64019" aria-label="4" transform="translate(562 148.91) scale(0.028 -0.028)">
+<path transform="translate(-284.5 0)" d="M356 0H442V169H544V247H442V724H351L21 247V169H356ZM115 247 356 596V247Z"/>
+</g>
+<circle cx="445" cy="48" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="627" cy="230" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="445" cy="230" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="627" cy="48" r="4.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<g fill="#18213c" aria-label="0" transform="translate(425 49.85) scale(0.025 -0.025)">
+<path transform="translate(-298 0)" d="M298 -10C462 -10 555 126 555 362C555 598 462 734 298 734C133 734 41 598 41 362C41 126 133 -10 298 -10ZM298 68C187 68 128 172 128 362C128 552 187 656 298 656C408 656 468 552 468 362C468 172 408 68 298 68Z"/>
+</g>
+<g fill="#18213c" aria-label="1" transform="translate(647 245.85) scale(0.025 -0.025)">
+<path transform="translate(-170 0)" d="M184 0H270V724H184C166 665 105 630 25 628V550C98 550 153 571 182 609H184Z"/>
+</g>
+<g fill="#18213c" aria-label="2" transform="translate(425 245.85) scale(0.025 -0.025)">
+<path transform="translate(-268 0)" d="M41 0H502V76H157L350 285C413 353 487 428 487 538C487 659 396 734 265 734C98 734 15 611 41 467L124 479C109 564 146 658 260 658C343 658 401 609 401 533C401 452 335 388 288 337L41 69Z"/>
+</g>
+<g fill="#18213c" aria-label="3" transform="translate(647 49.85) scale(0.025 -0.025)">
+<path transform="translate(-282.5 0)" d="M290 -10C430 -10 531 70 531 197C531 314 444 371 381 380V382C431 386 502 448 502 547C502 662 409 734 275 734C134 734 48 656 35 536L122 524C127 605 184 656 275 656C358 656 415 612 415 536C415 468 370 417 293 417H198V342H293C375 342 443 296 443 206C443 118 381 68 289 68C189 68 125 127 116 213L30 192C43 75 140 -10 290 -10Z"/>
+</g>
+<path d="M335.5 139L384.5 139" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M374.5 130L384.5 139L374.5 148" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>
