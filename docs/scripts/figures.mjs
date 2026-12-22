@@ -103,6 +103,7 @@ function sample(a, b, c, d) {
 }
 
 const anchors = [], handles = [], letter = [];
+const incoming = new Map(), outgoing = new Map();
 // Only the commands in e.svg. A smooth cubic reflects the previous control.
 let control;
 for (const segment of glyph.slice(0, -1).match(/[A-Za-z][^A-Za-z]*/g)) {
@@ -113,6 +114,8 @@ for (const segment of glyph.slice(0, -1).match(/[A-Za-z][^A-Za-z]*/g)) {
     if (op === 'c' || op === 's') {
         const b = op === 'c' ? relative(args[0], args[1]) : a.map((v, i) => 2*v - control[i]);
         control = relative(args.at(-4), args.at(-3));
+        outgoing.set(a, b);
+        incoming.set(end, control);
         handles.push([a, b], [end, control]);
         sample(a, b, control, end);
     } else if (!['M','v','l'].includes(op)) throw Error('Unsupported glyph command: ' + op);
@@ -146,6 +149,15 @@ function letterMesh({points, faces}, x, y, scale, hero = false) {
         `<path d="${boundary}" stroke="${ink}" stroke-linecap="round" stroke-width="${hero ? 2.2 : 1.7}" fill="none"/>`);
 }
 
+// At a straight segment the neighboring anchor supplies the tangent.
+function smooth(i) {
+    const a = anchors[i], [x,y] = a;
+    const [px,py] = incoming.get(a) ?? anchors.at(i-1);
+    const [qx,qy] = outgoing.get(a) ?? anchors[(i+1) % anchors.length];
+    const ux = x-px, uy = y-py, vx = qx-x, vy = qy-y;
+    return ux*vy === uy*vx && ux*vx + uy*vy > 0;
+}
+
 function hero() {
     const left = 69, top = 34, pitch = 353, scale = .42;
     const transform = i => `translate(${left+i*pitch} ${top}) scale(${scale})`;
@@ -154,9 +166,8 @@ function hero() {
     const lines = handles.map(([a,b]) => `M${xy(a)}L${xy(b)}`).join('');
     svg.push(`<path d="${lines}" fill="none" stroke="#6b83d6" stroke-width="3.2"/>`,
         `<g fill="${ink}" stroke="${paper}" stroke-width="2.5">`);
-    for (const a of anchors) {
-        const [x,y] = a;
-        svg.push(handles.filter(([b]) => b === a).length === 2
+    for (const [i, [x,y]] of anchors.entries()) {
+        svg.push(smooth(i)
             ? `<circle cx="${x}" cy="${y}" r="10"/>`
             : `<rect x="${x-10}" y="${y-10}" width="20" height="20"/>`);
     }
@@ -425,7 +436,7 @@ draw('flip', 340, 'Flipping a diagonal',
 draw('hole', 285, 'A square with a hole',
     'The outline begins at 0 and the oppositely wound hole begins at 4. Eight triangles surround the hole.', hole);
 draw('letter-e', 298, 'Triangulating a lowercase e',
-    'The outline of a lowercase e, its default nonzero triangulation and the solid black letter. Squares mark corners, dark circles mark anchors with two handles and smaller blue circles mark off-curve points.', hero, 1073);
+    'The outline of a lowercase e, its default nonzero triangulation and the solid black letter. Squares mark corners, dark circles mark smooth joins and smaller blue circles mark off-curve points.', hero, 1073);
 draw('nested', 278, 'An island inside a hole',
     'Three clockwise squares. Nonzero fills the whole square. Even-odd leaves the middle band empty and fills the island in the center.', () => squares(true));
 draw('overlap', 264, 'Overlapping squares',

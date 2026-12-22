@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1073" height="298" viewBox="0 0 1073 298" role="img" aria-labelledby="title desc">
 <title id="title">Triangulating a lowercase e</title>
-<desc id="desc">The outline of a lowercase e, its default nonzero triangulation and the solid black letter. Squares mark corners, dark circles mark anchors with two handles and smaller blue circles mark off-curve points.</desc>
+<desc id="desc">The outline of a lowercase e, its default nonzero triangulation and the solid black letter. Squares mark corners, dark circles mark smooth joins and smaller blue circles mark off-curve points.</desc>
 <rect width="1073" height="298" fill="#faf9f5"/>
 <g stroke-linejoin="round" stroke-linecap="round">
 <path transform="translate(69 34) scale(0.42)" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z" fill="#eaeefb" stroke="#18213c" stroke-width="5"/>
@@ -17,8 +17,8 @@
 <rect x="531" y="360" width="20" height="20"/>
 <rect x="339" y="318" width="20" height="20"/>
 <circle cx="287" cy="374" r="10"/>
-<rect x="202" y="282" width="20" height="20"/>
-<rect x="202" y="216" width="20" height="20"/>
+<circle cx="212" cy="292" r="10"/>
+<circle cx="212" cy="226" r="10"/>
 <circle cx="276" cy="149" r="10"/>
 <rect x="323" y="212" width="20" height="20"/>
 <rect x="351" y="194" width="20" height="20"/>
