@@ -1,9 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="298" viewBox="0 0 720 298" role="img" aria-labelledby="title desc">
 <title id="title">Triangulating a lowercase e</title>
-<desc id="desc">The outline of an e becomes a mesh of triangles. Its crossbar stays solid and the opening above it stays clear.</desc>
+<desc id="desc">Dark circles mark points on the outline of the e. Smaller blue circles mark Bézier controls. The mesh on the right fills the letter.</desc>
 <rect width="720" height="298" fill="#faf9f5"/>
 <g stroke-linejoin="round" stroke-linecap="round">
 <path transform="translate(69 34) scale(0.42)" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z" fill="#eaeefb" stroke="#18213c" stroke-width="5"/>
+<g transform="translate(69 34) scale(0.42)">
+<path d="M540 315L542 308M544 267L544 288M544 267L544 109M277 0L436 0M277 0L113 0M0 274L0 114M0 274L0 436M279 546L113 546M279 546L409 546M541 370L516 474M349 328L344 353M287 374L325 374M287 374L249 374M212 292L212 351M212 226L212 174M276 149L238 149M276 149L315 149M333 222L335 177" fill="none" stroke="#6b83d6" stroke-width="3.2"/>
+<g fill="#18213c" stroke="#faf9f5" stroke-width="2.5">
+<circle cx="199" cy="204" r="10"/>
+<circle cx="199" cy="314" r="10"/>
+<circle cx="540" cy="315" r="10"/>
+<circle cx="544" cy="267" r="10"/>
+<circle cx="277" cy="0" r="10"/>
+<circle cx="0" cy="274" r="10"/>
+<circle cx="279" cy="546" r="10"/>
+<circle cx="541" cy="370" r="10"/>
+<circle cx="349" cy="328" r="10"/>
+<circle cx="287" cy="374" r="10"/>
+<circle cx="212" cy="292" r="10"/>
+<circle cx="212" cy="226" r="10"/>
+<circle cx="276" cy="149" r="10"/>
+<circle cx="333" cy="222" r="10"/>
+<circle cx="361" cy="204" r="10"/>
+</g>
+<g fill="#6784df" stroke="#faf9f5" stroke-width="2.5">
+<circle cx="542" cy="308" r="5" stroke-width="1.8"/>
+<circle cx="544" cy="288" r="7.5"/>
+<circle cx="544" cy="109" r="7.5"/>
+<circle cx="436" cy="0" r="7.5"/>
+<circle cx="113" cy="0" r="7.5"/>
+<circle cx="0" cy="114" r="7.5"/>
+<circle cx="0" cy="436" r="7.5"/>
+<circle cx="113" cy="546" r="7.5"/>
+<circle cx="409" cy="546" r="7.5"/>
+<circle cx="516" cy="474" r="7.5"/>
+<circle cx="344" cy="353" r="7.5"/>
+<circle cx="325" cy="374" r="7.5"/>
+<circle cx="249" cy="374" r="7.5"/>
+<circle cx="212" cy="351" r="7.5"/>
+<circle cx="212" cy="174" r="7.5"/>
+<circle cx="238" cy="149" r="7.5"/>
+<circle cx="315" cy="149" r="7.5"/>
+<circle cx="335" cy="177" r="7.5"/>
+</g>
+</g>
 <path d="M335.5 149L384.5 149" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M374.5 140L384.5 149L374.5 158" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M528.68 34.32L538.34 34L537.92 96.58Z" fill="#b5c6ff" stroke="none" stroke-width="0" stroke-linejoin="round" stroke-linecap="round"/>
