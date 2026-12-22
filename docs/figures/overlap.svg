@@ -32,8 +32,8 @@
 <circle cx="436" cy="83" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="436" cy="185" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="334" cy="185" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
-<circle cx="385" cy="83" r="5" fill="#d64019" stroke="#faf9f5" stroke-width="1.4"/>
-<circle cx="334" cy="134" r="5" fill="#d64019" stroke="#faf9f5" stroke-width="1.4"/>
+<circle cx="385" cy="83" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="334" cy="134" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <g fill="#18213c" aria-label="Nonzero" transform="translate(359.5 232.91) scale(0.028 -0.028)">
 <path transform="translate(-1785 0)" d="M71 0H157V581H159L560 0H642V724H556V157H554L162 724H71Z"/>
 <path transform="translate(-1072 0)" d="M272 -10C412 -10 510 101 510 259C510 417 412 528 272 528C132 528 34 417 34 259C34 101 132 -10 272 -10ZM272 68C181 68 122 143 122 259C122 375 181 450 272 450C363 450 422 375 422 259C422 143 363 68 272 68Z"/>
@@ -61,8 +61,8 @@
 <circle cx="674" cy="83" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="674" cy="185" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="572" cy="185" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
-<circle cx="623" cy="83" r="5" fill="#d64019" stroke="#faf9f5" stroke-width="1.4"/>
-<circle cx="572" cy="134" r="5" fill="#d64019" stroke="#faf9f5" stroke-width="1.4"/>
+<circle cx="623" cy="83" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="572" cy="134" r="3.8" fill="#18213c" stroke="none" stroke-width="0"/>
 <g fill="#18213c" aria-label="Even-odd" transform="translate(597.5 232.91) scale(0.028 -0.028)">
 <path transform="translate(-2030.5 0)" d="M71 0H519V78H157V333H473V411H157V646H511V724H71Z"/>
 <path transform="translate(-1501.5 0)" d="M194 0H276L464 518H373L237 116H235L99 518H5Z"/>

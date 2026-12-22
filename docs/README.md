@@ -52,7 +52,7 @@ At the right end, a positive result cuts off the triangle. At the left end the s
 
 ## Deciding which intervals to fill
 
-The crossbar of the *e* overlaps the curve in two places. The outline winds twice around each orange patch, just like the [overlapping squares](../README.md#fill-rules)
+The crossbar of the *e* overlaps the curve in two places. The outline winds twice around each overlap, just like the [overlapping squares](../README.md#fill-rules)
 
 ![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right](figures/winding.svg)
 
