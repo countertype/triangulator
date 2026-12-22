@@ -1,29 +1,30 @@
 # Standalone ES modules
 
-Copy the module you need and the [MIT license](../LICENSE) into your project. Each module runs without dependencies or a build step.
+Each file contains everything you need to turn polygons into triangles. No package manager or build step required.
 
-| File | Minified | Use |
-|---|---|---|
-| [triangulator.js](triangulator.js) | [minified](triangulator.min.js) | Triangulate the filled region of one or more contours |
-| [triangulator-indices.js](triangulator-indices.js) | [minified](triangulator-indices.min.js) | Return counterclockwise indices into an existing vertex buffer |
-| [triangulator-cdt.js](triangulator-cdt.js) | [minified](triangulator-cdt.min.js) | Choose constrained Delaunay diagonals within the same region |
-| [triangulator-wasm.js](triangulator-wasm.js) | — | Run the Rust triangulator using the embedded WebAssembly binary |
+![A lowercase e shown as a Bézier outline, the default triangulation and a solid black letter.](../docs/figures/letter-e.svg)
+
+Copy [triangulator.js](triangulator.js) and the [MIT license](../LICENSE) into your project.
 
 ```js
 import triangulate from './triangulator.js';
 
-const outline = [0, 0, 4, 4, 0, 4, 4, 0];
-const mesh = triangulate(outline);
+const square = [0, 0, 4, 0, 4, 4, 0, 4];
+const mesh = triangulate(square);
+if (mesh) console.log(mesh.triangles.length / 3); // 2
 ```
 
-Both triangles use vertex 4, the crossing at `(2, 2)`. Read its coordinates from `mesh.vertices`.
+Each group of three indices in `mesh.triangles` identifies a triangle in `mesh.vertices`.
 
-The minified files have the same exports as the readable versions.
+## Which file to use
 
-- Standard JS and CDT use [the same arguments](../js/README.md#api) and require `BigInt`.
-- [`triangulateIndices`](../js/README.md#index-only-triangulation) returns a flat index array or `null`. The standalone version needs no `BigInt`.
-- [WebAssembly](../wasm/README.md) initializes on import. It requires SIMD and permission to compile WebAssembly.
+| Module | Minified | Use |
+|---|---|---|
+| [triangulator.js](triangulator.js) | [minified](triangulator.min.js) | General use, including holes, overlaps and self-intersections |
+| [triangulator-indices.js](triangulator-indices.js) | [minified](triangulator-indices.min.js) | [Indices into an existing vertex buffer](../js/README.md#index-only-triangulation) |
+| [triangulator-cdt.js](triangulator-cdt.js) | [minified](triangulator-cdt.min.js) | [Constrained Delaunay triangulation](../js/README.md#constrained-delaunay-triangulation) |
+| [triangulator-wasm.js](triangulator-wasm.js) | — | [Rust compiled to WebAssembly](../wasm/README.md) with the binary embedded |
 
-## Updating the files
+Minified files have the same exports as the readable versions. Standard JS and CDT require `BigInt`. The index-only module works without it. The WASM module initializes on import and requires SIMD and permission to compile WebAssembly.
 
-Edit the [source files](../CONTRIBUTING.md), then regenerate the modules. Press `y` on GitHub to link to a specific revision.
+[API](../js/README.md#api) | [How it works](../docs/README.md) | [Regenerate the files](../CONTRIBUTING.md)

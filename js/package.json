@@ -32,8 +32,7 @@
     "dist/types/batch.d.ts",
     "dist/types/types.d.ts",
     "LICENSE",
-    "README.md",
-    "DOCS.md"
+    "README.md"
   ],
   "keywords": [
     "triangulation",

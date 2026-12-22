@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="228" viewBox="0 0 720 228" role="img" aria-labelledby="title desc">
+<title id="title">Cut or keep the corner</title>
+<desc id="desc">The new point v extends the right end of the chain. At left, cutting off b leaves the diagonal a to v. At right the chain bends inward and keeps b.</desc>
+<rect width="720" height="228" fill="#faf9f5"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+<path d="M54 133L151 53L303 172Z" fill="#d2ddff" stroke="none" stroke-width="0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54 133L303 172" fill="none" stroke="#294bd6" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54 133L151 53L303 172" fill="none" stroke="#18213c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="54" cy="133" r="5" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="151" cy="53" r="5" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="303" cy="172" r="7" fill="#d64019" stroke="#faf9f5" stroke-width="1.5"/>
+<g fill="#18213c" aria-label="a" transform="translate(36 143.62) scale(0.03 -0.03)">
+<path transform="translate(-253 0)" d="M199 -8C275 -8 327 23 359 65H360C367 22 397 -3 444 -3C468 -3 485 4 495 11L490 77C487 75 480 73 473 73C455 73 438 82 438 122V359C438 458 369 528 248 528C121 528 54 452 50 368L133 354C137 402 169 450 247 450C314 450 351 414 351 358V357C351 325 328 314 290 309L224 300C92 282 31 235 31 146C31 48 102 -8 199 -8ZM217 66C157 66 119 97 119 146C119 197 162 218 229 227L295 236C317 239 338 242 352 250V203C352 130 301 66 217 66Z"/>
+</g>
+<g fill="#18213c" aria-label="b" transform="translate(151 36.91) scale(0.028 -0.028)">
+<path transform="translate(-280.5 0)" d="M306 -10C441 -10 526 94 526 259C526 427 438 528 313 528C245 528 185 496 149 445H148V736H62V0H148V66H149C177 19 235 -10 306 -10ZM294 68C205 68 146 144 146 259C146 374 205 450 294 450C382 450 438 376 438 260C438 143 382 68 294 68Z"/>
+</g>
+<g fill="#d64019" aria-label="v" transform="translate(321 188.62) scale(0.03 -0.03)">
+<path transform="translate(-234.5 0)" d="M194 0H276L464 518H373L237 116H235L99 518H5Z"/>
+</g>
+<path d="M414 47L511 142L663 172" fill="none" stroke="#18213c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="414" cy="47" r="5" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="511" cy="142" r="5" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="663" cy="172" r="7" fill="#d64019" stroke="#faf9f5" stroke-width="1.5"/>
+<g fill="#18213c" aria-label="a" transform="translate(396 57.62) scale(0.03 -0.03)">
+<path transform="translate(-253 0)" d="M199 -8C275 -8 327 23 359 65H360C367 22 397 -3 444 -3C468 -3 485 4 495 11L490 77C487 75 480 73 473 73C455 73 438 82 438 122V359C438 458 369 528 248 528C121 528 54 452 50 368L133 354C137 402 169 450 247 450C314 450 351 414 351 358V357C351 325 328 314 290 309L224 300C92 282 31 235 31 146C31 48 102 -8 199 -8ZM217 66C157 66 119 97 119 146C119 197 162 218 229 227L295 236C317 239 338 242 352 250V203C352 130 301 66 217 66Z"/>
+</g>
+<g fill="#18213c" aria-label="b" transform="translate(511 177.91) scale(0.028 -0.028)">
+<path transform="translate(-280.5 0)" d="M306 -10C441 -10 526 94 526 259C526 427 438 528 313 528C245 528 185 496 149 445H148V736H62V0H148V66H149C177 19 235 -10 306 -10ZM294 68C205 68 146 144 146 259C146 374 205 450 294 450C382 450 438 376 438 260C438 143 382 68 294 68Z"/>
+</g>
+<g fill="#d64019" aria-label="v" transform="translate(681 188.62) scale(0.03 -0.03)">
+<path transform="translate(-234.5 0)" d="M194 0H276L464 518H373L237 116H235L99 518H5Z"/>
+</g>
+</g>
+</svg>

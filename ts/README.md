@@ -45,14 +45,16 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 // Both triangles use vertex 4, the intersection at (2, 2)
 ```
 
-Calls share scratch space. Finish one before starting another. The runtime needs `BigInt` for [exact replay](https://github.com/countertype/triangulator/blob/main/js/DOCS.md#rounding-and-pending-crossings). Intersections still round to binary64. The call can return `null` if points coincide after rounding or a triangle inverts.
+Calls share scratch space. Finish one before starting another. The runtime needs `BigInt` for [exact replay](https://github.com/countertype/triangulator/blob/main/docs/README.md#rounding-and-pending-crossings). Intersections still round to binary64. The call can return `null` if points coincide after rounding or a triangle inverts.
 
 ## Fill rules
 
-Contours close automatically. The `[4]` above starts the inner square at vertex 4. Both rules leave a hole because the squares wind in opposite directions.
+![The outline starts at vertex 0 and the hole at vertex 4. Eight triangles fill the frame.](https://raw.githubusercontent.com/countertype/triangulator/4231fc341a6c7ae95d2f7c41141589c7229bc441/docs/figures/hole.svg)
+
+Contours close automatically. In the first example, `[4]` starts the hole at vertex 4. Both rules leave a hole because the squares wind in opposite directions.
 
 - `'nonzero'` fills wherever the winding number is nonzero. Reverse the inner square and the center fills in.
-- `'evenodd'` toggles the fill at each crossing. The hole remains either way.
+- `'evenodd'` toggles the fill at each crossing. A third contour inside the hole becomes a filled island.
 
 ## Index-only triangulation
 
@@ -76,7 +78,7 @@ const mesh = cdt([0, 0, 8, 0, 8, 8, 0, 8, 2, 2, 6, 2, 6, 6, 2, 6], [4], 2, 'even
 if (mesh) console.log(mesh.triangles.length / 3); // 8
 ```
 
-`cdt` takes the same arguments and returns the same mesh type as `triangulate`. It fixes the boundary of the selected fill and [flips interior edges](https://github.com/countertype/triangulator/blob/main/js/DOCS.md#constrained-delaunay-triangulation). A contour inside a solid region can disappear under nonzero fill.
+`cdt` takes the same arguments and returns the same mesh type as `triangulate`. It fixes the boundary of the selected fill and [flips interior edges](https://github.com/countertype/triangulator/blob/main/docs/README.md#constrained-delaunay-triangulation). A contour inside a solid region can disappear under nonzero fill.
 
 ## Batches in Node.js
 
@@ -109,6 +111,6 @@ The first batch starts the workers. The default is the available parallelism cap
 
 Compiled TypeScript 0.0.10 triangulated 119,680 map polygons in 114.64 ms with nonzero fill (Node 22.22.1, Apple M2 Max).
 
-[Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order)
+[Illustrated guide](https://github.com/countertype/triangulator/blob/main/docs/README.md) | [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order)
 
 [Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md) | [MIT license](LICENSE)

@@ -33,7 +33,7 @@ The figure eights in `bench_paths` vary the phase of the curve. In the four figu
 
 ### Small polygon ordering and shared corners
 
-The [planar pass](../js/DOCS.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. The comparison between `2f7e8cf` and `e4217c8` also includes array literals for convex rings of 5–8 vertices
+The [planar pass](../docs/README.md#representation-and-cost) sorts packed height prefixes for up to 128 vertices and resolves ties with the original coordinates. When two contours meet where one region closes and another opens, the sweep can replace the two active edges directly. The comparison between `2f7e8cf` and `e4217c8` also includes array literals for convex rings of 5–8 vertices
 
 Times are milliseconds on Node 25.5.0 (V8 14.1). Each cell is the median of three fresh process medians from `bench-paths.mjs`
 
@@ -49,7 +49,7 @@ Times are milliseconds on Node 25.5.0 (V8 14.1). Each cell is the median of thre
 
 ### Repeated splits along a long chain
 
-The [synthetic fixture](../fixtures/index.mjs) places a row of diamond-shaped holes beside a boundary with many collinear vertices. Doubling the number of holes also doubles the length of that boundary. The previous planar sweep copied much of the chain twice per hole. The [linked representation](../js/DOCS.md#representation-and-cost) keeps those vertices in place
+The [synthetic fixture](../fixtures/index.mjs) places a row of diamond-shaped holes beside a boundary with many collinear vertices. Doubling the number of holes also doubles the length of that boundary. The previous planar sweep copied much of the chain twice per hole. The [linked representation](../docs/README.md#representation-and-cost) keeps those vertices in place
 
 Median milliseconds on Node 25.5.0 (V8 14.1) with the same 17-pass procedure. Each synthetic row measures one polygon. The last row gives the full map workload for context
 
@@ -106,7 +106,7 @@ Run `node benchmarks/quality.mjs` to measure the smallest angle in each output t
 
 ### Remembering a diagonal per region
 
-In JavaScript and TypeScript, the [general planar sweep](../js/DOCS.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
+In JavaScript and TypeScript, the [general planar sweep](../docs/README.md#choosing-diagonals) checks the last triangle emitted in the same region. At `582e03c` it checked the last triangle emitted anywhere in the sweep. Both versions use nonzero fill and produce 614,069 triangles on the 1,247 map polygons with at least 129 vertices
 
 | Stored triangle | Mean minimum angle | Below 1° | Below 5° |
 |---|---:|---:|---:|

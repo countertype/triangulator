@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="274" viewBox="0 0 720 274" role="img" aria-labelledby="title desc">
+<title id="title">One fan and two fans</title>
+<desc id="desc">At left all triangles meet at the inward corner. At right a diagonal splits the polygon into two fans, each with its own center.</desc>
+<rect width="720" height="274" fill="#faf9f5"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+<path d="M170 118L56 232L56 42Z" fill="#b5c6ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M170 118L56 42L284 42Z" fill="#d2ddff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M170 118L284 42L284 232Z" fill="#94adff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M56 42L284 42L284 232L170 118L56 232Z" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="56" cy="42" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="284" cy="42" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="284" cy="232" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="170" cy="118" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="56" cy="232" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="170" cy="118" r="7" fill="#d64019" stroke="#faf9f5" stroke-width="1.7"/>
+<path d="M545.5 75.5L640 44L671.5 138.5Z" fill="#b5c6ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M545.5 75.5L671.5 138.5L640 233Z" fill="#d2ddff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M545.5 75.5L640 233L451 44Z" fill="#94adff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M545.5 201.5L451 233L419.5 138.5Z" fill="#c1cfff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M545.5 201.5L419.5 138.5L451 44Z" fill="#dce4ff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M545.5 201.5L451 44L640 233Z" fill="#a6baff" stroke="#294bd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M451 44L545.5 75.5L640 44L671.5 138.5L640 233L545.5 201.5L451 233L419.5 138.5Z" fill="none" stroke="#18213c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="451" cy="44" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="545.5" cy="75.5" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="640" cy="44" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="671.5" cy="138.5" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="640" cy="233" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="545.5" cy="201.5" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="451" cy="233" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<circle cx="419.5" cy="138.5" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
+<path d="M451 44L640 233" fill="none" stroke="#18213c" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="545.5" cy="75.5" r="7" fill="#d64019" stroke="#faf9f5" stroke-width="1.7"/>
+<circle cx="545.5" cy="201.5" r="7" fill="#d64019" stroke="#faf9f5" stroke-width="1.7"/>
+</g>
+</svg>
