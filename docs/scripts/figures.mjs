@@ -191,14 +191,9 @@ function winding() {
             svg.push(`<path transform="translate(${x} ${top}) scale(${scale})" d="${glyph}" fill="${fill}" fill-rule="${rule}" stroke="${stroke}" stroke-width="${weight}"/>`);
         }
         if (!i) {
-            outline('#ff8355', 'nonzero');
-            outline('#e3eaff', 'evenodd', ink, 4);
-            // Trace the two overlaps at the crossbar of the e.
-            const [start, bottom, tip] = anchors;
-            const [lower, upper, , join, end] = anchors.slice(-5);
+            outline(pale, 'nonzero', ink, 4);
+            const [start, bottom, tip] = anchors, end = anchors.at(-1);
             const at = points => place(points, x, top, scale);
-            for (const segment of [[start,bottom], [lower,upper], [join,end],
-                [end,[join[0],start[1]]], [[upper[0],start[1]],start]]) path(at(segment), red, 2.2);
             for (const segment of [[bottom,tip], [end,start]]) direction(...at(segment), 6.8);
         } else {
             outline('#c6d4ff', rules[i-1]);
@@ -262,7 +257,7 @@ function squares(nested) {
                     polygon([upper,f,g,h,lower,c]);
                     markers(p.slice(0,input.length), 3.8);
                 }
-                for (const pt of [upper,lower]) dot(pt, 5, red, paper, 1.4);
+                markers([upper,lower], 3.8);
             }
         }
         label(x + side/2, baseline, title, 28);

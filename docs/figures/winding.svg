@@ -3,13 +3,7 @@
 <desc id="desc">The crossbar of this e overlaps the bowl. Nonzero triangles span the overlap. Even-odd leaves a slit on the left and a triangular gap on the right.</desc>
 <rect width="720" height="282" fill="#faf9f5"/>
 <g stroke-linejoin="round" stroke-linecap="round">
-<path transform="translate(23 26) scale(0.357)" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z" fill="#ff8355" fill-rule="nonzero" stroke="none" stroke-width="0"/>
-<path transform="translate(23 26) scale(0.357)" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z" fill="#e3eaff" fill-rule="evenodd" stroke="#18213c" stroke-width="4"/>
-<path d="M94.04 98.83L94.04 138.1" fill="none" stroke="#d64019" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M98.68 130.24L98.68 106.68" fill="none" stroke="#d64019" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M141.88 105.25L151.88 98.83" fill="none" stroke="#d64019" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M151.88 98.83L141.88 98.83" fill="none" stroke="#d64019" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M98.68 98.83L94.04 98.83" fill="none" stroke="#d64019" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path transform="translate(23 26) scale(0.357)" d="M199,204v110l341,1c2-7,4-27,4-48c0-158-108-267-267-267c-164,0-277,114-277,274c0,162,113,272,279,272c130,0,237-72,262-176l-192-42c-5,25-24,46-62,46s-75-23-75-82v-66c0-52,26-77,64-77c39,0,59,28,57,73l28-18Z" fill="#eaeefb" fill-rule="nonzero" stroke="#18213c" stroke-width="4"/>
 <path d="M164.15 138.3L150.53 143.16L150.56 133.37Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M115 98.83L128.6 93.93L128.6 103.72Z" fill="#18213c" stroke="#18213c" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"/>
 <g fill="#18213c" aria-label="Outline" transform="translate(120 257.91) scale(0.028 -0.028)">
