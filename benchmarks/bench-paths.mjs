@@ -1,10 +1,15 @@
-// node benchmarks/bench-paths.mjs [previous/js/src/index.js]
+// node benchmarks/bench-paths.mjs [previous.js [current.js]]
 import {pathToFileURL} from 'node:url';
 import {readTilesFixture, splitChain, touchingSquares} from '../fixtures/index.mjs';
 import triangulate from '../js/src/index.js';
 
-const runs = [triangulate];
-if (process.argv[2]) runs.unshift((await import(pathToFileURL(process.argv[2]))).default);
+const runs = [];
+if (process.argv[2] === '--ts') {
+    runs.push((await import('../ts/dist/index.js')).default);
+} else {
+    for (const file of process.argv.slice(2, 4)) runs.push((await import(pathToFileURL(file))).default);
+    if (runs.length < 2) runs.push(triangulate);
+}
 
 // Sample the same type of curve on either side of the fixed sweep's size limit
 function figures(min, range, count) {
@@ -18,21 +23,40 @@ function figures(min, range, count) {
     });
 }
 
+// Same-winding squares exercise pairs of edges that leave the fill unchanged.
+function nestedSquares(count) {
+    const vertices = [], holes = [];
+    for (let r = count; r > 0; r--) {
+        if (r < count) holes.push(vertices.length / 2);
+        vertices.push(-r, -r, r, -r, r, r, -r, r);
+    }
+    return {vertices, holes};
+}
+
+// This orientation forces exact replay for 7,620 crossings.
+const star = [];
+for (let i = 0; i < 127; i++) {
+    const t = 2 * Math.PI * (i * 61 % 127) / 127;
+    star.push(100 * Math.sin(t), 80 * Math.cos(t));
+}
+
 const tiles = readTilesFixture();
 const large = tiles.filter(d => d.vertices.length > 256);
 const groups = {
     'Figure eights 16–128': figures(16, 113, 3000),
     'Figure eights 129–368': figures(129, 240, 700),
-    'Scaled tiles 129+': large.map(d => ({vertices: Array.from(d.vertices, x => x * 0.123), holes: d.holes})),
-    'Original tiles': tiles,
+    'Fractional tiles 129+': large.map(d => ({vertices: Array.from(d.vertices, x => x * 0.123), holes: d.holes})),
+    'Integer tiles, all sizes': tiles,
     'Touching squares 112': Array(1000).fill(touchingSquares(28)),
     'Touching squares 1024': Array(100).fill(touchingSquares(256)),
+    'Nested squares 1024': Array(60).fill(nestedSquares(256)),
     'Closed figure eights': figures(500, 1, 200).map(({vertices, holes}) => ({
         vertices: [...vertices, vertices[0], vertices[1]], holes
     })),
     'Long chain, 400 holes': [splitChain(400)],
     'Long chain, 800 holes': [splitChain(800)],
-    'Long chain, 1600 holes': [splitChain(1600)]
+    'Long chain, 1600 holes': [splitChain(1600)],
+    'Dense star 127': [{vertices: star, holes: []}]
 };
 
 function measure(set) {

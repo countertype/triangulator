@@ -105,29 +105,7 @@ pub(crate) fn by_prefix(pts: &[[f64; 2]], n: usize, order: &mut [u32], rank: &mu
         order[v] = (key & !255) | v as u32;
     }
     order[..n].sort_unstable();
-    // Recover the full (y, x) order within each prefix, including
-    // values that rounded to infinity or underflowed to zero
-    let mut previous = 0;
-    for i in 0..n {
-        let key = order[i];
-        let v = key & 255;
-        let mut j = i;
-        if i > 0 && key >> 8 == previous >> 8 {
-            let [x, y] = pts[v as usize];
-            while j > 0 {
-                let u = order[j - 1];
-                let [ux, uy] = pts[u as usize];
-                if uy < y || (uy == y && ux <= x) {
-                    break;
-                }
-                order[j] = u;
-                j -= 1;
-            }
-        }
-        order[j] = v;
-        previous = key;
-    }
-    finish(pts, n, order, rank)
+    refine::<true>(pts, &mut order[..n], rank);
 }
 
 /// By counting, a byte at a time, for many vertices whose coordinates are whole numbers that fit in 32 bits
@@ -198,8 +176,8 @@ pub(crate) fn by_bytes(
 pub(crate) fn by_height(pts: &[[f64; 2]], n: usize, min: f64, max: f64, order: &mut [u32], rank: &mut [u32]) {
     let pts = &pts[..n];
     let order = &mut order[..n];
-    // Reuse the rank buffer for stable scatter offsets, aiming for two vertices per bin
-    let counts = &mut rank[..(n / 2).max(1)];
+    // Use every rank slot as a height bin before writing the final ranks.
+    let counts = &mut rank[..n];
     let last = counts.len() - 1;
     let scale = if max > min { last as f64 / (max - min) } else { 0.0 };
     let row = |y: f64| (((y - min) * scale) as usize).min(last);
@@ -216,10 +194,25 @@ pub(crate) fn by_height(pts: &[[f64; 2]], n: usize, min: f64, max: f64, order: &
         order[*slot as usize] = v as u32;
         *slot += 1;
     }
-    // Resolve the remaining inversions exactly. Bound insertion work on flat or clustered inputs
+    refine::<false>(pts, order, rank);
+}
+
+// Refine the stable coarse order. A packed prefix needs comparisons
+// only on ties. Height bins bound insertion work on clustered inputs.
+#[inline(always)]
+fn refine<const PACKED: bool>(pts: &[[f64; 2]], order: &mut [u32], rank: &mut [u32]) {
+    let n = order.len();
     let mut moves = 0;
-    for i in 1..n {
-        let v = order[i];
+    let mut previous = 0;
+    for i in 0..n {
+        let key = order[i];
+        let v = if PACKED { key & 255 } else { key };
+        if PACKED {
+            let tied = key >> 8 == previous;
+            previous = key >> 8;
+            order[i] = v;
+            if !tied { continue; }
+        }
         let [x, y] = pts[v as usize];
         let mut j = i;
         while j > 0 {
@@ -233,7 +226,7 @@ pub(crate) fn by_height(pts: &[[f64; 2]], n: usize, min: f64, max: f64, order: &
         }
         order[j] = v;
         moves += i - j;
-        if moves > 4 * n {
+        if !PACKED && moves > 4 * n {
             order.sort_unstable_by(|&a, &b| {
                 let (pa, pb) = (pts[a as usize], pts[b as usize]);
                 pa[1].partial_cmp(&pb[1]).unwrap().then(pa[0].partial_cmp(&pb[0]).unwrap()).then(a.cmp(&b))
@@ -246,9 +239,10 @@ pub(crate) fn by_height(pts: &[[f64; 2]], n: usize, min: f64, max: f64, order: &
 
 /// Convert a stable permutation to the same ranks as counting and radix sort
 fn finish(pts: &[[f64; 2]], n: usize, order: &[u32], rank: &mut [u32]) {
-    for k in 0..n {
-        let v = order[k] as usize;
-        let tied = k + 1 < n && pts[v] == pts[order[k + 1] as usize];
-        rank[v] = (k as u32) << 1 | tied as u32;
+    let mut next = [f64::NAN; 2];
+    for (k, &v) in order[..n].iter().enumerate().rev() {
+        let point = pts[v as usize];
+        rank[v as usize] = (k as u32) << 1 | (point == next) as u32;
+        next = point;
     }
 }

@@ -172,6 +172,24 @@ fn crossing_order_after_planar_decline() {
 }
 
 #[test]
+fn alternating_prepared_and_direct_crossings() {
+    use triangulator::{Mesh, Polygon};
+    let mut t = Triangulator::new();
+    let mut mesh = Mesh::default();
+    // A closing copy forces a decline after ranking. Ordinary triangulation
+    // of a four-point bow tie must ignore the preceding call's prepared data.
+    for (n, shift) in [(5, 0.), (4, 10.), (5, -2.), (4, 3.)] {
+        let data = [0., 0., 4., 4., 0., 4., 4., 0., 0., 0.].map(|x| x + shift);
+        let p = Polygon::new(&data[..2 * n]);
+        for run in [Triangulator::triangulate_into, Triangulator::cdt_into] {
+            assert!(run(&mut t, p, &mut mesh));
+            assert_eq!(mesh.added, [2. + shift; 2]);
+            assert_eq!(mesh.triangles.len(), 6);
+        }
+    }
+}
+
+#[test]
 fn repeated_splits_on_the_same_edges() {
     let mut t = Triangulator::new();
     let (mut triangles, mut added) = (vec![], vec![]);
@@ -227,12 +245,15 @@ fn convex_stride_matches_repeated_ear_removal() {
 
 #[test]
 fn nearly_collinear_crossings() {
-    // Rounding the intersection can put it on an adjacent edge
-    let data = [9., 9.000000000014, 20., 20.000000000021, 10., 10.000000000022,
+    // Rounding both intersections to nearest would invert a face.
+    let mut data = [9., 9.000000000014, 20., 20.000000000021, 10., 10.000000000022,
                 3., 3.000000000022, 18., 18.00000000001, 8., 8.000000000018];
-    let (triangles, added) = triangulator::triangulate(&data, &[], 2, Rule::EvenOdd).unwrap();
-    assert_eq!(added.len(), 2);
-    assert_eq!(triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
+    let (faces, added) = triangulator::triangulate(&data, &[], 2, Rule::EvenOdd).unwrap();
+    assert_eq!(faces, [5, 0, 6, 2, 3, 7, 7, 6, 4, 2, 7, 1]);
+    assert_eq!(added, [11.228247304453413, 11.228247304468832, 11.228526457802428, 11.228526457817846]);
+    data[11] -= 2f64.powi(-49);
+    let (_, added) = triangulator::triangulate(&data, &[], 2, Rule::EvenOdd).unwrap();
+    assert_eq!(added.len(), 4);
 }
 
 #[test]
@@ -305,6 +326,59 @@ fn thin_diagonal_survives_interleaved_regions() {
                 wide += 1;
             }
             assert_eq!(wide, 2);
+        }
+    }
+}
+
+#[test]
+fn repeated_vertices_preserve_input_indices() {
+    // A collapsed contour, a duplicate in a bow tie and two closing points.
+    let data = [9., 9., 9., 9., 9., 9., 0., 0., 0., 0., 2., 2., 0., 2., 2., 0., 0., 0., 0., 0.];
+    let mut t = Triangulator::new();
+    let (mut triangles, mut added) = (vec![], vec![]);
+    assert!(t.crossing_only(&[0., 0., 2., 2., 0., 2., 2., 0.], &[], 2, Rule::NonZero, &mut triangles, &mut added));
+    let expected: Vec<_> = triangles.iter().map(|&i| [3, 5, 6, 7, 10][i as usize]).collect();
+    for run in [Triangulator::crossing_only, Triangulator::triangulate] {
+        assert!(run(&mut t, &data, &[3], 2, Rule::NonZero, &mut triangles, &mut added));
+        assert_eq!(triangles, expected);
+        assert_eq!(added, [1., 1.]);
+    }
+}
+
+#[test]
+fn replay_ambiguous_events() {
+    use triangulator::{Mesh, Polygon};
+    let decimal = [1., 0., 2., 1., 0., 3., 3., 2.].map(|x| x * 0.1);
+    let touch = [5., 4., 5. - 2f64.powi(-50), 1., 5., 1., 5., 5., 4., 3.];
+    let thin = [5., 5. - 2f64.powi(-50), 3., 1., 5., 5., 2., 5.];
+    let shifted = [48., 1., 35., 33., 46., 6., 18., 19., 18., 22., 46., 36., 17., 21.]
+        .map(|x| x + 2f64.powi(45));
+    let star: Vec<_> = (0..127).flat_map(|i| {
+        let angle = std::f64::consts::TAU * (i * 61 % 127) as f64 / 127.;
+        [100. * angle.sin(), 80. * angle.cos()]
+    }).collect();
+    let mut t = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for rule in [Rule::NonZero, Rule::EvenOdd] {
+        for run in [Triangulator::triangulate_into, Triangulator::cdt_into] {
+            for data in [&thin[..], &shifted[..]] {
+                assert!(!run(&mut t, Polygon { rule, ..Polygon::new(data) }, &mut mesh));
+                assert!(mesh.triangles.is_empty() && mesh.added.is_empty());
+            }
+            let a = std::f64::consts::PI / 127.;
+            let star_area = 127. * 8000. * a.sin() * (61. * a).cos() / (60. * a).cos();
+            for (data, area) in [(&decimal[..], 0.02), (&touch[..], 0.5), (&star[..], star_area)] {
+                assert!(run(&mut t, Polygon { rule, ..Polygon::new(data) }, &mut mesh));
+                assert_eq!(mesh.added.len(), if data.len() == star.len() { 15240 } else { 0 });
+                let xy = [data, &mesh.added].concat();
+                let sum: f64 = mesh.triangles.chunks_exact(3).map(|f| {
+                    let [a, b, c] = [0, 1, 2].map(|i| 2 * f[i] as usize);
+                    ((xy[b] - xy[a]) * (xy[c+1] - xy[a+1]) - (xy[c] - xy[a]) * (xy[b+1] - xy[a+1])).abs() * 0.5
+                }).sum();
+                if data.len() != star.len() || rule == Rule::NonZero {
+                    assert!((sum - area).abs() < 1e-11 * area.max(1.));
+                }
+            }
         }
     }
 }

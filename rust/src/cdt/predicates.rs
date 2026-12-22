@@ -38,7 +38,7 @@ pub(super) fn inside<const GRID: bool>(a: Point, b: Point, c: Point, d: Point) -
 }
 
 #[inline]
-pub(super) fn turn(a: Point, b: Point, c: Point) -> i8 {
+pub(crate) fn turn(a: Point, b: Point, c: Point) -> i8 {
     let l = (b[0] - a[0]) * (c[1] - a[1]);
     let r = (b[1] - a[1]) * (c[0] - a[0]);
     let det = l - r;

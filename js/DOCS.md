@@ -190,11 +190,23 @@ At that point, the handler splits any edges passing through it and orders the ou
 
 An existing input vertex at the intersection supplies its index. Otherwise the new point follows the original vertices, as vertex 4 does in `bow.vertices`. New points have zeros in any fields beyond x and y. Applications that store colors, texture coordinates or heights can choose how to interpolate those values
 
+On nested contours, opening each ring shifts many of the same edges. `moveEdges` copies the block at once and records where the cached positions may have become stale. Simple vertex updates verify the edge IDs at those positions. A failed lookup or a grouped event makes the sweep refresh the affected positions before it continues.
+
+With nonzero fill, opening a ring can change the winding from 1 to 2 and back to 1. All three gaps belong to the same region, so the sweep only updates the active edges. If the fill changes, the same region update handles an isolated pair and a group of edges meeting at one point.
+
 ### Rounding and pending crossings
 
-A computed intersection can fall slightly off either line. If we used the rounded point to define the next segment, a small error could change the location of the next crossing. The sweep advances the start of the segment in `UP` but keeps the original endpoints in `TOP` and `LO` for line tests
+A computed intersection can fall slightly off either line. If we used the rounded point to define the next segment, a small error could change the location of the next crossing. The sweep keeps the original endpoints in `TOP` and `LO` for line tests. Splitting an edge changes its generation, which invalidates queued crossings for the old piece
 
 By the time a queued crossing comes up, another event may have separated the edges or split one of them. The sweep checks both conditions before using the event. If the neighboring edges clearly bracket the point, their positions locate it. Otherwise the sweep searches for it. The margin in `clearSide` affects only that choice
+
+If rounding places a proper crossing outside its possible interval, the sweep discards its partial mesh and reuses the input order. It can also retry after an inconsistent arrival range, a repeated synthetic point or an incomplete chain. The [replay scheduler](src/precise.js) compares intersections before rounding, using integer coordinates and `BigInt` for uncertain decisions. Both schedulers use the same region operations.
+
+Replay rounds each new vertex to binary64. It can reuse the rounded height of the next crossing when deciding whether an input vertex comes first. Rounding preserves order against a representable input height unless the two heights tie. On a tie the scheduler compares the exact coordinates.
+
+Rounded heights never decrease. To catch two vertices rounding to the same location, replay keeps a set of occupied x coordinates at the current height. It includes input vertices on both sides of the sweep cursor. Once the height changes, replay can discard that set. A later repair can revisit an earlier height, so it checks the full list of vertices.
+
+If a face loses its orientation, the scheduler can try the other adjacent representable values bracketing a crossing on that face. It checks all face signs before accepting a change. Colliding positions or an unresolved inversion can cause a decline.
 
 Nearly coincident lines and large differences in coordinate scale can still lead to inconsistent decisions. If the sweep cannot reconcile the edges or winding at an event, it can return `null`. An empty triangle array has a different meaning. Two identical contours under even-odd fill, for example, cancel exactly
 
@@ -250,15 +262,21 @@ If any coordinate falls outside that grid, the upper 25 bits of each word hold a
 
 If all vertices are distinct, each chain fits in a fixed row of byte-sized indices. If any vertices coincide, the general loop uses the order already computed to handle all incident edges at each point together
 
-For larger inputs, [`planar.js`](src/planar.js) packs integer coordinates into 32-bit sort keys when the range permits. Otherwise it groups vertices by height and compares the original coordinates within each group. If insertion would require too many moves, a comparison sort finishes the job. Each chain is a doubly linked list stored in typed arrays
+For larger inputs, [`planar.js`](src/planar.js) numbers integer grid cells from left to right, one row at a time. When the grid fits in 32 bits, the sweep sorts these cell numbers one byte at a time. Each byte has 256 possible values, so four histograms use 1,024 counters. The highest cell number determines how many passes are needed.
+
+For fractional coordinates or a wider grid, the sweep uses the same counting loop once with one height bin per vertex. It then compares the original coordinates to resolve ties. If insertion would require too many moves, a comparison sort finishes the job. Both paths borrow the event array until the sweep builds the edges. Each chain is a doubly linked list stored in typed arrays.
 
 Consider a long chain along one side of a row of holes. Every hole splits the region at the top and joins it again at the bottom. Copying the chain at each split would move the same vertices over and over. Instead, the split duplicates just the vertex where the diagonal begins. Each chain keeps one copy, and the nodes to the right stay in place. When the regions merge, one link joins the chains at their common endpoint
 
-In both sweeps, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The general sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
+In both planar loops, `LEFT` and `RIGHT` link neighboring active edges. The fixed sweep searches from the left. The general sweep remembers a nearby edge in each vertical strip of the bounding box. This changes where a search begins. The same signed area test determines where it ends
+
+Each planar region has exactly two boundaries. For region `r`, the left edge stores `r` and the right edge stores its bitwise complement `~r`. The sign identifies the side, including for region zero. The general sweep marks a retired edge with `RIGHT[e] = -1` and uses `LEFT[e]` to redirect any search that still points to it.
 
 For an edge oriented in sweep order, a negative result from `side` places the edge to the left of the vertex and a positive result places it to the right. This locates the vertex between two edges without computing either edge’s x coordinate on the scanline
 
-The crossing sweep inherits the planar order. A repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices can leave gaps in that order. The sweep marks the surviving indices in its rank array, reads them back in sweep order and then fills in their new ranks
+The crossing sweep inherits the planar order. A repeated closing vertex, consecutive duplicates or a contour with fewer than three remaining vertices can leave gaps in that order. The crossing sweep marks skipped vertices with `PREV[i] = -1` and filters them out of the sorted order. While orienting the remaining edges it borrows `POS` to record which vertices it has seen. Once the sweep starts, `POS` caches positions in the active list.
+
+Moving a range of active edges can invalidate many positions. Ordinary vertices check their cached slot against the active list. Before a grouped event or queued crossing uses those positions, the sweep updates just the suffix that may have moved.
 
 For example, if the notch outline ends with another copy of vertex 0, the two copies come first in sweep order. Dropping the second copy leaves the same order as in the [original example](#a-polygon-with-a-notch)
 
@@ -270,6 +288,6 @@ To follow the notch example in a debugger, pause at the end of `push` inside `fi
 
 Synchronous calls reuse module-level working memory. Let each call finish before entering the same instance again. The [Node worker pool](README.md#batches-in-nodejs) gives each worker its own instance. Keep contours that contribute to the same fill together in one job
 
-From the repository root, `npm test -w js` builds and tests both standalone modules. Run `npm test` to compare JavaScript and TypeScript meshes under both fill rules
+The source for [exact replay](https://github.com/countertype/triangulator/blob/main/ts/src/precise.ts) lives in the TypeScript workspace. Run `npm run build -w js` after editing it. From the repository root, `npm test -w js` checks the generated source and both standalone JS modules. Run `npm test` to compare JavaScript and TypeScript meshes under both fill rules
 
 The [benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md) describe the timing and triangle quality measurements. The [sources and acknowledgments](https://github.com/countertype/triangulator#sources) give the background to the sweep and the treatment of self-intersections

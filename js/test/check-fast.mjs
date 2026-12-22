@@ -1,4 +1,4 @@
-// node js/test/check-fast.mjs
+import {checkEvents} from '../../fixtures/check-events.mjs';
 import cdt, {cdt as namedCdt} from 'triangulator/cdt';
 import {checkCdt} from '../../fixtures/cdt.mjs';
 import assert from 'node:assert/strict';
@@ -297,6 +297,31 @@ for (const [x, y] of [[2047, 4095], [-2048, -4096], [2048, 0], [-2049, 0],
     assert.deepEqual([...planarOrder(7).subarray(0, 7)], expected);
 }
 
+// Reuse the radix workspace across all byte boundaries and a flat key.
+for (const bits of [32, 1, 8, 9, 16, 17, 24, 25, 31, 0]) {
+    const max = 2 ** bits - 1;
+    const indices = Array.from({length: 257}, (_, i) => i);
+    const data = indices.flatMap(i => [Math.floor(max * ((i * 73) % 256) / 255), 0]);
+    adaptive(data, [], 2, true);
+    indices.sort((a, b) => data[2*a] - data[2*b] || a - b);
+    const order = planarOrder(indices.length);
+    assert.deepEqual(indices.map((_, i) => order[i] & 0x7fffffff), indices);
+}
+
+// A row-major grid need not have power-of-two dimensions. The last two
+// grids straddle the 32-bit cutoff. Keep duplicates in input order.
+for (const [width, height] of [[513, 511], [513, 512], [4097, 4095], [4097, 4096],
+    [65536, 65536], [65537, 65536]]) {
+    const grid = [[0, 0], [width - 1, height - 1], [0, 1], [width - 1, 0]];
+    for (let i = 0; i < 260; i++) grid.push([(i * 7919) % width, (i * 8191) % height]);
+    const data = grid.flatMap(([x, y]) => [x - 12345, y - 6789]);
+    adaptive(data, [], 2, true);
+    const expected = grid.map((_, i) => i);
+    expected.sort((a, b) => grid[a][1] - grid[b][1] || grid[a][0] - grid[b][0] || a - b);
+    const order = planarOrder(grid.length);
+    assert.deepEqual(expected.map((_, i) => order[i] & 0x7fffffff), expected);
+}
+
 // Equal height prefixes can span negative zero, subnormals, near ties and
 // finite doubles that overflow a Float32. The sweep still uses exact y, x, index order
 const heights = [-0, 0, -Number.MIN_VALUE, Number.MIN_VALUE, -1, 1, 1 + Number.EPSILON,
@@ -311,6 +336,26 @@ for (const n of [3, 7, 128, 127, 25, 128]) {
     }
 }
 
+// A queued crossing interrupts long shifts of the active edges. Alternating
+// depths also checks that cached positions do not leak into the next sweep.
+for (const n of [128, 32, 65]) {
+    const data = [], holes = [];
+    for (let r = n; r > 0; r--) {
+        if (r < n) holes.push(data.length / 2);
+        data.push(-r, -r, r, -r, r, r, -r, r);
+    }
+    holes.push(data.length / 2);
+    data.push(-0.75, -0.5, 0.75, 0.5, -0.75, 0.5, 0.75, -0.5);
+    for (const fn of [fast, standalone]) {
+        for (const rule of ['nonzero', 'evenodd']) {
+            const result = fn(data, holes, 2, rule);
+            assert.deepEqual([...result.vertices.slice(data.length)], [0, 0]);
+            const alternating = 2 * n * (n + 1) + (n % 2 ? -0.75 : 0.75);
+            assert.equal(trianglesArea(result), rule === 'nonzero' ? 4 * n * n : alternating);
+        }
+    }
+}
+
 // A single original edge can be split many times before reaching its lower endpoint
 for (const fn of [fast, standalone]) {
     const star = ring(127, 61);
@@ -319,13 +364,64 @@ for (const fn of [fast, standalone]) {
         assert.equal(result.vertices.length, star.length + 2 * 7620);
         assert.ok(Math.abs(trianglesArea(result) - filledArea(star, [], rule)) < 1e-8);
     }
-    // A nearly collinear crossing needs the full search when the pair is ambiguous
+    // The second crossing needs the other bracketing x to keep all faces positive.
     const thin = [9, 9.000000000014, 20, 20.000000000021, 10, 10.000000000022,
         3, 3.000000000022, 18, 18.00000000001, 8, 8.000000000018];
-    assert.deepEqual(fn(thin, [], 2, 'evenodd').triangles, [2, 3, 5, 5, 0, 6, 2, 5, 6, 2, 6, 1]);
+    const exact = fn(thin, [], 2, 'evenodd');
+    assert.deepEqual(exact.triangles, [5, 0, 6, 2, 3, 7, 7, 6, 4, 2, 7, 1]);
+    assert.deepEqual(Array.from(exact.vertices.slice(-4)), [
+        11.228247304453413, 11.228247304468832, 11.228526457802428, 11.228526457817846
+    ]);
+    thin[11] -= 2 ** -49;
+    const mesh = fn(thin, [], 2, 'evenodd');
+    assert.equal(mesh.vertices.length, 16);
+    assert.ok(Math.abs(trianglesArea(mesh) - 6.05e-11) < 2e-14);
 }
 
 for (const run of [fast, standalone, crossing]) checkTopology(run);
 const {default: standaloneCdt} = await import('../../standalone/triangulator-cdt.js');
 assert.equal(cdt, namedCdt);
 for (const run of [cdt, standaloneCdt]) checkCdt(run);
+
+// A collapsed contour and repeated points must leave the original indices intact.
+{
+    const data = [9, 9, 9, 9, 9, 9, 0, 0, 0, 0, 2, 2, 0, 2, 2, 0, 0, 0, 0, 0];
+    const clean = crossing([0, 0, 2, 2, 0, 2, 2, 0]);
+    const indices = [3, 5, 6, 7, 10];
+    for (const run of [crossing, fast]) {
+        const mesh = run(data, [3]);
+        assert.deepEqual(mesh.triangles, clean.triangles.map(i => indices[i]));
+        assert.deepEqual(Array.from(mesh.vertices), [...data, 1, 1]);
+    }
+}
+
+for (const run of [fast, standalone, crossing, cdt, standaloneCdt]) checkEvents(run);
+
+// The decimal ring forces replay. Two crossings share a height with input
+// vertices on either side. A later crossing can reuse the first x coordinate.
+{
+    const decimal = [1, 0, 2, 1, 0, 3, 3, 2].map(x => x * 0.1);
+    const bow = (x, y) => [x, y, x + 2, y + 2, x, y + 2, x + 2, y];
+    const data = [...decimal, ...bow(10, 0), ...bow(14, 0), ...bow(10, 4),
+        8, 1, 9, 2, 9, 1, 17, 1, 18, 0, 18, 1];
+    for (const run of [fast, standalone, crossing, cdt, standaloneCdt]) {
+        for (const rule of ['nonzero', 'evenodd']) {
+            const mesh = run(data, [4, 8, 12, 16, 19], 2, rule);
+            assert.deepEqual([...mesh.vertices.slice(data.length)], [11, 1, 15, 1, 11, 5]);
+        }
+    }
+}
+
+// Searching by rounded coordinates alone can lose two crossings near (2, 3)
+// without a measurable change in area. Check the added vertices directly.
+const nearEndpoint = [-3, -2, 2.0000000000000004, 3, 0, 2, -2, 0, -2, 0,
+    1, -2, 1, -1.9999999999999716, 1.9999999999999996, 3, -3, 2];
+for (const run of [fast, standalone, crossing, cdt, standaloneCdt]) {
+    for (const rule of ['nonzero', 'evenodd']) {
+        const mesh = run(nearEndpoint, [3], 2, rule);
+        assert.equal(mesh.vertices.length, nearEndpoint.length + 8);
+        assert.deepEqual([...mesh.vertices.slice(-4)], [
+            1.9999999999999993, 2.9999999999999987, 1.9999999999999996, 2.9999999999999996
+        ]);
+    }
+}

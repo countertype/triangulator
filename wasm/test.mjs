@@ -1,3 +1,4 @@
+import {checkEvents} from '../fixtures/check-events.mjs';
 import assert from 'node:assert/strict';
 import {checkTopology, checkTileEdges} from '../fixtures/topology.mjs';
 import {readFileSync} from 'node:fs';
@@ -132,3 +133,5 @@ for (const rule of ['nonzero', 'evenodd']) {
 checkTopology(triangulate);
 checkTopology(raw);
 checkTopology(standalone);
+
+for (const run of [raw, triangulate, standalone]) checkEvents(run);

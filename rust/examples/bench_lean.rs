@@ -6,6 +6,7 @@
 //! several vertices at once) on the same polygons are shown as well: it writes them to
 //! target/earstrip/times.tsv
 
+#[allow(dead_code)]
 mod common;
 use earcut::Earcut;
 use std::collections::HashMap;

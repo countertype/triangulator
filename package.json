@@ -13,6 +13,7 @@
     "test:parity": "node fixtures/check-parity.mjs",
     "fixtures": "node fixtures/export-cases.mjs",
     "test:rust": "npm run fixtures && cd rust && cargo test && cargo run --example check && cargo run --example check_ring",
+    "release:check": "node scripts/check-versions.mjs && npm run test:all && npm pack --dry-run -w js -w ts -w wasm && cargo publish --dry-run --manifest-path rust/Cargo.toml",
     "test:all": "npm test && npm run test:rust && npm run test:wasm",
     "bench": "node benchmarks/bench-js.mjs",
     "bench:crossing": "node benchmarks/bench-vs-others.mjs",

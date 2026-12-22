@@ -1,4 +1,5 @@
 // Compare full meshes. This also exercises both compilers' handling of array types
+import {checkEvents} from './check-events.mjs';
 import assert from 'node:assert/strict';
 import {checkTileEdges} from './topology.mjs';
 import {checkLegal} from './cdt.mjs';
@@ -107,3 +108,5 @@ for (const count of [2, 28, 32, 33, 256, 4]) {
         }
     }
 }
+
+for (const run of [js, ts, standalone, jsCdt, tsCdt, standaloneCdt]) checkEvents(run);

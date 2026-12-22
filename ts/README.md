@@ -52,9 +52,11 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 
 Scratch storage is reused across calls. Calls must finish before the next starts
 
+The ES modules require a runtime with `BigInt` support. When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `null`.
+
 ## Constrained Delaunay triangulation
 
-The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and exact predicates
+The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and in-circle predicates
 
 ```ts
 import cdt from 'triangulator-ts/cdt';
@@ -107,33 +109,9 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-### Standard polygon triangulation
+On an Apple M2 Max with Node 22.22.1, triangulator-ts 0.0.9 triangulated 119,680 integer map polygons in 113.68 ms. This is the median of 17 passes after four warmups, using nonzero fill and a fresh output for each polygon.
 
-The comparison uses triangulator 0.0.8 and triangulator-ts 0.0.7 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. Each cell gives the median of three process medians in milliseconds for the complete group, including input conversion and collection of indices. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
-
-| Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
-|---|---:|---:|---:|---:|
-| triangulator JS | 0.068 | 0.600 | 2.034 | 12.049 |
-| triangulator TS | 0.066 | 0.612 | 1.925 | 12.095 |
-| Earcut | 0.132 | 0.843 | 5.429 | 31.868 |
-| libtess-ts | 1.655 | 4.699 | 12.651 | 58.735 |
-| Delaunator | 1.263 | — | — | — |
-
-### CDT and refinement
-
-The triangulator JS and TS rows use the `/cdt` entry points. Rows marked `+ refine` include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
-
-| Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
-|---|---:|---:|---:|---:|
-| triangulator JS CDT | 0.230 | 1.553 | 4.087 | 8.467 |
-| triangulator TS CDT | 0.231 | 1.439 | 4.207 | 8.306 |
-| Earcut + refine | 0.365 | 1.690 | 6.698 | 16.524 |
-| Delaunator + Constrainautor | 1.677 | 5.594 | 13.778 | 29.403 |
-| poly2tri | 1.614 | 5.430 | 13.756 | 29.750 |
-| cdt2d | 7.992 | 37.806 | 114.084 | 303.766 |
-| Delaunator | 1.141 | — | — | — |
-
-See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
+See the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order) for the commands and fractional inputs. The [library comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) report earlier releases on matched samples, including CDT.
 
 ## Development
 
@@ -143,6 +121,7 @@ From the monorepo root, run
 npm ci
 npm test -w ts
 npm pack -w ts --dry-run
+node benchmarks/bench-paths.mjs --ts
 ```
 
 `npm run build -w ts` compiles the strict TypeScript sources in `src/` to `dist/` with declarations

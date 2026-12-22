@@ -3,7 +3,7 @@
 //! first resolve winding, then match the edges of the resulting mesh
 
 use crate::{Mesh, Polygon, Rule, Triangulator};
-mod predicates;
+pub(crate) mod predicates;
 
 impl Triangulator {
     /// Compute a constrained Delaunay triangulation of the region selected
@@ -32,13 +32,13 @@ impl Triangulator {
         }
         let links = self.links.get_or_insert_with(Box::default);
         let nonzero = rule == Rule::NonZero;
-        let ranks = match self.planar.cdt(data, hole_indices, dim, nonzero, triangles, links) {
+        let prepared = match self.planar.cdt(data, hole_indices, dim, nonzero, triangles, links) {
             Ok(()) => return true,
-            Err(ranks) => ranks,
+            Err(prepared) => prepared,
         };
         if self
             .crossing
-            .run(data, hole_indices, dim, nonzero, triangles, added, ranks)
+            .run(data, hole_indices, dim, nonzero, triangles, added, prepared)
             && links.rebuild(&self.crossing.pts, triangles)
         {
             return true;
@@ -118,7 +118,7 @@ const SPLIT: u32 = 1 << 31;
 
 #[derive(Default)]
 pub(crate) struct Links {
-    // While sweeping, sides[i] faces chains[i] to chains[i+1]. The
+    // Each chain segment stores its side at its left node. The
     // crossing fallback can reuse this storage once the sweep has ended
     pub(crate) sides: Vec<u32>,
     pending: Vec<u32>,
