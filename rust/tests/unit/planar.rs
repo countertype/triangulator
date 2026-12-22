@@ -1,7 +1,7 @@
 use super::{Planar, SMALL};
 
 #[test]
-fn fixed_and_growing_chains_agree() {
+fn fixed_and_linked_chains_agree() {
     // Feed both compiled loops the same events, including dense ties and
     // fractional points. Reuse the workspace across declines and successes
     let mut sweep = Planar::default();

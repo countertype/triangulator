@@ -25,41 +25,27 @@
 //!
 //! Use [`BatchTriangulator`] to process many independent polygons in parallel
 
-/// Callers must keep the index in bounds. Debug builds check this at each access
-macro_rules! at {
-    ($slots:expr, $index:expr) => {{
+// Callers guarantee the index is in bounds. Keep checked access in debug builds.
+macro_rules! slot {
+    ($slots:expr, $index:expr, $checked:ident, $unchecked:ident) => {{
         #[cfg(debug_assertions)]
-        {
-            &$slots[$index as usize]
-        }
+        { $slots.$checked($index as usize).unwrap() }
         #[cfg(not(debug_assertions))]
-        {
-            #[allow(unused_unsafe)]
-            unsafe {
-                $slots.get_unchecked($index as usize)
-            }
-        }
+        #[allow(unused_unsafe)]
+        unsafe { $slots.$unchecked($index as usize) }
     }};
 }
 
-/// Mutable access has the same bounds requirement as [`at`]
+macro_rules! at {
+    ($slots:expr, $index:expr) => { slot!($slots, $index, get, get_unchecked) };
+}
+
 macro_rules! at_mut {
-    ($slots:expr, $index:expr) => {{
-        #[cfg(debug_assertions)]
-        {
-            &mut $slots[$index as usize]
-        }
-        #[cfg(not(debug_assertions))]
-        {
-            #[allow(unused_unsafe)]
-            unsafe {
-                $slots.get_unchecked_mut($index as usize)
-            }
-        }
-    }};
+    ($slots:expr, $index:expr) => { slot!($slots, $index, get_mut, get_unchecked_mut) };
 }
 
 mod batch;
+mod chain;
 mod cdt;
 mod crossing;
 mod fan;
@@ -143,15 +129,15 @@ impl Triangulator {
             return true;
         }
         let nonzero = rule == Rule::NonZero;
-        let ranks = if n > 4 {
+        let prepared = if n > 4 {
             match self.planar.run(data, hole_indices, dim, nonzero, triangles) {
                 Ok(()) => return true,
-                Err(ranks) => ranks,
+                Err(prepared) => prepared,
             }
         } else {
-            &[]
+            None
         };
-        self.crossing.run(data, hole_indices, dim, nonzero, triangles, added, ranks)
+        self.crossing.run(data, hole_indices, dim, nonzero, triangles, added, prepared)
     }
 
     /// The same with only the full sweep, whatever the input: for measuring the other two against
@@ -170,7 +156,7 @@ impl Triangulator {
         if dim < 2 || data.len() % dim != 0 {
             return false;
         }
-        self.crossing.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, added, &[])
+        self.crossing.run(data, hole_indices, dim, rule == Rule::NonZero, triangles, added, None)
     }
 
     /// Only the two methods that take a contour if it is simple, with no sweep to fall back on: for checking

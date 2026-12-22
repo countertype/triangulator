@@ -20,10 +20,11 @@
 //! that the next edge cancels it whenever a new outside gap is created
 //!
 //! Both sizes use this event loop. A const parameter lets the compiler remove
-//! hint maintenance and chain growth for small inputs
+//! hint maintenance and linked nodes for small inputs
 
 use crate::cdt::{Adjacency, Links, BOUNDARY};
-use crate::fan::{self, Turns};
+use crate::chain::{Node, Region};
+use crate::fan;
 use crate::order;
 
 // On an event, the next vertex has the same coordinates
@@ -67,15 +68,6 @@ struct Edge {
     active: bool,     // used to follow stale search hints
 }
 
-#[derive(Clone, Copy, Default)]
-struct Region {
-    lo: u32, // its chain is chains[lo..hi], from the vertex on its left side to the one on its right
-    hi: u32,
-    last: u32, // where the most recent vertex is in it
-    base: u32, // the room it has is chains[base..end]
-    end: u32,
-}
-
 // A thin triangle can wait for its neighbor while the sweep visits other
 // regions. The two endpoints identify the diagonal left on the chain
 #[derive(Clone, Copy)]
@@ -98,8 +90,7 @@ impl Pending {
 #[derive(Clone, Copy)]
 struct State {
     regions_used: u32,
-    top: u32,         // how much of `chains` has been given out
-    full: bool,       // there wasn't enough
+    used: u32,        // linked nodes allocated in this sweep
     shared: bool,     // there has been such a point
     pending: Pending,
     triangles: usize, // number of initialized triples in the spare capacity
@@ -108,7 +99,7 @@ struct State {
 #[derive(Default)]
 pub(crate) struct Planar {
     size: usize, // how many vertices there is room for
-    pts: Vec<[f64; 2]>,
+    pub(crate) pts: Vec<[f64; 2]>,
     // Small sorts use packed integer keys or exact f32 coordinate rows
     keys: Vec<i32>,
     xs: Vec<f32>,
@@ -117,14 +108,14 @@ pub(crate) struct Planar {
     wide: Vec<u64>,
     spare: Vec<u64>,
     order: Vec<u32>, // scratch permutation for comparison sorts only
-    rank: Vec<u32>,
+    pub(crate) rank: Vec<u32>,
     events: Vec<Event>,
     spans: Vec<Span>, // immutable endpoints, separate from the 16-byte active edges
     edges: Vec<Edge>,
     regions: Vec<Region>,
     chains: Vec<u32>,
+    nodes: Vec<Node<u32>>,
     hints: Vec<u32>,
-    ends: Vec<u32>,
     starts: Vec<u32>,
     /// After a run that took a polygon: it has vertices at the same point
     pub(crate) shared: bool,
@@ -177,31 +168,20 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
         *at_mut!(self.hints, place) = e;
     }
 
-    /// The two active edges next to each other that vertex v is strictly between, if there are such.
-    /// Among few, looked for from the fence on the left. Among many, going through them all from one end
-    /// is most of the work there is, so it is looked for from an active edge that was last seen near where
-    /// v is, to the left or to the right as that edge is to the right or to the left of v. Whatever edge
-    /// it starts from, what it comes to is two neighbors with v between them, which is all that is asked
-    /// of where v is put
+    /// Find the two active edges strictly bracketing v. Small inputs start
+    /// at the left fence. Larger inputs follow the strip's hint to a live
+    /// edge, then walk in the direction given by the orientation test.
     #[inline(always)]
     fn locate(&self, v: u32, left: u32) -> Option<(u32, u32)> {
-        if FIXED {
-            let (mut l, mut e) = (left, at!(self.edges, left).right);
-            let mut s = self.side(e, v);
-            while s < 0.0 {
-                l = e;
-                e = at!(self.edges, e).right;
-                s = self.side(e, v);
+        let mut e = if FIXED { at!(self.edges, left).right } else { *at!(self.hints, self.place(v)) };
+        if !FIXED {
+            while !at!(self.edges, e).active {
+                e = at!(self.edges, e).left;
             }
-            return if s > 0.0 { Some((l, e)) } else { None };
-        }
-        let mut e = *at!(self.hints, self.place(v));
-        while !at!(self.edges, e).active {
-            e = at!(self.edges, e).left;
         }
         let mut s = self.side(e, v);
-        let mut l = e;
-        if s < 0.0 {
+        let mut l = if FIXED { left } else { e };
+        if FIXED || s < 0.0 {
             while s < 0.0 {
                 l = e;
                 e = at!(self.edges, e).right;
@@ -220,25 +200,25 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                 (e, s) = (l, side);
             }
         }
-        if s > 0.0 {
-            Some((l, e))
-        } else {
-            None
-        }
+        (s > 0.0).then_some((l, e))
     }
 
     /// Keep straight corners so adjacent triangles share edge endpoints.
-    /// The reserved end slot lets us postpone writing v until the last cut
-    // Inlining lets each call site specialize the direction of the cut on V8
     #[inline(always)]
-    fn cut(&mut self, lo: u32, hi: u32, right: bool, v: u32, mut incoming: u32) -> (u32, u32) {
-        let d: isize = if right { 1 } else { -1 };
-        let sign = d as f64;
-        let mut e = (if right { hi - 1 } else { lo }) as isize;
-        let mut count = hi - lo;
+    fn cut(&mut self, r: u32, right: bool, v: u32, mut incoming: u32) {
+        let Region { lo, hi, .. } = *at!(self.regions, r);
+        let (mut e, far) = if right { (hi, lo) } else { (lo, hi) };
+        let sign = if right { 1. } else { -1. };
         let pv = self.p(v);
-        while count >= 3 {
-            let (b, a) = (*at!(self.chains, e - d), *at!(self.chains, e - 2 * d));
+        while e != far {
+            let (next, b, a) = if FIXED {
+                let next = if right { e - 1 } else { e + 1 };
+                (next, *at!(self.chains, e), *at!(self.chains, next))
+            } else {
+                let node = *at!(self.nodes, e);
+                let next = if right { node.prev } else { node.next };
+                (next, node.vertex, at!(self.nodes, next).vertex)
+            };
             let (pb, pa) = (self.p(b), self.p(a));
             let t = sign * ((pb[0] - pa[0]) * (pv[1] - pb[1]) - (pb[1] - pa[1]) * (pv[0] - pb[0]));
             if !(t > 0.0) {
@@ -250,7 +230,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                 // Prepending reverses the first two sides of the triangle.
                 // In both directions edge 2 faces the next corner
                 let edge = 3 * self.s.triangles as u32;
-                let base = links.sides[(if right { e - 2 } else { e + 1 }) as usize];
+                let base = links.sides[(if right { next } else { e }) as usize];
                 links.attach(base, edge + !right as u32);
                 links.attach(incoming, edge + right as u32);
                 incoming = edge + 2;
@@ -283,78 +263,20 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                 }
             }
             self.put(first, mid, third);
-            e -= d;
-            count -= 1;
+            e = next;
         }
-        if let Some(links) = self.adjacency.links() {
-            links.sides[e as usize - right as usize] = incoming;
-        }
-        *at_mut!(self.chains, e) = v;
-        if right {
-            (lo, e as u32 + 1)
+        let region = at_mut!(self.regions, r);
+        if FIXED {
+            let slot = if right { e + 1 } else { e - 1 };
+            *at_mut!(self.chains, slot) = v;
+            region.last = slot;
+            if right { region.hi = slot; } else { region.lo = slot; }
         } else {
-            (e as u32, hi)
+            region.link(self.nodes, e, right, self.s.used, v);
+            self.s.used += 1;
         }
-    }
-
-    /// Bump allocation for large inputs. Leave slack for block copies. On exhaustion
-    /// the next event restarts the sweep with a larger arena. Until then the front
-    /// of the arena has enough space for the current operation
-    #[inline(always)]
-    fn room(&mut self, size: u32) -> u32 {
-        let base = self.s.top;
-        if base as u64 + size as u64 + 32 > self.chains.len() as u64 {
-            self.s.full = true;
-            return 0;
-        }
-        self.s.top = base + size;
-        base
-    }
-
-    /// Move the chain of region r to new room, with space for `left` and `right` more at its ends and as
-    /// much again as it is long
-    #[inline(always)]
-    fn grow(&mut self, r: u32, left: u32, right: u32) {
-        self.s = self.again().grow_apart(r, left, right);
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn grow_apart(mut self, r: u32, left: u32, right: u32) -> State {
-        let region = self.regions[r as usize];
-        let len = region.hi - region.lo;
-        let (before, after) = (len + left + 8, len + right + 8);
-        let base = self.room(before + len + after);
-        let end = base + before + len + after;
         if let Some(links) = self.adjacency.links() {
-            links.copy(region.lo, base + before, len - 1);
-        }
-        self.chains.copy_within(region.lo as usize..region.hi as usize, (base + before) as usize);
-        self.regions[r as usize] =
-            Region { lo: base + before, hi: base + before + len, last: region.last - region.lo + base + before, base, end };
-        self.s
-    }
-
-    /// Reborrow the slices for an out-of-line call. Passing Work by value lets
-    /// the hot loop keep its pointers in registers. Only State comes back
-    #[inline(always)]
-    fn again(&mut self) -> Work<'_, FIXED, A> {
-        Work {
-            adjacency: self.adjacency,
-            pts: self.pts,
-            events: self.events,
-            spans: self.spans,
-            edges: &mut *self.edges,
-            regions: &mut *self.regions,
-            chains: &mut *self.chains,
-            hints: &mut *self.hints,
-            places: self.places,
-            hint_min: self.hint_min,
-            hint_scale: self.hint_scale,
-            ends: &mut *self.ends,
-            starts: &mut *self.starts,
-            triangles: &mut *self.triangles,
-            s: self.s,
+            links.sides[(if right { e } else { region.lo }) as usize] = incoming;
         }
     }
 
@@ -381,112 +303,85 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
         }
     }
 
-    /// Reserve one region and start its chain with v. A split will immediately
-    /// copy another chain's suffix to its right
-    #[inline(always)]
-    fn new_region(&mut self, v: u32, suffix: u32) -> u32 {
-        let r = self.s.regions_used;
-        self.s.regions_used += 1;
-        let (base, lo, end) = if FIXED {
-            let base = r * STRIDE;
-            (base, base + SMALL as u32, base + STRIDE)
-        } else {
-            // Leave more room on the right, where merges append a neighboring chain
-            let size = 32 + suffix;
-            let base = self.room(size);
-            (base, base + 8, base + size)
-        };
-        debug_assert!((end as usize) <= self.chains.len());
-        *at_mut!(self.chains, lo) = v;
-        *at_mut!(self.regions, r) = Region { lo, hi: lo + 1, last: lo, base, end };
-        r
-    }
-
-    /// Put vertex v at the right or the left end of the chain of region r, and cut back the corners there
     #[inline(always)]
     fn push(&mut self, r: u32, right: bool, v: u32) {
-        let region = at!(self.regions, r);
-        if !FIXED && ((right && region.hi == region.end) || (!right && region.lo == region.base)) {
-            self.grow(r, 1, 1);
-        }
-        let region = at!(self.regions, r);
-        let (lo, hi) = (region.lo, region.hi);
-        let (lo, hi) = if right { (lo, hi + 1) } else { (lo - 1, hi) };
-        debug_assert!(lo >= region.base && hi <= region.end);
-        let (lo, hi) = self.cut(lo, hi, right, v, BOUNDARY);
-        let region = at_mut!(self.regions, r);
-        (region.lo, region.hi, region.last) = (lo, hi, if right { hi - 1 } else { lo });
+        self.cut(r, right, v, BOUNDARY);
     }
 
-    /// A region opens at vertex v between edges el and er
     #[inline(always)]
     fn open(&mut self, el: u32, er: u32, v: u32) {
-        let r = self.new_region(v, 0);
+        let r = self.s.regions_used;
+        self.s.regions_used += 1;
+        *at_mut!(self.regions, r) = if FIXED {
+            let slot = r * STRIDE + SMALL as u32;
+            *at_mut!(self.chains, slot) = v;
+            Region::single(slot)
+        } else {
+            let slot = self.s.used;
+            self.s.used += 1;
+            self.nodes[slot as usize].vertex = v;
+            Region::single(slot)
+        };
         self.set_side(el, r, false);
         self.set_side(er, r, true);
     }
 
     /// Split region a at its most recent vertex, which the point that edges start at is in sight of: the
     /// region keeps its chain up to that one, then `v_left`; a new one, on the right, gets `v_right` (at
-    /// the same point), then a copy of the chain from that one on. Returns the new one
+    /// the same point), then the suffix starting at the pivot. Returns the new one
     #[inline(always)]
     fn split(&mut self, a: u32, v_left: u32, v_right: u32) -> u32 {
-        if !FIXED && {
-            let region = at!(self.regions, a);
-            region.hi == region.end
-        } {
-            self.grow(a, 0, 1);
-        }
-        let Region { lo, hi, last, base, end } = *at!(self.regions, a);
-        let moved = hi - last;
-        let b = self.new_region(v_right, moved);
-        let start = at!(self.regions, b).lo;
-        debug_assert!(start + 1 + moved <= at!(self.regions, b).end);
-        debug_assert!(last + 1 < end);
-        self.copy(last, start + 1, moved);
+        let b = self.s.regions_used;
+        self.s.regions_used += 1;
+        let Region { last, hi, .. } = *at!(self.regions, a);
+        let child = if FIXED {
+            let lo = b * STRIDE + SMALL as u32 + 1;
+            self.copy(last, lo, hi - last + 1);
+            at_mut!(self.regions, a).hi = last;
+            Region { lo, hi: lo + (hi - last), last: lo }
+        } else {
+            let slot = self.s.used;
+            self.s.used += 1;
+            self.regions[a as usize].split_at(self.nodes, slot)
+        };
+        *at_mut!(self.regions, b) = child;
         let diagonal = if let Some(links) = self.adjacency.links() {
-            links.copy(last, start + 1, moved - 1);
+            // Each side belongs to its left node. Linked suffixes keep their slots.
+            if last != hi {
+                links.copy(last, child.lo, if FIXED { hi - last } else { 1 });
+            }
             links.split()
         } else {
             BOUNDARY
         };
-        let (b_lo, b_hi) = self.cut(start, start + 1 + moved, false, v_right, diagonal);
-        let child = at_mut!(self.regions, b);
-        (child.lo, child.hi, child.last) = (b_lo, b_hi, b_lo);
-        let (a_lo, a_hi) = self.cut(lo, last + 2, true, v_left, diagonal);
-        *at_mut!(self.regions, a) = Region { lo: a_lo, hi: a_hi, last: a_hi - 1, base, end };
+        self.cut(b, false, v_right, diagonal);
+        self.cut(a, true, v_left, diagonal);
         b
     }
 
-    /// The region closes at vertex v, which has to finish it
     #[inline(always)]
     fn close(&mut self, a: u32, v: u32) -> bool {
         self.push(a, true, v);
         let Region { lo, hi, .. } = *at!(self.regions, a);
-        hi - lo == 2
+        if FIXED { hi == lo + 1 } else { self.nodes[lo as usize].next == hi }
     }
 
-    /// Regions a and b, the one to the left of the other, become one at a point where a has vertex `va`
-    /// and b has `vb`: a takes the chain of b after its own
     #[inline(always)]
     fn merge(&mut self, a: u32, b: u32, va: u32, vb: u32) {
         self.push(a, true, va);
         self.push(b, false, vb);
-        let Region { lo: b_lo, hi: b_hi, .. } = *at!(self.regions, b);
-        let moved = b_hi - b_lo - 1;
-        if !FIXED && {
-            let region = at!(self.regions, a);
-            region.hi + moved.max(4) > region.end
-        } {
-            self.grow(a, 0, moved.max(4));
-        }
-        let region = *at!(self.regions, a);
-        debug_assert!(region.hi + moved.max(4) <= region.end);
+        let other = *at!(self.regions, b);
+        let hi = at!(self.regions, a).hi;
+        let moved = if FIXED { other.hi - other.lo } else { 1 };
         if let Some(links) = self.adjacency.links() {
-            links.copy(b_lo, region.hi - 1, moved);
+            links.copy(other.lo, hi, moved);
         }
-        self.copy(b_lo + 1, region.hi, moved);
-        *at_mut!(self.regions, a) = Region { hi: region.hi + moved, last: region.hi - 1, ..region };
+        if FIXED {
+            self.copy(other.lo + 1, hi + 1, moved);
+            at_mut!(self.regions, a).hi += moved;
+        } else {
+            self.regions[a as usize].join(self.nodes, other);
+        }
     }
 }
 
@@ -578,14 +473,12 @@ impl Planar {
         self.regions.resize(size / 2 + 1, Region::default());
     }
 
-    /// Take the coordinates of the n vertices in, and for each a number that is the less the earlier it
-    /// comes, if the coordinates are 16-bit whole numbers. Returns the box around them, if they are all
-    /// such numbers (with one to spare at the top), and if they are all whole numbers at least. A
-    /// coordinate that isn't a number is in no box, and isn't a whole number either
+    /// Load xy pairs, compute the bounds and check whether the coordinates
+    /// are integers. Small sweeps also pack signed 16-bit coordinates into
+    /// sortable keys. The maximum key stays reserved for sort padding.
     ///
-    /// Adding 1.5 * 2^52 to a number rounds it to a whole one, which is then in the low bits of the sum as
-    /// it is stored; taking it off again gives the number back only if it was whole. All of it is plain
-    /// arithmetic on the x and y of a vertex side by side
+    /// Adding 1.5 × 2^52 puts the rounded integer in the low bits. Subtract
+    /// it again to check the round trip before using the packed keys.
     #[inline(always)]
     fn load<const FIXED: bool>(&mut self, data: &[f64], dim: usize, n: usize) -> ([f64; 2], [f64; 2], bool, bool) {
         const ROUND: f64 = 6755399441055744.0;
@@ -611,7 +504,7 @@ impl Planar {
     }
 
     /// Triangulate the contours in `data` into `out`, leaving it untouched on a decline
-    /// The crossing sweep can borrow the packed ranks unless we declined before sorting
+    /// On decline, lend the workspace only if points and ranks are ready.
     pub(crate) fn run(
         &mut self,
         data: &[f64],
@@ -619,32 +512,20 @@ impl Planar {
         dim: usize,
         nonzero: bool,
         out: &mut Vec<u32>,
-    ) -> Result<(), &[u32]> {
+    ) -> Result<(), Option<&Self>> {
         let n = if dim == 2 { data.len() / 2 } else { data.len() / dim };
-        // Chain offsets fit in u32. Even the largest individual relocation
-        // (three chain lengths, room for a merge and padding) must fit
+        // Keep the existing conservative bound on packed ranks, chain
+        // slots and output indices.
         if n < 3 || n > (u32::MAX as usize - 1024) / 16 {
-            return Err(&[]);
+            return Err(None);
         }
         self.shared = false;
         if holes.is_empty() && dim == 2 && fan::SHORT.contains(&n) {
             if fan::short_ring(data, out, &mut self.convex) {
                 return Ok(());
             }
-        } else if holes.is_empty() && n <= FAN_SIZE {
-            let at = |i: usize| (data[i * dim], data[i * dim + 1]);
-            let mut turns = Turns::default();
-            let (mut a, mut b) = (at(n - 2), at(n - 1));
-            for v in 0..n {
-                let c = at(v);
-                turns.corner(if v == 0 { n - 1 } else { v - 1 }, a, b, c);
-                (a, b) = (b, c);
-            }
-            if let Some((v, against, area)) = turns.apex() {
-                if fan::finish(&at, n, v, against, area, out) {
-                    return Ok(());
-                }
-            }
+        } else if holes.is_empty() && n <= FAN_SIZE && fan::single::<false>(data, dim, n, out) {
+            return Ok(());
         }
         if n <= SMALL {
             self.sweep::<true>(data, holes, dim, n, nonzero, out, &mut ())
@@ -653,28 +534,19 @@ impl Planar {
         }
     }
 
-    /// On a decline, return the stable ranks if ordering completed
+    /// A failed legalization can reuse the same prepared geometry as a failed sweep.
     pub(crate) fn cdt(
         &mut self, data: &[f64], holes: &[u32], dim: usize, nonzero: bool, out: &mut Vec<u32>, links: &mut Links,
-    ) -> Result<(), &[u32]> {
+    ) -> Result<(), Option<&Self>> {
         let n = data.len() / dim;
         // The high bit of a half-edge index is reserved for unresolved splits
         if !(3..=(i32::MAX as usize - 16) / 9).contains(&n) || holes.len() >= n / 3 {
-            return Err(&[]);
+            return Err(None);
         }
-        let done = if n <= SMALL {
+        if n <= SMALL {
             self.sweep::<true>(data, holes, dim, n, nonzero, out, links)
         } else {
             self.sweep::<false>(data, holes, dim, n, nonzero, out, links)
-        };
-        if let Err(ranks) = done {
-            let len = ranks.len();
-            return Err(&self.rank[..len]);
-        }
-        if links.legalize(&self.pts[..n], out) {
-            Ok(())
-        } else {
-            Err(&self.rank[..n])
         }
     }
 
@@ -682,7 +554,7 @@ impl Planar {
     fn sweep<const FIXED: bool>(
         &mut self, data: &[f64], holes: &[u32], dim: usize, n: usize, nonzero: bool,
         out: &mut Vec<u32>, adjacency: &mut impl Adjacency,
-    ) -> Result<(), &[u32]> {
+    ) -> Result<(), Option<&Self>> {
         if n > self.size {
             self.resize(n);
         }
@@ -706,7 +578,7 @@ impl Planar {
                 }
             }
             if !numbers {
-                return Err(&[]);
+                return Err(None);
             }
         }
         // Each turn subtracts two products bounded by the area of the box
@@ -739,6 +611,12 @@ impl Planar {
             order::by_height(&self.pts, n, min[1], max[1], &mut self.order, &mut self.rank);
         }
 
+        // An explicit closing point creates a zero-length edge. Hand off
+        // the sorted ranks before allocating any regions or building events.
+        if holes.is_empty() && self.pts[0] == self.pts[n - 1] {
+            return Err(Some(self));
+        }
+
         // Orient each edge once. Scatter the events directly into sweep order so
         // the inner loop can read vertex, predecessor and event kind together.
         // The low bit of each packed rank moves to the high bit of the vertex
@@ -747,7 +625,7 @@ impl Planar {
             // the contour from vertex `first` up to `end`
             let end = if h < holes.len() { holes[h] as usize } else { n };
             if end > n || end < first + 3 {
-                return Err(&self.rank[..n]);
+                return Err(Some(self));
             }
             let mut p = end - 1;
             let mut rank = *at!(self.rank, first);
@@ -792,57 +670,57 @@ impl Planar {
         // entries per vertex, even before a malformed polygon is rejected
         out.reserve(9 * n + 16);
         let start = out.len();
-        // Each new region consumes two previously unused outgoing edges
-        let required = if FIXED { (n / 2) * STRIDE as usize } else { 16 * n + 1024 };
-        if self.chains.len() < required {
-            self.chains.resize(required, 0);
+        // Each new region consumes two distinct starting edges. At a shared
+        // event with k vertices a split takes three nodes and at most k - 1
+        // other intervals open. A merge takes two pushes. Thus 3n suffices.
+        let slots = if FIXED {
+            let slots = (n / 2) * STRIDE as usize;
+            if self.chains.len() < slots {
+                self.chains.resize(slots, 0);
+            }
+            slots
+        } else {
+            if self.nodes.len() < 3 * n {
+                self.nodes.resize(3 * n, Node::default());
+            }
+            3 * n
+        };
+        if let Some(links) = adjacency.links() {
+            links.begin(n, slots, small && max[0] - min[0] <= 4096. && max[1] - min[1] <= 4096.);
         }
-        loop {
-            if let Some(links) = adjacency.links() {
-                links.begin(n, self.chains.len(), small && max[0] - min[0] <= 4096. && max[1] - min[1] <= 4096.);
+        let work = Work::<FIXED, _> {
+            adjacency,
+            pts: &self.pts,
+            events: &self.events[..n],
+            spans: &self.spans,
+            edges: &mut self.edges,
+            regions: &mut self.regions,
+            chains: &mut self.chains,
+            nodes: &mut self.nodes,
+            hints: &mut self.hints,
+            places,
+            hint_min: min[0],
+            hint_scale: places as f64 / (max[0] - min[0] + 1.0),
+            starts: &mut self.starts,
+            triangles: out.spare_capacity_mut().as_chunks_mut::<3>().0,
+            s: State { regions_used: 0, used: 0, shared: false, pending: Pending::NONE, triangles: 0 },
+        };
+        let Some((triangles, shared)) = work.events(n, nonzero) else { return Err(Some(self)) };
+        self.shared = shared;
+        // SAFETY: put initializes three consecutive slots before advancing
+        // the count. Failed attempts leave the original length untouched
+        unsafe { out.set_len(start + 3 * triangles) };
+        if let Some(links) = adjacency.links() {
+            if !links.legalize(&self.pts[..n], out) {
+                return Err(Some(self));
             }
-            let work = Work::<FIXED, _> {
-                adjacency,
-                pts: &self.pts,
-                events: &self.events[..n],
-                spans: &self.spans,
-                edges: &mut self.edges,
-                regions: &mut self.regions,
-                chains: &mut self.chains,
-                hints: &mut self.hints,
-                places,
-                hint_min: min[0],
-                hint_scale: places as f64 / (max[0] - min[0] + 1.0),
-                ends: &mut self.ends,
-                starts: &mut self.starts,
-                triangles: out.spare_capacity_mut().as_chunks_mut::<3>().0,
-                s: State { regions_used: 0, top: 0, full: false, shared: false, pending: Pending::NONE, triangles: 0 },
-            };
-            let (state, done) = work.events(n, nonzero);
-            self.shared = state.shared;
-            if state.full {
-                let size = self.chains.len().saturating_mul(2).min(u32::MAX as usize - 32);
-                if size <= self.chains.len() {
-                    return Err(&self.rank[..n]);
-                }
-                self.chains.resize(size, 0);
-                continue;
-            }
-            if done {
-                // SAFETY: put initializes three consecutive slots before advancing
-                // the count. Failed attempts leave the original length untouched
-                unsafe { out.set_len(start + 3 * state.triangles) };
-                return Ok(());
-            }
-            return Err(&self.rank[..n]);
         }
+        Ok(())
     }
 }
 
-/// What the sweep works on as it goes through the vertices: the polygon as it has been laid out, and the
-/// active edges, regions and chains. The rows are borrowed as they are for the time it takes, and all of
-/// it is handed from routine to routine as it is, so that where each row is doesn't have to be read again
-/// after every write to another
+/// Borrow the workspace for one sweep. Passing the slices by value keeps
+/// the hot loop independent of the vectors that own their storage.
 struct Work<'a, const FIXED: bool, A> {
     adjacency: &'a mut A,
     pts: &'a [[f64; 2]],
@@ -851,29 +729,21 @@ struct Work<'a, const FIXED: bool, A> {
     edges: &'a mut [Edge],
     regions: &'a mut [Region],
     chains: &'a mut [u32],
+    nodes: &'a mut [Node<u32>],
     // For finding where a vertex is among many active edges: an active edge that was last seen near each
     // of a row of places across the box, to start looking from (see `locate`). No places: from the left
     hints: &'a mut [u32],
     places: usize,
     hint_min: f64,
     hint_scale: f64,
-    ends: &'a mut Vec<u32>, // the edges that end and that start at a point with several vertices
     starts: &'a mut Vec<u32>,
     triangles: &'a mut [[std::mem::MaybeUninit<u32>; 3]],
     s: State,
 }
 
 impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
-    /// Go through the n vertices in order. Returns what has changed, and false if the polygon isn't one to
-    /// take or if room for chains ran out (`full`)
     #[inline(always)]
-    fn events(mut self, n: usize, nonzero: bool) -> (State, bool) {
-        let done = self.go(n, nonzero);
-        (self.s, done)
-    }
-
-    #[inline(always)]
-    fn go(&mut self, n: usize, nonzero: bool) -> bool {
+    fn events(mut self, n: usize, nonzero: bool) -> Option<(usize, bool)> {
         // The fences: an edge down either side of the box, a step away from it. The one on the left
         // counts as a right side: what comes after it is outside
         let (left, right) = (n as u32, n as u32 + 1);
@@ -886,9 +756,6 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
 
         let mut k = 0;
         while k < n {
-            if !FIXED && self.s.full {
-                return false;
-            }
             let Event { vertex: v, prev: p, kind } = *at!(self.events, k);
             if v & SAME != 0 {
                 // several vertices at one point: all of them at once
@@ -898,33 +765,32 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                     end += 1;
                 }
                 end += 1;
-                let (state, done) = self.again().point(k, end, left, nonzero);
-                self.s = state;
-                if !done {
-                    return false;
+                if end == k + 2 {
+                    if let Some(done) = self.touch(self.events[k], self.events[k + 1]) {
+                        if !done { return None; }
+                        k = end;
+                        continue;
+                    }
                 }
+                self = self.point(k, end, left, nonzero)?;
                 k = end;
                 continue;
             }
             k += 1;
             // edge p comes to v and edge v leaves it, going around the contour
 
-            // (The two less usual kinds are asked for first, each on its own. Which kind a vertex is can't
-            // be guessed by the processor, so the fewest wrong guesses come from guessing "no" to both;
-            // asking for the usual kind first is a question it gets wrong nearly half the time, with
-            // another one after it.)
+            // Test the two less common extrema separately. Ordinary vertices
+            // fall through without a single hard-to-predict branch.
             match kind {
                 0 => {
                     // both edges start, between edges l and e: a region opens, or one splits in two. v has
                     // to be off every other edge
-                    let Some((l, e)) = self.locate(v, left) else {
-                        return false;
-                    };
+                    let (l, e) = self.locate(v, left)?;
                     let q = at!(self.spans, v).lo; // the vertex after v in its contour: edge v starts here
                     let (pp, pv, pq) = (self.p(p), self.p(v), self.p(q));
                     let turn = (pp[0] - pv[0]) * (pq[1] - pv[1]) - (pp[1] - pv[1]) * (pq[0] - pv[0]);
                     if !(turn > 0.0 || turn < 0.0) {
-                        return false;
+                        return None;
                     }
                     let (el, er) = if turn < 0.0 { (p, v) } else { (v, p) };
                     let Edge { right_side, region: a, .. } = *at!(self.edges, l);
@@ -933,18 +799,9 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                     // at l, so its winding is just the direction of l. A split must
                     // cancel that winding, or the new gap would still be filled
                     if nonzero && inside && self.down(l) == self.down(el) {
-                        return false;
+                        return None;
                     }
-                    {
-                        let edge = at_mut!(self.edges, el);
-                        (edge.left, edge.right) = (l, er);
-                        edge.active = true;
-                        let edge = at_mut!(self.edges, er);
-                        (edge.left, edge.right) = (el, e);
-                        edge.active = true;
-                    }
-                    at_mut!(self.edges, l).right = el;
-                    at_mut!(self.edges, e).left = er;
+                    self.insert_pair(l, el, er, e);
                     if !FIXED {
                         self.hint(v, el);
                     }
@@ -962,7 +819,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                     // other among the active ones, and not come in along each other
                     let p_left = at!(self.edges, p).right == v;
                     if !(p_left | (at!(self.edges, v).right == p)) {
-                        return false;
+                        return None;
                     }
                     // el and er, the left and the right one of the two, between edges l and r
                     let (el, er) = if p_left { (p, v) } else { (v, p) };
@@ -970,13 +827,13 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                     let (pa, pc, pd) = (self.p(v), self.p(at!(self.spans, p).up), self.p(at!(self.spans, v).up));
                     let along = (pa[0] - pc[0]) * (pa[1] - pd[1]) - (pa[1] - pc[1]) * (pa[0] - pd[0]);
                     if !(self.between(v, l, r) & (along != 0.0)) {
-                        return false;
+                        return None;
                     }
                     // (if the left one is a right side, what is between the two is outside)
                     let Edge { region: a, right_side: outside, .. } = *at!(self.edges, el);
                     if !outside {
                         if !self.close(a, v) {
-                            return false; // corners left over
+                            return None; // corners left over
                         }
                     } else {
                         let b = at!(self.edges, er).region;
@@ -986,10 +843,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                     at_mut!(self.edges, l).right = r;
                     at_mut!(self.edges, r).left = l;
                     if !FIXED {
-                        for e in [el, er] {
-                            let edge = at_mut!(self.edges, e);
-                            (edge.active, edge.left) = (false, l);
-                        }
+                        self.retire_pair(el, er, l);
                         self.hint(v, l);
                     }
                 }
@@ -1006,13 +860,31 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
                         self.hint(v, down);
                     }
                     if !self.between(v, l, r) {
-                        return false;
+                        return None;
                     }
                     self.push(region, right_side, v);
                 }
             }
         }
-        self.edges[n].right == right && !self.s.full
+        (self.edges[n].right == right).then_some((self.s.triangles, self.s.shared))
+    }
+
+    #[inline(always)]
+    fn insert_pair(&mut self, l: u32, a: u32, b: u32, r: u32) {
+        for (prev, e, next) in [(l, a, b), (a, b, r)] {
+            let edge = at_mut!(self.edges, e);
+            (edge.left, edge.right, edge.active) = (prev, next, true);
+        }
+        at_mut!(self.edges, l).right = a;
+        at_mut!(self.edges, r).left = b;
+    }
+
+    #[inline(always)]
+    fn retire_pair(&mut self, a: u32, b: u32, l: u32) {
+        for e in [a, b] {
+            let edge = at_mut!(self.edges, e);
+            (edge.active, edge.left) = (false, l);
+        }
     }
 
     // If one filled interval ends where another begins, their edge pairs
@@ -1055,183 +927,130 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
             return Some(false);
         }
         self.open(a, b, next);
-        self.edges[l as usize].right = a;
-        self.edges[r as usize].left = b;
-        self.edges[a as usize].left = l;
-        self.edges[a as usize].right = b;
-        self.edges[b as usize].left = a;
-        self.edges[b as usize].right = r;
+        self.insert_pair(l, a, b, r);
         if !FIXED {
-            for e in [el, er] {
-                let edge = &mut self.edges[e as usize];
-                (edge.active, edge.left) = (false, l);
-            }
-            self.edges[a as usize].active = true;
-            self.edges[b as usize].active = true;
+            self.retire_pair(el, er, l);
             self.hint(v, b);
         }
         Some(true)
     }
 
-    /// Keep multi-vertex events out of the ordinary vertex loop
+    /// Only shared points that cannot be resolved by `touch` reach this handler.
     #[inline(never)]
-    fn point(mut self, from: usize, to: usize, left: u32, nonzero: bool) -> (State, bool) {
-        if to == from + 2 {
-            if let Some(done) = self.touch(self.events[from], self.events[from + 1]) {
-                return (self.s, done);
-            }
-        }
+    fn point(mut self, from: usize, to: usize, left: u32, nonzero: bool) -> Option<Self> {
         // Other shared events need the crossing sweep to unify CDT indices
         if self.adjacency.links().is_some() {
-            return (self.s, false);
+            return None;
         }
-        // room for the edges that end and that start there
-        let (mut ends, mut starts) = (std::mem::take(self.ends), std::mem::take(self.starts));
-        let done = self.point_with(from, to, left, &mut ends, &mut starts, nonzero);
-        (*self.ends, *self.starts) = (ends, starts);
-        (self.s, done)
-    }
-
-    #[inline(always)]
-    fn point_with(&mut self, from: usize, to: usize, left: u32, ends: &mut Vec<u32>, starts: &mut Vec<u32>, nonzero: bool) -> bool {
         let v0 = self.events[from].vertex & !SAME;
         let here = self.p(v0);
-        ends.clear();
-        starts.clear();
-        for k in from..to {
-            let v = self.events[k].vertex & !SAME;
-            for e in [self.events[k].prev, v] {
-                let edge = self.spans[e as usize];
-                let other = edge.up ^ edge.lo ^ v;
-                if edge.lo == v {
-                    ends.push(e);
-                } else {
-                    starts.push(e);
+        // Incoming edges already form an ordered run in the active list.
+        // Keep one anchor and the expected count. Only departures need sorting.
+        let (mut first, mut count) = (0, 0);
+        self.starts.clear();
+        for event in &self.events[from..to] {
+            let v = event.vertex & !SAME;
+            for e in [event.prev, v] {
+                let span = self.spans[e as usize];
+                if self.p(span.up ^ span.lo ^ v) == here {
+                    return None;
                 }
-                if self.p(other) == here {
-                    return false; // an edge with both ends here
+                if span.lo == v {
+                    first = e;
+                    count += 1;
+                    continue;
                 }
+                let mut j = self.starts.len();
+                while j > 0 {
+                    let side = self.side(self.starts[j - 1], span.lo);
+                    if side < 0.0 {
+                        break;
+                    }
+                    if !(side > 0.0) {
+                        return None;
+                    }
+                    j -= 1;
+                }
+                self.starts.insert(j, e);
             }
         }
 
-        // The edges that end have to be next to each other among the active ones: from any one of them,
-        // to the leftmost, and from there to the right as far as they go. The point is between the two
-        // edges l and r on either side of them, and each comes in to the left of the next. If none end,
-        // l and r are found as for a single vertex
         let (l, r);
-        let count = ends.len();
-        if count > 0 {
-            // The active edges ending here are exactly those with this lower endpoint
-            let ends_here = |e: u32| e < left && self.p(self.spans[e as usize].lo) == here;
-            let mut first = ends[0];
-            loop {
-                let before = self.edges[first as usize].left;
-                if !ends_here(before) {
-                    break;
-                }
-                first = before;
+        let mut last = first;
+        if count == 0 {
+            (l, r) = self.locate(v0, left)?;
+        } else {
+            let (pts, spans) = (self.pts, self.spans);
+            let ends_here = |e: u32| e < left && pts[spans[e as usize].lo as usize] == here;
+            while ends_here(self.edges[first as usize].left) {
+                first = self.edges[first as usize].left;
             }
             l = self.edges[first as usize].left;
-            ends.clear();
             let mut e = first;
-            while ends_here(e) {
-                ends.push(e);
-                e = self.edges[e as usize].right;
+            let mut previous_side = self.edges[l as usize].right_side;
+            for i in 0..count {
+                if !ends_here(e) || self.edges[e as usize].right_side == previous_side {
+                    return None;
+                }
+                previous_side = !previous_side;
+                if i > 0 {
+                    if !(self.side(last, self.spans[e as usize].up) < 0.0) {
+                        return None;
+                    }
+                    let prev = self.edges[last as usize];
+                    if !prev.right_side && !self.close(prev.region, self.spans[last as usize].lo) {
+                        return None;
+                    }
+                }
+                let edge = &mut self.edges[e as usize];
+                if !FIXED {
+                    (edge.active, edge.left) = (false, l);
+                }
+                last = e;
+                e = edge.right;
             }
             r = e;
-            if ends.len() != count || !self.between(v0, l, r) {
-                return false;
+            if ends_here(r) || !self.between(v0, l, r) {
+                return None;
             }
-            for pair in ends.windows(2) {
-                if !(self.side(pair[0], self.spans[pair[1] as usize].up) < 0.0) {
-                    return false;
-                }
-            }
-        } else {
-            let Some(found) = self.locate(v0, left) else {
-                return false;
-            };
-            (l, r) = found;
-        }
-        if !FIXED {
-            for &e in ends.iter() {
-                let edge = &mut self.edges[e as usize];
-                (edge.active, edge.left) = (false, l);
-            }
-        }
-        // The edges that start, in order from left to right as they leave (few: by insertion)
-        for i in 1..starts.len() {
-            let s = starts[i];
-            let q = self.spans[s as usize].lo;
-            let mut j = i;
-            while j > 0 {
-                let side = self.side(starts[j - 1], q);
-                if side < 0.0 {
-                    break;
-                }
-                if !(side > 0.0) {
-                    return false; // two that leave the same way
-                }
-                starts[j] = starts[j - 1];
-                j -= 1;
-            }
-            starts[j] = s;
         }
 
-        // The gaps on the way from l to r were by turns inside and outside, and are again, starting with
-        // what the gap to the right of l is
-        let Edge { right_side, region: region_left, .. } = self.edges[l as usize];
+        // The exterior gaps either meet, split, or continue past the point.
+        let Edge { right_side, region: a, .. } = self.edges[l as usize];
         let inside_left = !right_side;
-        let (m, t) = (ends.len(), starts.len());
-        if m > 0 {
-            for i in 0..m {
-                if self.edges[ends[i] as usize].right_side != (inside_left ^ (i & 1 == 1)) {
-                    return false;
-                }
-            }
-            // every region between two edges that end closes
-            for i in 0..m - 1 {
-                let Edge { right_side, region, .. } = self.edges[ends[i] as usize];
-                let lo = self.spans[ends[i] as usize].lo;
-                if !right_side && !self.close(region, lo) {
-                    return false;
-                }
-            }
-            // the regions to the left and to the right of them go on with an edge that starts as their
-            // side here, or with none starting, become one
-            let (a, b) = (self.edges[ends[0] as usize].region, self.edges[ends[m - 1] as usize].region);
-            let inside_right = !self.edges[ends[m - 1] as usize].right_side;
-            if t == 0 {
-                if inside_left {
-                    self.merge(a, b, self.spans[ends[0] as usize].lo, self.spans[ends[m - 1] as usize].lo);
-                    self.edges[r as usize].region = a;
-                }
+        let t = self.starts.len();
+        let b = self.edges[r as usize].region;
+        if t == 0 && inside_left {
+            self.merge(a, b, self.spans[first as usize].lo, self.spans[last as usize].lo);
+            self.edges[r as usize].region = a;
+        } else if t > 0 {
+            let (u, v) = (self.starts[0], self.starts[t - 1]);
+            let (x, y) = (self.spans[u as usize].up, self.spans[v as usize].up);
+            if count == 0 && inside_left {
+                self.edges[r as usize].region = self.split(a, x, y);
             } else {
                 if inside_left {
-                    self.push(a, true, self.spans[starts[0] as usize].up);
-                    self.set_side(starts[0], a, true);
+                    self.push(a, true, x);
                 }
-                if inside_right {
-                    self.push(b, false, self.spans[starts[t - 1] as usize].up);
-                    self.set_side(starts[t - 1], b, false);
+                if self.edges[r as usize].right_side {
+                    self.push(b, false, y);
                 }
             }
-        } else if inside_left {
-            // edges start inside a region, which splits in two: its left part ends at the first of them,
-            // and the last of them is the left side of the new one
-            let b = self.split(region_left, self.spans[starts[0] as usize].up, self.spans[starts[t - 1] as usize].up);
-            self.set_side(starts[0], region_left, true);
-            self.set_side(starts[t - 1], b, false);
-            self.edges[r as usize].region = b;
+            if inside_left {
+                self.set_side(u, a, true);
+            }
+            if self.edges[r as usize].right_side {
+                self.set_side(v, self.edges[r as usize].region, false);
+            }
         }
         // Only the gaps between outgoing edges are new. When the gap before
         // s is filled, the next one must be empty, so the directions cancel
         let mut before = l;
         for j in 0..t {
-            let s = starts[j];
+            let s = self.starts[j];
             let inside_before = inside_left ^ (j & 1 == 1);
             if j + 1 < t && nonzero && inside_before && self.down(before) == self.down(s) {
-                return false;
+                return None;
             }
             {
                 let edge = &mut self.edges[s as usize];
@@ -1240,7 +1059,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
             self.edges[before as usize].right = s;
             before = s;
             if j + 1 < t && !inside_before {
-                self.open(s, starts[j + 1], self.spans[s as usize].up);
+                self.open(s, self.starts[j + 1], self.spans[s as usize].up);
             }
         }
         self.edges[before as usize].right = r;
@@ -1248,7 +1067,7 @@ impl<const FIXED: bool, A: Adjacency> Work<'_, FIXED, A> {
         if !FIXED {
             self.hint(v0, before);
         }
-        true
+        Some(self)
     }
 }
 

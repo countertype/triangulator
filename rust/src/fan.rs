@@ -12,46 +12,6 @@ pub(crate) fn cross(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
     ax * by - ay * bx
 }
 
-/// Turn counts and signed area accumulated in contour order
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Turns {
-    left: u32,
-    right: u32,
-    straight: u32,
-    last_left: usize,
-    last_right: usize,
-    area: f64,
-}
-
-impl Turns {
-    /// Take in the corner a, b, c, where b is vertex `k` of the contour
-    #[inline(always)]
-    pub(crate) fn corner(&mut self, k: usize, (ax, ay): (f64, f64), (bx, by): (f64, f64), (cx, cy): (f64, f64)) {
-        let turn = cross(bx - ax, by - ay, cx - bx, cy - by);
-        let (is_left, is_right) = (turn > 0.0, turn < 0.0);
-        self.left += is_left as u32;
-        self.right += is_right as u32;
-        self.straight += !(is_left | is_right) as u32;
-        self.last_left = if is_left { k } else { self.last_left };
-        self.last_right = if is_right { k } else { self.last_right };
-        self.area += bx * cy - cx * by;
-    }
-
-    /// Return the candidate center, reflex count and twice the signed area
-    #[inline(always)]
-    pub(crate) fn apex(&self) -> Option<(usize, u32, f64)> {
-        if self.straight != 0 || self.area == 0.0 || !self.area.is_finite() {
-            return None;
-        }
-        let (against, v) = if self.area > 0.0 { (self.right, self.last_right) } else { (self.left, self.last_left) };
-        match against {
-            0 => Some((0, 0, self.area)),
-            1 => Some((v, 1, self.area)),
-            _ => None,
-        }
-    }
-}
-
 /// Append a triangulation of one ring with at least three vertices. A failed test leaves `out` intact
 #[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>) -> bool {
@@ -95,36 +55,65 @@ pub(crate) fn fan(data: &[f64], dim: usize, out: &mut Vec<u32>) -> bool {
         return true;
     }
 
-    let mut turns = Turns::default();
+    single::<true>(data, dim, n, out)
+}
+
+// A single fan allows at most one turn against the winding. On long
+// rings, stop as soon as both signs have occurred more than once.
+#[inline(never)]
+pub(crate) fn single<const EARLY: bool>(data: &[f64], dim: usize, n: usize, out: &mut Vec<u32>) -> bool {
+    let at = |i: usize| (data[i * dim], data[i * dim + 1]);
     let (mut a, mut b) = (at(n - 2), at(n - 1));
-    let mut k = n - 1;
-    for point in data.chunks_exact(dim) {
+    let (mut left, mut right, mut area) = (0, 0, 0.);
+    let (mut last_left, mut last_right) = (0, 0);
+    for (i, point) in data.chunks_exact(dim).enumerate() {
         let c = (point[0], point[1]);
-        turns.corner(k, a, b, c);
-        if turns.straight != 0 || (turns.left > 1 && turns.right > 1) {
-            return false;
+        let turn = cross(b.0 - a.0, b.1 - a.1, c.0 - b.0, c.1 - b.1);
+        let k = if i == 0 { n - 1 } else { i - 1 };
+        if EARLY {
+            if !(turn > 0. || turn < 0.) {
+                return false;
+            }
+            if turn > 0. {
+                left += 1;
+                last_left = k;
+            } else {
+                right += 1;
+                last_right = k;
+            }
+            if left > 1 && right > 1 {
+                return false;
+            }
+        } else {
+            // Short rings count both signs in one pass. A zero or NaN
+            // contributes to neither count, so the final sum must equal n.
+            left += (turn > 0.) as u32;
+            right += (turn < 0.) as u32;
+            if turn > 0. { last_left = k; }
+            if turn < 0. { last_right = k; }
         }
+        area += b.0 * c.1 - c.0 * b.1;
         (a, b) = (b, c);
-        k = if k + 1 < n { k + 1 } else { 0 };
     }
-    match turns.apex() {
-        Some((v, against, area)) => finish(&at, n, v, against, area, out),
-        None => false,
+    if !EARLY && (left + right) as usize != n {
+        return false;
     }
+    let (count, apex) = if area > 0. { (right, last_right) } else { (left, last_left) };
+    count <= 1 && area != 0. && area.is_finite() && finish(&at, n, apex, count, area, out)
 }
 
 /// Check the fan from vertex `v` of the contour of `n` vertices that `at` gives, and if it is right add its
 /// triangles to `out`: the fan itself if `against` is 1, or ears cut off all around if it is 0 and the
 /// contour is convex
 #[inline(always)]
-pub(crate) fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, against: u32, area: f64, out: &mut Vec<u32>) -> bool {
+fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, against: u32, area: f64, out: &mut Vec<u32>) -> bool {
     // around the contour from the vertex after v to the one before it
     let (vx, vy) = at(v);
-    let mut i = if v + 1 < n { v + 1 } else { 0 };
+    let i = if v + 1 < n { v + 1 } else { 0 };
     let (fx, fy) = (at(i).0 - vx, at(i).1 - vy); // to the first of them
     let (mut px, mut py, mut past_half) = (fx, fy, false);
-    for _ in 2..n {
-        i = if i + 1 < n { i + 1 } else { 0 };
+    for j in 2..n {
+        let i = if v + j < n { v + j } else { v + j - n };
         let (qx, qy) = (at(i).0 - vx, at(i).1 - vy);
         // each triangle the contour's way...
         if !(cross(px, py, qx, qy) * area > 0.0) {

@@ -471,3 +471,28 @@ fn crossing_after_filtering_ranks() {
         }
     }
 }
+
+#[path = "fixtures/split_chain.rs"]
+mod split_chain;
+
+#[test]
+fn repeated_chain_splits_in_both_directions() {
+    let mut tr = Triangulator::new();
+    let mut mesh = Mesh::default();
+    for count in [25, 26, 400, 24] {
+        for sign in [1., -1.] {
+            let (data, holes) = split_chain::split_chain(count, sign);
+            let p = Polygon { hole_indices: &holes, ..Polygon::new(&data) };
+            let n = count as f64;
+            let expected = 736. * n * n - 4. * n;
+            assert!(tr.planar_only(&data, &holes, 2, p.rule, &mut mesh.triangles));
+            assert_eq!(area(p, &mesh), expected);
+            assert!(tr.crossing_only(&data, &holes, 2, p.rule, &mut mesh.triangles, &mut mesh.added));
+            assert!(mesh.added.is_empty());
+            assert_eq!(area(p, &mesh), expected);
+            assert!(tr.cdt_into(p, &mut mesh));
+            check(p, &mesh);
+            assert_eq!(area(p, &mesh), expected);
+        }
+    }
+}

@@ -1,6 +1,6 @@
 {
   "name": "triangulator",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Triangulate polygons with holes that may touch, overlap or cross themselves, by a sweep",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "triangulator-ts",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Triangulate polygon contours with holes, overlaps and self-intersections in TypeScript",
   "license": "MIT",
   "type": "module",
