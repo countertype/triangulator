@@ -15,7 +15,10 @@ import {default as fast, adaptive} from '../src/index.js';
 
 // Rebuild in dist so a stale tracked copy fails the test without changing it
 await import('../scripts/build-single.mjs');
-for (const [file, name] of [['triangulator.js', 'triangulate'], ['triangulator-cdt.js', 'cdt']]) {
+for (const [file, name] of [
+    ['triangulator.js', 'triangulate'], ['triangulator.min.js', 'triangulate'],
+    ['triangulator-cdt.js', 'cdt'], ['triangulator-cdt.min.js', 'cdt']
+]) {
     const tracked = new URL('../../standalone/' + file, import.meta.url);
     const built = new URL('../dist/' + file, import.meta.url);
     const read = url => readFileSync(url, 'utf8').replaceAll('\r\n', '\n');

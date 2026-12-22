@@ -4,6 +4,26 @@ The [sweep timings](#sweep-order) and [WebAssembly measurements](#webassembly-co
 
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
+## JavaScript throughput on map polygons
+
+On the full fixture of 119,680 vector-tile polygons, triangulator 0.0.10 processed **4.09× as many polygons per second** as Earcut 3.2.5. This corresponds to 75.5% less elapsed time. The ratio depends on polygon geometry and the runtime.
+
+| Input | Polygons | Earcut (ms) | triangulator JS (ms) | Minified standalone (ms) | JS throughput vs Earcut |
+|---|---:|---:|---:|---:|---:|
+| Convex | 1,000 | 0.1238 | 0.0502 | 0.0521 | 2.47× |
+| Other single rings | 1,000 | 0.8441 | 0.5345 | 0.5434 | 1.58× |
+| With holes | 1,000 | 5.4330 | 1.6313 | 1.7050 | 3.33× |
+| Large | 1,000 | 32.1536 | 10.5988 | 10.4241 | 3.03× |
+| Full fixture | 119,680 | 449.1903 | 109.9006 | 107.3310 | 4.09× |
+
+The [benchmark](bench-throughput.mjs) uses Node 22.22.1 (V8 12.4) on an Apple M2 Max. Both triangulator modules use even-odd fill. The first four groups use the [matched samples](peers/README.md) before library-specific exclusions. The first three have 5–80 vertices and the large group has 81–512. The full fixture runs separately in fixture order, including triangles, quadrilaterals and repeated coordinates.
+
+Each method gets the same decoded coordinates and contour offsets. Index and area checks happen before timing. Each process rotates method order over four warmups and nine timed passes. A pass repeats the five groups 64, 16, 4, 1 and 1 times respectively and divides by the repeat count. The table reports the median of three process medians. The ratio divides Earcut time by the time for the JS package.
+
+```sh
+for start in 0 1 2; do node benchmarks/bench-throughput.mjs "$start"; done
+```
+
 ## WebAssembly comparison
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root

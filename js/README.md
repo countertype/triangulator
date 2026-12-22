@@ -17,6 +17,8 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 
 For a standalone ES module, copy the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) and either [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
 
+The [standalone directory](https://github.com/countertype/triangulator/tree/main/standalone) also offers `triangulator.min.js` and `triangulator-cdt.min.js`. Both are self-contained ES modules. If your application uses a bundler, keep importing from `triangulator` or `triangulator/cdt`.
+
 ## API
 
 TypeScript declarations are included for `triangulator`, `triangulator/cdt` and `triangulator/batch`
@@ -103,6 +105,8 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 On an Apple M2 Max with Node 22.22.1, triangulator 0.0.10 triangulated 119,680 integer map polygons in 115.94 ms. This is the median of 17 passes after four warmups, using nonzero fill and a fresh output for each polygon.
 
+With even-odd fill on the same fixture, the [JavaScript throughput benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-throughput-on-map-polygons) measured 109.9 ms for triangulator and 449.2 ms for Earcut 3.2.5.
+
 See the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order) for the commands and fractional inputs. The [library comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) report earlier releases on matched samples, including CDT.
 
 ## Development
@@ -111,7 +115,7 @@ Run these commands from the monorepo root. Importing the JavaScript package requ
 
 ```sh
 npm ci
-npm test -w js                       # check both standalone modules and fill rules
+npm test -w js                       # check readable and minified modules and both fill rules
 npm run build -w js                  # build standalone modules and type declarations
 npm run bench                        # one JavaScript sample run
 node benchmarks/bench-small.mjs      # single rings by vertex count
@@ -119,7 +123,7 @@ npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers
 ```
 
-The build generates `js/src/precise.js` from `ts/src/precise.ts`, refreshes the JS modules in `standalone/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly.
+The build generates `js/src/precise.js` from `ts/src/precise.ts`, refreshes the JS modules in `standalone/` and writes local copies to `js/dist/`. Rolldown runs only at build time. The npm entry points still use `src/` directly.
 
 Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes

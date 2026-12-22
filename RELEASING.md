@@ -5,7 +5,7 @@ Use the repository root. The npm workspaces and the Rust crate have independent 
 ## Prepare a release
 
 1. Update the affected package versions in `js/package.json`, `ts/package.json`, `wasm/package.json` and `rust/Cargo.toml`. Refresh the workspace entries in `package-lock.json` and write the release notes in [CHANGELOG.md](CHANGELOG.md).
-2. Install Node 22 or newer and stable Rust. Run `rustup target add wasm32-unknown-unknown`, `npm ci`, `npm run build` and `npm run build:wasm`. Review changes to `js/src/precise.js` and the three files in `standalone/` with their sources.
+2. Install Node 22.12 or newer and stable Rust. Run `rustup target add wasm32-unknown-unknown`, `npm ci`, `npm run build` and `npm run build:wasm`. Review changes to `js/src/precise.js` and the generated modules in `standalone/` with their sources.
 3. Run `npm run test:all` and the [sweep benchmarks](benchmarks/README.md#sweep-order). Commit the generated files with the release and merge the reviewed branch.
 
 ## Publish all four packages

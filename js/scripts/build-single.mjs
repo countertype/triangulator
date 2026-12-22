@@ -1,5 +1,8 @@
 // Build self-contained ES modules from the same sources as the JS package
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {gzipSync} from 'node:zlib';
+import {build as bundle} from 'rolldown';
 import ts from 'typescript';
 
 const here = new URL('../', import.meta.url);
@@ -97,7 +100,7 @@ ${body.replace(/^(?=.)/gm, '    ')}
 })();`;
 }
 
-function build(file, entry, name, title, sections, note = '') {
+async function build(file, entry, name, title, sections, note = '') {
     const source = read('src/' + entry + '.js').replace(/^import .*\n/gm, '');
     const declaration = source.indexOf('export function ' + name + '(');
     const start = source.lastIndexOf('/**', declaration);
@@ -120,11 +123,28 @@ function build(file, entry, name, title, sections, note = '') {
         ...(helpers ? [comments(note) + '\n' + helpers] : []),
         source.slice(start, stop + end.length)
     ].join('\n\n') + '\n';
+    write(file, output);
+
+    // Minify each standalone module separately so neither needs a shared chunk.
+    const {output: [chunk]} = await bundle({
+        input: fileURLToPath(new URL('dist/' + file, here)),
+        platform: 'neutral',
+        write: false,
+        output: {
+            format: 'esm',
+            minify: true,
+            banner: `/*! triangulator ${version} · MIT license (see LICENSE). ${copyright} */`
+        }
+    });
+    write(file.replace(/\.js$/, '.min.js'), chunk.code);
+}
+
+function write(file, output) {
     for (const dir of process.argv.includes('--update') ? ['dist/', '../standalone/'] : ['dist/']) {
         fs.mkdirSync(new URL(dir, here), {recursive: true});
         fs.writeFileSync(new URL(dir + file, here), output);
     }
-    console.log(`${file}: ${output.split('\n').length - 1} lines, ${Buffer.byteLength(output)} bytes`);
+    console.log(`${file}: ${Buffer.byteLength(output)} bytes, ${gzipSync(output).length} gzipped`);
 }
 
 // Only the CDT bundle supplies adjacency. Remove its hooks from the
@@ -140,9 +160,9 @@ function withoutAdjacency(source) {
     return plain;
 }
 
-build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, withoutAdjacency(planar), precise, crossing]);
+await build('triangulator.js', 'index', 'triangulate', 'Polygon triangulation', [fan, withoutAdjacency(planar), precise, crossing]);
 
-build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [planar, precise, crossing],
+await build('triangulator-cdt.js', 'cdt', 'cdt', 'Constrained Delaunay triangulation', [planar, precise, crossing],
     `The edges bounding the fill are fixed. Each interior edge links two
 triangles. Flipping their diagonal changes the opposite vertices of
 only the four surrounding edges, so only those need another check.

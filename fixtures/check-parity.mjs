@@ -7,6 +7,8 @@ import {trianglesArea} from './areas.mjs';
 import {polygonArea} from '../benchmarks/sample.mjs';
 import jsCdt from 'triangulator/cdt';
 import tsCdt from 'triangulator-ts/cdt';
+import minified from '../standalone/triangulator.min.js';
+import minifiedCdt from '../standalone/triangulator-cdt.min.js';
 import standalone from '../standalone/triangulator.js';
 import standaloneCdt from '../standalone/triangulator-cdt.js';
 import js from '../js/src/index.js';
@@ -21,6 +23,7 @@ for (const rule of ['nonzero', 'evenodd']) {
         for (const {id, vertices, holes, dimensions} of inputs) {
             const expected = js(vertices, holes, dimensions, rule);
             const actual = ts(vertices, holes, dimensions, rule);
+            assert.deepEqual(minified(vertices, holes, dimensions, rule), expected, `${rule} minified ${name} ${id ?? count}`);
             assert.deepEqual(actual, expected, `${rule} ${name} ${id ?? count}`);
             assert.equal(actual?.vertices === vertices, expected?.vertices === vertices);
             if (name === 'tiles') checkTileEdges(vertices, holes, actual.triangles, rule + ' tile ' + count);
@@ -29,6 +32,7 @@ for (const rule of ['nonzero', 'evenodd']) {
             const mesh = jsCdt(data, holes, 2, rule);
             assert.deepEqual(tsCdt(data, holes, 2, rule), mesh, label);
             assert.deepEqual(standaloneCdt(data, holes, 2, rule), mesh, label);
+            assert.deepEqual(minifiedCdt(data, holes, 2, rule), mesh, label);
             if (expected) {
                 assert.ok(mesh, label);
                 const area = name === 'tiles' ? polygonArea({vertices: data, holes}) :
@@ -109,4 +113,4 @@ for (const count of [2, 28, 32, 33, 256, 4]) {
     }
 }
 
-for (const run of [js, ts, standalone, jsCdt, tsCdt, standaloneCdt]) checkEvents(run);
+for (const run of [js, ts, standalone, minified, jsCdt, tsCdt, standaloneCdt, minifiedCdt]) checkEvents(run);

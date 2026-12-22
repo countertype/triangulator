@@ -48,7 +48,7 @@ The [sweep benchmarks](benchmarks/README.md#sweep-order) measure integer and fra
 
 ## Development
 
-Use Node.js 22 or newer, npm and a recent stable Rust toolchain. Run from the repository root
+Use Node.js 22.12 or newer, npm and a recent stable Rust toolchain. Run from the repository root
 
 ```sh
 npm ci
@@ -61,7 +61,7 @@ npm run test:wasm   # build WASM, verify the geometry and test the npm tarball
 npm run test:all    # all suites
 ```
 
-JavaScript can be imported directly from `js/src/index.js`. Edit the exact crossing scheduler in `ts/src/precise.ts`. The JS build generates `js/src/precise.js` and both standalone JS modules. The generated files in `js/dist/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
+JavaScript can be imported directly from `js/src/index.js`. Edit the exact crossing scheduler in `ts/src/precise.ts`. The JS build generates `js/src/precise.js` and the readable and minified standalone JS modules. The JS package also ships the minified files in `dist/` for direct browser imports. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
 [Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours across implementations. See [benchmarks](benchmarks/README.md) for the measurements and commands
 
