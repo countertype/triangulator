@@ -101,7 +101,7 @@ The first batch starts the workers. The default is the available parallelism cap
 
 ## Speed
 
-JavaScript 0.0.10 triangulated 119,680 map polygons in 109.9 ms with even-odd fill. Earcut 3.2.5 took 449.2 ms on the same inputs (Node 22.22.1, Apple M2 Max).
+JavaScript 0.0.11 triangulated 119,680 map polygons in 109.94 ms with even-odd fill. Earcut 3.2.5 took 449.54 ms on the same inputs (Node 22.22.1, Apple M2 Max).
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-and-typescript)
 

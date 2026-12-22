@@ -1,6 +1,6 @@
 # Native Rust benchmarks
 
-[Benchmarks by language](README.md) | [Matched samples](peers/README.md#native-rust) | [Reproduce the runs](#reproducing)
+[Benchmarks by language](README.md) | [Matched samples](README.md#rust) | [Reproduce the runs](#reproducing)
 
 ## Standard triangulation
 

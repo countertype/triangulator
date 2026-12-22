@@ -58,12 +58,12 @@ Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max.
 
 | Implementation | Version | Nonzero | Even-odd |
 |---|---|---:|---:|
-| [JavaScript](benchmarks/README.md#javascript-and-typescript) | 0.0.10 | 115.94 ms | 109.90 ms |
-| [TypeScript](benchmarks/README.md#sweep-order) | 0.0.9 | 113.68 ms | — |
+| [JavaScript](benchmarks/README.md#javascript-and-typescript) | 0.0.11 | 114.69 ms | 109.94 ms |
+| [TypeScript](benchmarks/README.md#sweep-order) | 0.0.10 | 114.64 ms | — |
 | [Rust](benchmarks/README.md#rust) | 0.0.9 | 47.265 ms | — |
-| [WebAssembly](benchmarks/README.md#webassembly) | 0.0.7 | — | 82.964 ms |
+| [WebAssembly](benchmarks/README.md#webassembly) | 0.0.7 | — | 81.893 ms |
 
-A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmark methods](benchmarks/README.md) | [Other libraries](benchmarks/peers/README.md)
+A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmarks and library comparisons](benchmarks/README.md)
 
 ## Development
 

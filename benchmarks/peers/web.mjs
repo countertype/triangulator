@@ -1,8 +1,5 @@
 import {readFileSync} from 'node:fs';
 import {incircle} from 'robust-predicates';
-import Constrainautor from '@kninnug/constrainautor';
-import * as tf from '@polydera/trueform';
-import Triangle from 'triangle-wasm';
 import Delaunator from 'delaunator';
 import earstrip, {ready} from 'earstrip';
 import {poly2triIndices, cdtIndices} from '../polygon-adapters.mjs';
@@ -18,14 +15,22 @@ import ts from '../../ts/dist/index.js';
 import wasm from '../../wasm/dist/triangulator.js';
 import {createTriangulator} from '../../wasm/index.js';
 
-// The Triangle loader predates Node's fetch and needs its filesystem path
 await ready;
-const fetch = globalThis.fetch;
-try {
-    globalThis.fetch = undefined;
-    await Triangle.init();
-} finally {
-    globalThis.fetch = fetch;
+const standardOnly = process.argv.includes('--standard');
+let Constrainautor, tf, Triangle;
+if (!standardOnly) {
+    Constrainautor = (await import('@kninnug/constrainautor')).default;
+    tf = await import('@polydera/trueform');
+    Triangle = (await import('triangle-wasm')).default;
+
+    // The Triangle loader predates Node's fetch and needs its filesystem path
+    const fetch = globalThis.fetch;
+    try {
+        globalThis.fetch = undefined;
+        await Triangle.init();
+    } finally {
+        globalThis.fetch = fetch;
+    }
 }
 
 function cdtBuild() {
@@ -135,7 +140,7 @@ const plain = {
 };
 const groupsByRuntime = [
     ['JavaScript', false, plain],
-    ['JavaScript', true, {
+    ['JavaScript', true, !standardOnly && {
         JS: from(jsCdt), TS: from(tsCdt), earcut: refined(plain.earcut),
         constrained, poly2tri: poly2triIndices, cdt2d: cdtIndices
     }],
@@ -143,7 +148,7 @@ const groupsByRuntime = [
         WASM: from(wasm),
         earstrip: d => earstrip(d.vertices, d.holes)
     }],
-    ['WebAssembly', true, {
+    ['WebAssembly', true, !standardOnly && {
         WASM: from(cdtBuild()), trueform, triangle
     }]
 ];
@@ -188,6 +193,7 @@ const groups = groupTiles(readTilesFixture());
 let sink = 0;
 console.log(process.version, process.versions.v8);
 for (const [runtime, cdt, methods] of groupsByRuntime) {
+    if (!methods) continue;
     console.log(runtime, cdt ? 'CDT' : 'standard');
     for (const [name, group] of Object.entries(groups)) {
         const rows = Object.entries(methods);
