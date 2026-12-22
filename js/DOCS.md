@@ -216,4 +216,4 @@ Synchronous calls share scratch space. Let each finish before starting another. 
 
 Edit [exact replay](../ts/src/precise.ts) in TypeScript. Run `npm run build -w js` to regenerate the JavaScript, then `npm test` to compare both implementations.
 
-[Benchmarks](../benchmarks/README.md) · [Sources](../README.md#sources)
+[Benchmarks](../benchmarks/README.md) | [Sources](../README.md#sources)

@@ -1,4 +1,4 @@
-// triangulator 0.0.11 · Index-only triangulation
+// triangulator 0.0.11 | Index-only triangulation
 // https://github.com/countertype/triangulator
 // Generated from js/src by js/scripts/build-single.mjs
 // MIT license (see LICENSE). Copyright (c) 2026 Countertype LLC

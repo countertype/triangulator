@@ -115,7 +115,7 @@ In JavaScript and TypeScript, the [general planar sweep](../js/DOCS.md#choosing-
 
 With even-odd fill, the same 1,247 polygons took 52.24 ms before the change and 53.17 ms after it. The full fixture took 111.89 ms and 113.51 ms respectively. These are medians of five Node 25.5.0 process medians on an Apple M2 Max. Each process alternated the two versions over four warmups and nine timed passes
 
-### Native Rust · One pending diagonal
+### One pending diagonal in Rust
 
 The native sweep keeps one candidate across all regions. A triangle with area `A` and a new diagonal of horizontal span `dx` becomes the candidate when `160 × A < dx²`. A later triangle must share that diagonal and pass the convexity and in-circle checks before the sweep replaces it
 

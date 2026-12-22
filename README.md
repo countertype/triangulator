@@ -27,7 +27,7 @@ Each triple indexes the returned vertices. Here both triangles use vertex 4, the
 | WebAssembly | [`triangulator-wasm`](https://www.npmjs.com/package/triangulator-wasm) [![triangulator-wasm on npm](https://img.shields.io/npm/v/triangulator-wasm.svg?label=npm)](https://www.npmjs.com/package/triangulator-wasm) | [WebAssembly API](wasm/README.md) |
 | Rust | [`triangulator`](https://crates.io/crates/triangulator) [![triangulator on crates.io](https://img.shields.io/crates/v/triangulator.svg?label=crates.io)](https://crates.io/crates/triangulator) | [Rust API](rust/README.md) |
 
-[Standalone ES modules](standalone/README.md) · [Changelog](CHANGELOG.md)
+[Standalone ES modules](standalone/README.md) | [Changelog](CHANGELOG.md)
 
 ## Fill rules
 
@@ -63,11 +63,11 @@ Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max.
 | [Rust](benchmarks/README.md#rust) | 0.0.9 | 47.265 ms | — |
 | [WebAssembly](benchmarks/README.md#webassembly) | 0.0.7 | — | 82.964 ms |
 
-A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmark methods](benchmarks/README.md) · [Other libraries](benchmarks/peers/README.md)
+A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmark methods](benchmarks/README.md) | [Other libraries](benchmarks/peers/README.md)
 
 ## Development
 
-[Build and test](CONTRIBUTING.md) · [Packaging](CONTRIBUTING.md#packaging) · [Releases](RELEASING.md)
+[Build and test](CONTRIBUTING.md) | [Packaging](CONTRIBUTING.md#packaging) | [Releases](RELEASING.md)
 
 ## Sources
 

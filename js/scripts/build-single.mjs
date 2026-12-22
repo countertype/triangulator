@@ -115,7 +115,7 @@ async function build(file, entry, name, title, sections, note = '') {
 // The two diagonals meet at (2, 2). Both triangles refer to vertex 4
 // in mesh.vertices, just beyond the four input vertices`;
     const output = [
-        `// triangulator ${version} · ${title}
+        `// triangulator ${version} | ${title}
 // https://github.com/countertype/triangulator
 // Generated from js/src by js/scripts/build-single.mjs
 // MIT license (see LICENSE). ${copyright}
@@ -136,7 +136,7 @@ async function build(file, entry, name, title, sections, note = '') {
         output: {
             format: 'esm',
             minify: true,
-            banner: `/*! triangulator ${version} · MIT license (see LICENSE). ${copyright} */`
+            banner: `/*! triangulator ${version} | MIT license (see LICENSE). ${copyright} */`
         }
     });
     write(file.replace(/\.js$/, '.min.js'), chunk.code);

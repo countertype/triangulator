@@ -2,12 +2,12 @@
 
 Copy the module you need and the [MIT license](../LICENSE) into your project. Each module runs without dependencies or a build step.
 
-| File | Use |
-|---|---|
-| [triangulator.js](triangulator.js) · [minified](triangulator.min.js) | Triangulate the filled region of one or more contours |
-| [triangulator-indices.js](triangulator-indices.js) · [minified](triangulator-indices.min.js) | Return counterclockwise indices into an existing vertex buffer |
-| [triangulator-cdt.js](triangulator-cdt.js) · [minified](triangulator-cdt.min.js) | Choose constrained Delaunay diagonals within the same region |
-| [triangulator-wasm.js](triangulator-wasm.js) | Run the Rust triangulator using the embedded WebAssembly binary |
+| File | Minified | Use |
+|---|---|---|
+| [triangulator.js](triangulator.js) | [minified](triangulator.min.js) | Triangulate the filled region of one or more contours |
+| [triangulator-indices.js](triangulator-indices.js) | [minified](triangulator-indices.min.js) | Return counterclockwise indices into an existing vertex buffer |
+| [triangulator-cdt.js](triangulator-cdt.js) | [minified](triangulator-cdt.min.js) | Choose constrained Delaunay diagonals within the same region |
+| [triangulator-wasm.js](triangulator-wasm.js) | — | Run the Rust triangulator using the embedded WebAssembly binary |
 
 ```js
 import triangulate from './triangulator.js';
