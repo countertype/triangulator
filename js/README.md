@@ -15,7 +15,7 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 // Each triple in triangles indexes vertices
 ```
 
-For a standalone ES module, copy [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
+For a standalone ES module, copy the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) and either [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
 
 ## API
 
@@ -44,9 +44,11 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 
 Calls share working memory. Let each call finish before starting another
 
+The ES modules require a runtime with `BigInt` support. When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `null`.
+
 ## Constrained Delaunay triangulation
 
-The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and exact predicates
+The `/cdt` entry point accepts the same arguments and returns the same mesh type as `triangulate`. Import it separately so a standard build can omit the edge-flipping code and in-circle predicates
 
 ```js
 import cdt from 'triangulator/cdt';
@@ -99,59 +101,9 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
-### Standard polygon triangulation
+On an Apple M2 Max with Node 22.22.1, triangulator 0.0.10 triangulated 119,680 integer map polygons in 115.94 ms. This is the median of 17 passes after four warmups, using nonzero fill and a fresh output for each polygon.
 
-The comparison uses triangulator 0.0.8 and triangulator-ts 0.0.7 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. Each cell gives the median of three process medians in milliseconds for the complete group, including input conversion and collection of indices. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
-
-| Method | Convex (1,000) | Other rings (1,000) | Holes (1,000) | Large (1,000) |
-|---|---:|---:|---:|---:|
-| triangulator JS | 0.068 | 0.600 | 2.034 | 12.049 |
-| triangulator TS | 0.066 | 0.612 | 1.925 | 12.095 |
-| Earcut | 0.132 | 0.843 | 5.429 | 31.868 |
-| libtess-ts | 1.655 | 4.699 | 12.651 | 58.735 |
-| Delaunator | 1.263 | — | — | — |
-
-### CDT and refinement
-
-The triangulator JS and TS rows use the `/cdt` entry points. Rows marked `+ refine` include a separate call to Earcut’s `refine`. Delaunator alone fills the convex hull, so only the convex group gives an equivalent result. Constrainautor adds the polygon edges and the benchmark removes exterior faces
-
-| Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
-|---|---:|---:|---:|---:|
-| triangulator JS CDT | 0.230 | 1.553 | 4.087 | 8.467 |
-| triangulator TS CDT | 0.231 | 1.439 | 4.207 | 8.306 |
-| Earcut + refine | 0.365 | 1.690 | 6.698 | 16.524 |
-| Delaunator + Constrainautor | 1.677 | 5.594 | 13.778 | 29.403 |
-| poly2tri | 1.614 | 5.430 | 13.756 | 29.750 |
-| cdt2d | 7.992 | 37.806 | 114.084 | 303.766 |
-| Delaunator | 1.141 | — | — | — |
-
-See the [full comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) for the adapters, exclusions, library versions and commands
-
-The [small ring comparison](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#small-single-rings) breaks down timings by vertex count
-
-### Input that crosses itself
-
-This separate benchmark uses 20,000 random polygons, most of which cross themselves. Times are milliseconds per group, best of 15 passes on Node 25.5.0. Every pass includes all inputs, including calls that throw
-
-| Vertices | Fill rule | Count | libtess-ts 0.1.0 | triangulator 0.0.8 |
-|---|---|--:|--:|--:|
-| Up to 12 | even-odd | 18,347 | 88.1 | **44.1** |
-| Up to 12 | nonzero | 18,347 | 89.6 | **43.4** |
-| 13 or more | even-odd | 1,653 | 769.2 | **272.6** |
-| 13 or more | nonzero | 1,653 | 825.5 | **262.3** |
-
-Both fill rules passed every area check in triangulator. For polygons with 13 or more vertices, libtess-ts threw 46 exceptions and failed two area checks per fill rule
-
-### Size
-
-Sizes in bytes for browser ES modules bundled and minified with esbuild 0.27.7, then compressed with Node’s default gzip settings. The bundles export the default function for triangulator and Earcut, and `GluTesselator` and `GLU_TESS` for libtess-ts
-
-| | minified | gzipped |
-|---|--:|--:|
-| triangulator 0.0.8 | 25,696 | 11,134 |
-| triangulator/cdt 0.0.8 | 27,934 | 11,978 |
-| earcut 3.2.5 | 7,398 | 3,149 |
-| libtess-ts 0.1.0 | 22,870 | 8,941 |
+See the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order) for the commands and fractional inputs. The [library comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) report earlier releases on matched samples, including CDT.
 
 ## Development
 
@@ -167,9 +119,9 @@ npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers
 ```
 
-The build refreshes the standalone modules in `standalone/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly
+The build generates `js/src/precise.js` from `ts/src/precise.ts`, refreshes the JS modules in `standalone/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly.
 
-The sample and crossing benchmarks print the installed libtess-ts version. Use `npm run bench -- 5`
+Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes
 
 ## License

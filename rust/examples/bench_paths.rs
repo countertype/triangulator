@@ -60,12 +60,22 @@ fn closed(n: usize, count: usize) -> Vec<Polygon> {
     polygons
 }
 
+#[path = "../tests/fixtures/split_chain.rs"]
+mod split_chain;
+
+fn chain(count: usize, sign: f64) -> Vec<Polygon> {
+    let (data, holes) = split_chain::split_chain(count, sign);
+    let n = count as f64;
+    let area = 736. * n * n - 4. * n;
+    vec![Polygon { data, holes, evenodd: area, nonzero: area }]
+}
+
 fn main() {
     let tiles = common::read("tiles.bin");
-    let scaled = |sizes: std::ops::RangeInclusive<usize>| {
+    let tile_group = |sizes: std::ops::RangeInclusive<usize>, scale: f64| {
         tiles.iter()
             .filter(|p| sizes.contains(&(p.data.len() / 2)))
-            .map(|p| Polygon { data: p.data.iter().map(|x| x * 0.123).collect(), holes: p.holes.clone(), evenodd: 0., nonzero: 0. })
+            .map(|p| Polygon { data: p.data.iter().map(|x| x * scale).collect(), holes: p.holes.clone(), evenodd: 0., nonzero: 0. })
             .collect()
     };
     let dense = common::read("cases.bin")
@@ -76,14 +86,20 @@ fn main() {
     let groups = [
         ("Figure eights 16–128", figures(16, 113, 3000)),
         ("Figure eights 129–368", figures(129, 240, 700)),
-        ("Scaled tiles 129+", scaled(129..=usize::MAX)),
-        ("Scaled tiles 17–128", scaled(17..=128)),
+        ("Fractional tiles 129+", tile_group(129..=usize::MAX, 0.123)),
+        ("Fractional tiles 17–128", tile_group(17..=128, 0.123)),
         ("Touching squares 112", touching(28, 1000)),
         ("Touching squares 1024", touching(256, 100)),
         ("Closed figure eights 101", closed(100, 1000)),
         ("Closed figure eights 501", closed(500, 200)),
-        ("Original tiles", tiles),
+        ("Chain 400", chain(400, 1.)),
+        ("Chain 800", chain(800, 1.)),
+        ("Chain 1600", chain(1600, 1.)),
+        ("Chain 1600 mirrored", chain(1600, -1.)),
+        ("Integer tiles 5–6", tile_group(5..=6, 1.)),
+        ("Integer tiles, all sizes", tiles),
         ("Convex rings 9–128", regular((9..=128).cycle().take(5000), 1)),
+        ("Convex rings 140–421", regular((140..=421).cycle().take(2000), 1)),
         ("Convex octagons", regular(std::iter::repeat_n(8, 45000), 1)),
         ("Single rings 100–300", dense),
         ("Stars 127, step 61", regular(std::iter::repeat_n(127, 10), 61)),

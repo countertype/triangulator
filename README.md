@@ -11,7 +11,7 @@ Polygon tessellation for JavaScript, TypeScript, WebAssembly and Rust. It handle
 
 Each package has its own release cycle and zero runtime dependencies. See the [changelog](CHANGELOG.md) for release notes
 
-To use a [standalone ES module](standalone/README.md), copy [triangulator.js](standalone/triangulator.js), [triangulator-cdt.js](standalone/triangulator-cdt.js) or [triangulator-wasm.js](standalone/triangulator-wasm.js). The WASM file embeds its binary. The [npm package](wasm/README.md#load-a-binary-separately) also lets you load the binary separately
+To use a [standalone ES module](standalone/README.md), copy the [license](LICENSE) and one of [triangulator.js](standalone/triangulator.js), [triangulator-cdt.js](standalone/triangulator-cdt.js) or [triangulator-wasm.js](standalone/triangulator-wasm.js). The WASM file embeds its binary. The [npm package](wasm/README.md#load-a-binary-separately) also lets you load the binary separately
 
 ## Fill rules
 
@@ -24,7 +24,7 @@ For a square inside another square, both rules leave a hole when the squares win
 
 ## The algorithm
 
-The number of vertices and the turns along the outline determine whether `triangulator` can triangulate a contour directly. Otherwise it tracks filled intervals along a scanline and emits triangles as it sweeps
+`triangulator` chooses between triangle fans and sweeps based on the geometry of the input
 
 In a convex contour, any vertex can serve as the center of a fan. If a simple contour has just one inward corner, also called a reflex vertex, a fan from that corner covers the contour
 
@@ -34,26 +34,17 @@ The planar sweep visits vertices in order of y, then x. Each filled interval kee
 
 If the edges cross or the fill requires tracking winding numbers, the crossing sweep takes over. It splits edges where they meet and gives each intersection a single vertex, reusing an input vertex when possible
 
-For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [illustrated guide](js/DOCS.md) follows the sweep through a notch, a hole and a crossing
+For example, the contour `(0,0) → (4,4) → (0,4) → (4,0)` crosses at `(2,2)`. Both triangles use the new point at index 4. JS, TS and WASM return an extended coordinate array. Rust writes the extra coordinates to a separate buffer. The [full docs](js/DOCS.md) follow the sweep through a notch, a hole and a crossing
+
+When rounding makes the order of crossings ambiguous, the algorithm can repeat the sweep with exact arithmetic. The output still uses double precision. If the mesh cannot be represented, JS, TS and WASM return `null`. Rust returns `None` or `false`, depending on the entry point. A successful mesh with no triangles means the selected fill is empty.
 
 ## Constrained Delaunay triangulation
 
 Import `triangulator/cdt` in JavaScript or `triangulator-ts/cdt` in TypeScript. In Rust, call `polygon.cdt()`. These entry points use the standard fill rules and mesh formats. Only the boundary of the selected fill is constrained. See [how CDT works](js/DOCS.md#constrained-delaunay-triangulation) for the edge and precision checks
 
-The [native CDT benchmark](rust/README.md#native-cdt) at `f539506` measured **66.42 ms** for 117,005 polygons on an Apple M2 Max, including edge legalization
-
 ## Performance
 
-The [library comparisons](benchmarks/peers/README.md) cover standard triangulation and constrained Delaunay output separately for [JavaScript and compiled TypeScript](benchmarks/peers/README.md#javascript-and-compiled-typescript), [WebAssembly](benchmarks/peers/README.md#webassembly) and [native Rust](benchmarks/peers/README.md#native-rust)
-
-The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) use triangulator-wasm 0.0.6 with Node 25.5.0 (V8 14.1) on an Apple M2 Max. The [startup measurement](benchmarks/README.md#webassembly-startup) includes import and the first 1,000 convex polygons. The full fixture covers 119,680 map polygons after warmup. Both timings include input and output copies and use one call per polygon
-
-| Implementation | Import and first 1,000 (ms) | Full fixture (ms) |
-|---|---:|---:|
-| triangulator WASM | 2.988 | 77.190 |
-| Earstrip WASM 0.5.0 | 4.483 | 192.474 |
-
-[Native Rust and C++](rust/README.md#speed) reuse output buffers. In a [separate CPU comparison](benchmarks/skia.md) on the same map fixture, triangulator processed 5.2× as many polygons per second as Skia m124’s Ganesh triangulator with both writing float vertex lists. [Node workers](benchmarks/README.md#node-worker-batches) and [Rust batches](rust/README.md#parallel-batches) process independent polygons in parallel
+The [sweep benchmarks](benchmarks/README.md#sweep-order) measure integer and fractional map polygons, shared corners and self-intersections. The [WebAssembly benchmarks](benchmarks/README.md#webassembly-comparison) include startup and the cost of copying inputs and outputs. For comparisons with other libraries, see the [matched samples and correctness checks](benchmarks/peers/README.md).
 
 ## Development
 
@@ -70,7 +61,7 @@ npm run test:wasm   # build WASM, verify the geometry and test the npm tarball
 npm run test:all    # all suites
 ```
 
-JavaScript can be imported directly from `js/src/index.js`. The generated files in `js/dist/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
+JavaScript can be imported directly from `js/src/index.js`. Edit the exact crossing scheduler in `ts/src/precise.ts`. The JS build generates `js/src/precise.js` and both standalone JS modules. The generated files in `js/dist/`, `ts/dist/` and `wasm/dist/` stay local. For Rust alone, `cargo test --manifest-path rust/Cargo.toml` needs no Node setup
 
 [Shared fixtures](fixtures/README.md) supply the same tile polygons, regression cases and seeded random contours across implementations. See [benchmarks](benchmarks/README.md) for the measurements and commands
 
@@ -83,7 +74,7 @@ npm pack -w wasm
 cargo package --manifest-path rust/Cargo.toml
 ```
 
-The root is private. Each command builds one distribution without publishing it. Select the intended npm workspace for each release, for example `npm publish -w wasm --access public`
+The root is private. Each command builds one distribution without publishing it. See the [release checklist](RELEASING.md) for version checks and publishing commands.
 
 ## Sources
 

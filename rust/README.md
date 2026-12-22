@@ -45,6 +45,8 @@ One-shot calls return `Option<Mesh>`. Both `_into` methods clear the output buff
 - `mesh.triangles` contains three vertex indices per triangle
 - `mesh.added` contains new intersections as xy pairs regardless of the input stride. Their indices start at `data.len() / dim`. Both triangles of the bow tie above use vertex 4
 
+When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `None` or `false`, depending on the entry point.
+
 ### Local diagonal choice
 
 On native targets, the planar sweep for more than 128 vertices remembers one thin triangle at a time. If a later triangle shares its diagonal, the sweep can replace that diagonal when the pair is convex and the in-circle test favors the alternative. The input vertices and boundary stay in place. Most diagonals receive no test
@@ -98,9 +100,11 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 ## Speed
 
+In the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order), Rust 0.0.9 triangulated 119,680 integer map polygons in 47.265 ms and 1,247 large fractional polygons in 23.475 ms. Each time is the median of 17 passes after four warmups on one thread of an Apple M2 Max with rustc 1.92.0. The benchmark reuses the triangulator and output buffers.
+
 ### Matched samples
 
-The native timings below use the Rust 0.0.7 implementation at `f539506`
+The following comparisons use Rust 0.0.7 at `f539506`. They provide historical results for matched inputs across libraries.
 
 Apple M2 Max, rustc 1.92.0, one thread. Each cell gives the median of three process medians in milliseconds for the number of polygons in its column. The first three groups have 5–80 vertices. The large group has 81–512 vertices, with or without holes. Compare rows within a table. Each table includes only inputs that passed the checks for every participating method
 

@@ -1,6 +1,6 @@
 # Benchmarks
 
-The library comparisons use `f539506` on an Apple M2 Max. The sweep order section records earlier measurements for individual algorithm changes
+The [sweep timings](#sweep-order) and [WebAssembly measurements](#webassembly-comparison) cover the latest release in this checkout. The matched library comparisons use the earlier revision `f539506`. Each table identifies the workload and measurement procedure.
 
 [Matched library comparisons](peers/README.md) · [Versions and weekly downloads](peers/README.md#library-selection-and-versions)
 
@@ -8,17 +8,17 @@ The library comparisons use `f539506` on an Apple M2 Max. The sweep order sectio
 
 Install the Rust target with `rustup target add wasm32-unknown-unknown` and run `npm run bench:wasm` from the repository root
 
-The benchmark uses triangulator-wasm 0.0.6 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
+The benchmark uses triangulator-wasm 0.0.7 and measures one call per polygon, including input copies and an independent array of triangle indices. It checks indices and area before timing. Calls to `triangulator` use even-odd fill
 
-Times are median milliseconds per group on Node 25.5.0 (V8 14.1) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
+Times are median milliseconds per group on Node 22.22.1 (V8 12.4) on an Apple M2 Max. The benchmark rotates call order over four warmups and 15 measured passes. Each pass repeats the four samples 64, 16, 4 and 1 times respectively and divides elapsed time by the repeat count. The full fixture runs separately and includes triangles and quadrilaterals
 
 | Group | Count | triangulator WASM | Earstrip WASM 0.5.0 |
 |---|---:|---:|---:|
-| Convex, 5–80 vertices | 1,000 | 0.074 | 0.116 |
-| Other single rings, 5–80 vertices | 1,000 | 0.404 | 0.487 |
-| With holes, 5–80 vertices | 1,000 | 1.366 | 2.915 |
-| Large, 81–512 vertices | 1,000 | 6.626 | 14.612 |
-| Full fixture | 119,680 | 77.190 | 192.474 |
+| Convex, 5–80 vertices | 1,000 | 0.075 | 0.120 |
+| Other single rings, 5–80 vertices | 1,000 | 0.456 | 0.502 |
+| With holes, 5–80 vertices | 1,000 | 1.419 | 2.772 |
+| Large, 81–512 vertices | 1,000 | 7.342 | 15.006 |
+| Full fixture | 119,680 | 82.964 | 190.500 |
 
 The four samples exclude repeated coordinates. The [library comparisons](peers/README.md) use the same initial samples and validate each group of libraries separately
 
@@ -30,16 +30,14 @@ Times are milliseconds on the same machine and V8 version as above. The benchmar
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.589 | 0.203 | 1.409 | 2.988 |
-| Earstrip WASM 0.5.0 | 2.886 | 0.565 | 1.544 | 4.483 |
-
-Garbage collection can fall on either side of the import boundary. In separate V8 traces, a collection occurred during the first 1,000 calls for triangulator and during import for Earstrip. The total includes both phases
+| triangulator WASM | 1.947 | 0.150 | 0.969 | 2.888 |
+| Earstrip WASM 0.5.0 | 2.982 | 0.496 | 1.512 | 4.429 |
 
 To see how short timings change after warmup, run `node benchmarks/bench-wasm.mjs --convex-warmup`. It times the convex group once per pass, then 64 times per pass, then once again. This diagnostic validates the sample before timing, so it excludes first calls
 
 ## Native constrained Delaunay triangulation
 
-The [Rust CDT comparison](../rust/README.md#native-cdt) times six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 66.42 ms. Running the ordinary sweep followed by the earcut refiner took 86.39 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
+At `f539506`, the [Rust CDT comparison](../rust/README.md#native-cdt) timed six methods on the same 117,005 polygons. On an Apple M2 Max, the native CDT path took 66.42 ms. Running the ordinary sweep followed by the earcut refiner took 86.39 ms. Run `npm run fixtures` at the repository root, then run this command in `rust/`
 
 ```sh
 cargo run --release --manifest-path comparisons/Cargo.toml --example bench_cdt
@@ -49,7 +47,7 @@ The [benchmark](../rust/comparisons/examples/bench_cdt.rs) checks each method on
 
 ## Node worker batches
 
-Run `npm run bench:batch -- 8` for the JS 0.0.8 worker comparison. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
+The following worker comparison used JS 0.0.8. Run `npm run bench:batch -- 8` on the current checkout to repeat the workload. These are median milliseconds over nine passes with a warm pool, including input packing and completion of all workers. Iterating the output views and checking them against serial results happen outside the timer
 
 | Input | Count | Serial JS | 8 workers | Speedup |
 |---|--:|--:|--:|--:|
@@ -60,26 +58,31 @@ The first tile batch took 119.63 ms including pool startup. The random contours 
 
 ## Sweep order
 
-Run `node benchmarks/bench-paths.mjs` to time sampled figure eights, large tile polygons scaled to floating-point coordinates and the original tile fixture. The rows of touching squares exercise coincident vertices on both sides of the fixed sweep limit. The closed figure eights repeat the first point at the end, so the crossing sweep must drop that point while preserving the order of the others
+Run from the root after `npm ci`. These commands use the same fixture order, nonzero fill, four warmups and 17 timed passes. Each cell is the median elapsed time in milliseconds for the entire group in one process on an Apple M2 Max. JS and compiled TS ran on Node 22.22.1 (V8 12.4). Rust used rustc 1.92.0, the release profile and one thread. JS and TS return a fresh mesh for each call. Rust reuses output buffers.
 
-Three additional cases double the number of holes along a collinear boundary, starting with 400 holes. They measure the cost of splitting and rejoining the same long chain
+```sh
+node benchmarks/bench-paths.mjs
+npm run build -w ts
+node benchmarks/bench-paths.mjs --ts
+npm run fixtures
+(cd rust && cargo run --release --example bench_paths)
+```
 
-Pass a previous module as the last argument to compare two versions, for example `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The benchmark alternates execution order, warms up for four rounds and reports the median of the next 17 rounds. Negative changes indicate less elapsed time
+| Workload | Polygons | JS 0.0.10 | TS 0.0.9 | Rust 0.0.9 |
+|---|---:|---:|---:|---:|
+| Integer vector tiles, all sizes | 119,680 | 115.94 | 113.68 | 47.265 |
+| Fractional tiles, 129+ vertices | 1,247 | 54.98 | 53.71 | 23.475 |
+| Figure eights, 16–128 vertices | 3,000 | 31.07 | 30.99 | 20.580 |
+| Figure eights, 129–368 vertices | 700 | 22.77 | 22.56 | 9.826 |
+| Closed figure eights, 501 vertices | 200 | 13.11 | 12.00 | 5.677 |
+| Touching squares, 112 vertices | 1,000 | 5.73 | 5.63 | 1.435 |
+| Touching squares, 1,024 vertices | 100 | 5.45 | 5.34 | 1.564 |
 
-For Rust, run `npm run fixtures` from the repository root, then `cargo run --release --example bench_paths` from `rust/`. This measures the first four workloads with a reusable triangulator and output buffers, plus touching squares, explicitly closed contours, fractional inputs, convex rings and stars. Add `-- --cdt` to measure constrained Delaunay triangulation. The CDT benchmark reports declined inputs before timing the remaining polygons
+The integer group uses all decoded polygons in the vector-tile fixture. The fractional group takes the polygons with at least 129 vertices and multiplies each coordinate by 0.123 before timing. The groups differ in both count and vertex distribution. The closed curves repeat their first point. The touching squares exercise coincident vertices on both sides of the small sweep limit.
 
-The first four rows below use the same workloads in JS 0.0.5 and Rust 0.0.4. Both report median milliseconds over 17 passes after four warmups. JS returns a new index array for each polygon. Rust reuses the same buffers. A dash indicates a Rust-only workload
+The web runner also exercises nested contours, long chains and a 127-vertex star that triggers exact replay. The Rust runner varies ring sizes and includes a mirrored chain. Its stars use a different orientation, so the table omits that comparison. Append `-- --cdt` to the Rust command to time CDT after reporting any declined inputs.
 
-| Workload | Count | JS | Native Rust |
-|---|---:|---:|---:|
-| Figure eights, 16–128 vertices | 3,000 | 22.03 | 11.050 |
-| Figure eights, 129–368 vertices | 700 | 16.19 | 5.533 |
-| Scaled tiles, 129+ vertices | 1,247 | 55.88 | 23.436 |
-| Original tiles | 119,680 | 113.91 | 47.842 |
-| Convex rings, 9–128 vertices | 5,000 | — | 2.898 |
-| Convex octagons | 45,000 | — | 1.408 |
-| Single rings, 100–300 vertices | 35 | — | 25.665 |
-| Stars, 127 vertices with step 61 | 10 | — | 11.641 |
+For a paired JS comparison, run `node benchmarks/bench-paths.mjs ../previous/js/src/index.js`. The runner alternates execution order. Negative changes mean less elapsed time. Repeat the comparison in fresh processes before drawing conclusions about small differences.
 
 ### Native Rust shared corners and sweep order
 

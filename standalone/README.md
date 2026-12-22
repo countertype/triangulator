@@ -1,6 +1,6 @@
 # Standalone ES modules
 
-Copy one file into your project. Each module includes its implementation and MIT license, with no dependencies or build step
+Copy the module you need and the [MIT license](../LICENSE) into your project. Each module runs without dependencies or a build step.
 
 | File | Use |
 |---|---|
@@ -27,7 +27,7 @@ To keep a copy tied to a particular revision, open the file on GitHub and press 
 
 Run the commands for the implementation you changed from the repository root after `npm ci`
 
-For the [JavaScript modules](../js/scripts/build-single.mjs) edit `js/src/` and run
+For the [JavaScript modules](../js/scripts/build-single.mjs), edit `js/src/` or [the exact replay source](../ts/src/precise.ts). The build regenerates `js/src/precise.js` and both bundles. JS requires a runtime with `BigInt` support.
 
 ```sh
 npm run build -w js
