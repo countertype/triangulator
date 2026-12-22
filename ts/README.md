@@ -49,10 +49,12 @@ Calls share scratch space. Finish one before starting another. The runtime needs
 
 ## Fill rules
 
-Contours close automatically. The `[4]` above starts the inner square at vertex 4. Both rules leave a hole because the squares wind in opposite directions.
+![The outline starts at vertex 0 and the hole at vertex 4. Eight triangles fill the frame.](https://raw.githubusercontent.com/countertype/triangulator/4231fc341a6c7ae95d2f7c41141589c7229bc441/docs/figures/hole.svg)
+
+Contours close automatically. In the first example, `[4]` starts the hole at vertex 4. Both rules leave a hole because the squares wind in opposite directions.
 
 - `'nonzero'` fills wherever the winding number is nonzero. Reverse the inner square and the center fills in.
-- `'evenodd'` toggles the fill at each crossing. The hole remains either way.
+- `'evenodd'` toggles the fill at each crossing. A third contour inside the hole becomes a filled island.
 
 ## Index-only triangulation
 

@@ -2,6 +2,8 @@
 
 Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies.
 
+![The bow tie crosses at vertex 4, shared by both triangles.](docs/figures/bow-tie.svg)
+
 ```sh
 npm install triangulator
 ```
@@ -9,7 +11,6 @@ npm install triangulator
 ```js
 import triangulate from 'triangulator';
 
-// A bow tie. The two diagonals cross at (2, 2).
 const mesh = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 
 if (mesh) {
@@ -18,7 +19,7 @@ if (mesh) {
 }
 ```
 
-Each triple indexes the returned vertices. Here both triangles use vertex 4, the new intersection. If you need indices into an existing buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JavaScript or TypeScript.
+Each triple indexes `mesh.vertices`. The crossing adds vertex 4 at `(2, 2)`. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -31,22 +32,17 @@ Each triple indexes the returned vertices. Here both triangles use vertex 4, the
 
 ## Fill rules
 
-Contours close automatically. For two overlapping squares, the fill rule decides whether to triangulate the overlap.
+Both squares run clockwise. Nonzero (the default) fills the overlap once. Even-odd cuts it out.
 
-| Winding of the squares | Nonzero (default) | Even-odd |
-|---|---|---|
-| Same direction | Filled once | Empty |
-| Opposite directions | Empty | Empty |
+![Two clockwise squares form a single filled outline under nonzero and leave a square gap under even-odd.](docs/figures/overlap.svg)
 
-Nonzero fills wherever the winding number is nonzero. Even-odd fills wherever it's odd. For a hole under either rule, wind the inner contour opposite to the outer one.
+Reverse one square and both rules leave a gap. For [nested contours](js/DOCS.md#deciding-which-intervals-to-fill), alternate the winding or use even-odd fill to get an island inside a hole.
 
 ## The algorithm
 
-Triangulator combines triangle fans and sweeps. For a single contour it first looks for a direct triangulation. The planar sweep handles more complicated outlines and holes.
+Triangulator combines fans and sweeps. A simple outline can often be cut into [one or two fans](js/DOCS.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](js/DOCS.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes.
 
-When edges cross, the crossing sweep counts how many times the outline winds around each region. The sweep resolves intersections and overlaps as it triangulates. It splits edges at intersections and keeps a boundary only where the fill changes. Under nonzero fill, two overlapping squares wound the same way can form a single mesh without a seam through the overlap.
-
-[Follow the sweep through a notch](js/DOCS.md#a-polygon-with-a-notch) or see [how intersections are handled](js/DOCS.md#intersections).
+The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes. That's why the middle mesh above has no seam around the overlap.
 
 ## Constrained Delaunay triangulation
 

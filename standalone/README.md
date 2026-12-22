@@ -9,6 +9,8 @@ Copy the module you need and the [MIT license](../LICENSE) into your project. Ea
 | [triangulator-cdt.js](triangulator-cdt.js) | [minified](triangulator-cdt.min.js) | Choose constrained Delaunay diagonals within the same region |
 | [triangulator-wasm.js](triangulator-wasm.js) | — | Run the Rust triangulator using the embedded WebAssembly binary |
 
+![Two triangles share vertex 4 where the bow tie crosses itself.](../docs/figures/bow-tie.svg)
+
 ```js
 import triangulate from './triangulator.js';
 

@@ -1,26 +1,14 @@
 # How triangulator works
 
-Triangulator uses fans when it can. For more complicated outlines, a scanline sweeps down the polygon, cutting triangles from the boundary as it goes.
+Triangulator tries [fans](#a-single-contour) first. When the shape needs a sweep, imagine sliding a ruler down the page. Its edge is the *scanline*.
 
 ## A polygon with a notch
 
-The numbers are vertex indices. The y axis points down.
+Watch where the ruler crosses the shape. Above the notch there's one continuous strip. Below it there are two.
 
-```text
-      x = 0     2     4     6
+![The scanline covers the full width at y = 1. At y = 3 it crosses two separate legs.](../docs/figures/scanline.svg)
 
-y = 0     0─────────────────1
-          │                 │
-    1     │                 │
-          │                 │
-    2     │     5─────4     │
-          │     │     │     │
-    3     │     │     │     │
-          │     │     │     │
-    4     │     │     │     │
-          │     │     │     │
-    5     7─────6     3─────2
-```
+The numbers label vertices in the input. Each grid step is one unit. Here y increases down the page.
 
 ```js
 import triangulate from 'triangulator';
@@ -32,92 +20,73 @@ const outline = [
 const mesh = triangulate(outline);
 ```
 
-At y = 1 the whole width is filled. At y = 3 the notch leaves two strips, from x = 0 to 2 and from x = 4 to 6.
-
-The sweep visits vertices from top to bottom, breaking ties from left to right. Along the top of the notch it reaches 5 before 4, even though the outline runs the other way.
-
-```text
-contour    0  1  2  3  4  5  6  7
-sweep      0  1  5  4  7  6  3  2
-```
+The outline goes from 4 to 5 across the notch. The sweep gets to 5 first because it reads each row from left to right.
 
 ### Following the boundary
 
-The sweep keeps the edges that cross the scanline in left-to-right order. Each filled interval has a *chain* of unfinished boundary vertices. Just below the top edge there's one chain, `[0, 1]`.
+Each strip has a *chain* of corners waiting to be joined. At the top there's just one chain, `[0, 1]`. When the scanline reaches 5, a diagonal from 1 to 5 splits the region in two.
 
-At vertex 5 the notch splits the fill. Both sides have run straight down since the last vertex, so we can draw a diagonal from 1 to 5. On the left we can already cut off triangle `[0, 1, 5]`. On the right the diagonal becomes the chain `[5, 1]`.
+Read across each row. The number marks the vertex just visited. Orange shows the new triangle. Blue triangles are already in place.
 
-| Vertex just visited | Left chain | Right chain | Triangle emitted |
-|---|---|---|---|
-| 5 | `[0, 5]` | `[5, 1]` | `[0, 1, 5]` |
-| 4 | `[0, 5]` | `[4, 1]` | `[4, 5, 1]` |
-| 7 | `[7, 5]` | `[4, 1]` | `[7, 0, 5]` |
-| 6 | closed | `[4, 1]` | `[7, 5, 6]` |
-| 3 | closed | `[3, 1]` | `[3, 4, 1]` |
-| 2 | closed | closed | `[3, 1, 2]` |
+![Vertices 5 and 4 cut two triangles above the notch. Vertices 7 and 6 finish the left leg, then 3 and 2 finish the right.](../docs/figures/six-triangles.svg)
 
-The first two triangles cover only 8 of the 12 square units above the notch. The triangles at vertices 7 and 3 reach back up to fill the gaps. The six triangles cover 24 square units in all.
+Notice the two white wedges above the notch after step two. The triangles at 7 and 3 reach back up to fill them.
 
 ### When a corner can be removed
 
-Suppose the chain ends in `[…, a, b]` and we add `v` on the right. [`push`](src/planar.js) computes twice the signed area of the triangle.
+Add `v` to the right end of a chain. On the left we can cut off `b` and join `a` to `v`. On the right the chain bends inward, so `b` stays.
+
+![A convex corner closes a triangle along the blue diagonal. An inward corner stays on the chain.](../docs/figures/corner.svg)
+
+[`push`](src/planar.js) checks the turn using twice the signed area.
 
 ```text
 (b.x − a.x)(v.y − b.y) − (b.y − a.y)(v.x − b.x)
 ```
 
-For `[0, 1, 5]` this gives `6 × 2 − 0 × (−4) = 12`, so the area is 6.
-
-A positive result lets us cut off the triangle, replace `b` with `v` and test the next corner inward. A negative result means the chain bends inward. At zero the three points lie on a line. We keep `b` because a neighboring triangle may still need it. At the left end the sign test reverses.
+At the right end, a positive result cuts off the triangle. At the left end the sign reverses. At zero we keep the middle point because another triangle may need it.
 
 ## Deciding which intervals to fill
 
-Here are two squares wound in the same direction. The second starts at vertex 4.
+Think of an island in a lake. Walk toward the center. With even-odd fill, every shoreline switches between land and water.
+
+![Three clockwise squares. Nonzero fills the whole square. Even-odd leaves an empty band around a filled island.](../docs/figures/nested.svg)
+
+All three squares wind the same way, so nonzero fills the whole shape. Reverse just the middle square and both rules give you the island.
 
 ```js
 const squares = [
-    0, 0,  8, 0,  8, 8,  0, 8,
-    2, 2,  6, 2,  6, 6,  2, 6
+    0, 0,  10, 0,  10, 10,  0, 10,
+    2, 2,   8, 2,   8,  8,  2,  8,
+    4, 4,   6, 4,   6,  6,  4,  6
 ];
-const solid = triangulate(squares, [4], 2, 'nonzero');
-const frame = triangulate(squares, [4], 2, 'evenodd');
+const solid = triangulate(squares, [4, 8], 2, 'nonzero');
+const island = triangulate(squares, [4, 8], 2, 'evenodd');
 ```
 
-Read across the middle from left to right. Each upward edge subtracts one from the winding number and each downward edge adds one.
-
-```text
-x                   0         2         6         8
-edge direction      ↑         ↑         ↓         ↓
-winding        0    │   −1    │   −2    │   −1    │    0
-nonzero             ├─────────────────────────────┤
-even-odd            ├─────────┤         ├─────────┤
-```
-
-At the center the winding is −2. Nonzero fill gives a solid square of area 64. Even-odd fill gives a frame of area 48. Reverse the inner square and the winding returns to zero in the center. Both rules then give a frame.
-
-**Only a change in fill creates a boundary.** In `solid`, crossing the inner square changes the winding but leaves both sides filled. Its four vertices remain in the coordinate array and the mesh can span the square without a seam.
-
-In `frame`, the top of the hole splits a chain just like the notch did. At the bottom the chains meet again. The sweep joins them at their common endpoint.
+`[4, 8]` marks the start of each additional contour. The fill rule decides which ones become holes.
 
 ## Choosing a path through the code
 
-[`triangulate`](src/index.js) tries a direct triangulation for a single contour, then a planar sweep. The crossing sweep takes over if edges cross or if crossing a contour can leave both sides filled, as in the nested squares above.
+[`triangulate`](src/index.js) tries a fan, then the planar sweep, then the crossing sweep. Only the last can add vertices.
 
 ### A single contour
 
 [`fan.js`](src/fan.js) takes the shorter diagonal of a convex quadrilateral. In a concave one, the diagonal has to meet the inward corner.
 
-For longer rings, checking the turns alone can be misleading. Draw a star by visiting every second vertex of a regular pentagon. Every turn has the same sign, yet the outline crosses itself. The star has two runs of rising edges. A strictly convex ring has just one.
+Connect every second corner of a pentagon and you get a star. Both outlines turn the same way at every corner.
 
-On a convex ring, cutting off alternate corners leaves a smaller convex ring. Repeating this avoids a row of thin triangles radiating from one vertex. Rings of the same size can reuse the same index pattern.
+![The pentagon has one continuous uphill run. The star has two separate uphill runs.](../docs/figures/turns.svg)
 
-With one inward corner we try a fan from that corner. The rays to successive vertices must turn consistently through less than a full revolution.
+Follow the arrows and count the uphill stretches in orange. A strictly convex ring has one. The star has two.
 
 ### Two fans sharing a diagonal
 
-For 7–16 vertices, one diagonal can sometimes split the outline into two fans. Each side can have at most one inward corner between the endpoints. With four inward corners the diagonal must connect two of them, leaving one on each side. With five, this search stops.
+Think of a folding fan. Every rib meets at the hinge. An inward corner can act as that hinge if it can see the whole outline.
 
-The [search](src/fan.js) tries balanced splits for two or three inward corners. The two arcs must lie strictly on opposite sides of the diagonal. Each fan must pass the ray test and avoid thin triangles. Otherwise we fall back to the sweep.
+![One fan radiates from the inward corner. A diagonal through the second polygon separates two fans with different hinges.](../docs/figures/fans.svg)
+
+For 7–16 vertices, [`fan.js`](src/fan.js) can try a split along a diagonal. Each half must stay on its own side of the diagonal and admit a fan. If the split would leave thin triangles, the sweep takes over.
 
 ### A planar sweep
 
@@ -135,17 +104,9 @@ This sweep relies on the active edges staying in order and filled intervals alte
 
 ### Intersections
 
-A bow tie needs a fifth vertex.
+The bow tie has four input corners. Where the diagonals cross, the sweep closes one triangle and opens the other. Both use the same new vertex at `(2, 2)`.
 
-```text
-(0,0) 0───────────3 (4,0)
-        ╲       ╱
-          ╲   ╱
-            4 (2,2)
-          ╱   ╲
-        ╱       ╲
-(0,4) 2───────────1 (4,4)
-```
+![The bow tie crosses at vertex 4, shared by both triangles.](../docs/figures/bow-tie.svg)
 
 ```js
 const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
@@ -153,23 +114,23 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 // bow.vertices  = Float64Array [0, 0, 4, 4, 0, 4, 4, 0, 2, 2]
 ```
 
-Just after vertex 3 the diagonals are neighbors. They cross before either reaches a bottom corner. Vertex 4 closes the upper triangle and opens the lower one.
+Edges must become neighbors before they cross. [`checkCrossing`](src/crossing.js) queues crossings between neighboring edges. The next event is the earliest crossing or input vertex.
 
-Edges about to cross must first become neighbors. [`checkCrossing`](src/crossing.js) checks each new neighboring pair and queues any crossing ahead. The sweep takes whichever comes first, the next input vertex or the next crossing.
-
-Where several edges meet, `handlePoint` splits them, sorts the outgoing pieces by direction and updates the winding from left to right. All the pieces share one vertex. If there's already an input vertex there, the sweep uses its index. Otherwise it appends a point to `vertices` and sets any fields beyond x and y to zero.
+Where several edges meet, `handlePoint` sorts the outgoing pieces by direction and updates the winding from left to right. It reuses an existing vertex when possible. Otherwise it appends one to `vertices` and sets fields beyond x and y to zero.
 
 ### Rounding and pending crossings
 
-A rounded intersection can lie slightly off both lines. Using it to compute the next crossing would carry that error forward. The sweep keeps the original endpoints for line tests and discards queued crossings when the edges have split or ceased to be neighbors.
+A rounded crossing can fall slightly off both lines. To keep that error from spreading, the sweep uses the original endpoints for later line tests.
 
-If rounding makes the event order inconsistent, [exact replay](src/precise.js) starts over with the same input order. It uses `BigInt` to settle close comparisons before rounding intersections to binary64. If rounding turns a triangle inside out, replay can try an adjacent representable coordinate and recheck the mesh.
-
-If the mesh still has inverted faces or distinct intersections collapse to one point, the call can return `null`. An empty triangle array means the fill is empty, as with two identical contours under even-odd fill.
+If events arrive out of order, [exact replay](src/precise.js) can use `BigInt` to compare crossings before rounding. If the mesh still can't be represented in binary64, the call can return `null`. An empty triangle array means the fill is empty.
 
 ## Choosing diagonals
 
-The shorter diagonal can leave a thinner triangle. Try this quadrilateral.
+The shorter diagonal can leave a thinner triangle. Look at vertex 3. It falls just inside the circle through 0, 1 and 2.
+
+![The circle through vertices 0, 1 and 2 contains vertex 3. Flipping diagonal 0–2 to 1–3 keeps the outline intact.](../docs/figures/flip.svg)
+
+The Delaunay test therefore favors `1–3`. Switching diagonals is an *edge flip*. If all four points lie on the circle, either diagonal works.
 
 ```js
 import cdt from 'triangulator/cdt';
@@ -179,38 +140,29 @@ triangulate(quad).triangles; // [0, 1, 2,  0, 2, 3]
 cdt(quad).triangles;         // [1, 2, 3,  1, 3, 0]
 ```
 
-The ordinary triangulation takes `0–2`. Its squared length is 32, against 37 for `1–3`.
-
-Now draw the circle through 0, 1 and 2. Its center is `(3, 1)` and its squared radius is 10. Vertex 3 lies inside, at squared distance 9. The Delaunay test therefore favors `1–3`. Switching diagonals is an *edge flip*. If all four points lie on the circle, either diagonal works.
-
-For more than 128 vertices, the ordinary planar sweep checks some diagonals as it goes. It remembers only the last triangle in each region, so it can miss a pair if another triangle comes between them.
+The ordinary sweep checks selected diagonals on larger inputs. It can miss a pair if another triangle comes between them.
 
 ### Constrained Delaunay triangulation
 
-[`cdt`](src/cdt.js) keeps the boundary of the fill fixed and checks every interior edge. In the [nested squares](#deciding-which-intervals-to-fill), the inner square is fixed in `frame` and disappears in `solid`.
+[`cdt`](src/cdt.js) checks every interior edge and keeps the boundary of the fill fixed. In the [island example](#deciding-which-intervals-to-fill), all three squares are constraints in `island`. Only the outer one remains in `solid`.
 
-The planar sweep records which triangles share an edge and leaves the diagonals in place until the sweep ends. At vertex 5 of the [notch](#following-the-boundary), diagonal `1–5` still belongs to an unfinished chain. Its second triangle arrives at vertex 4. For crossing contours, CDT pairs edges after resolving the fill.
-
-After a flip, only the four sides of the quadrilateral have a new opposite vertex. Those edges go back on the stack for another check. Once the stack is empty, every unconstrained edge is locally Delaunay. A narrow boundary can still force thin triangles.
+The sweep records neighboring triangles as it goes. Flips wait until the chains are finished. After a flip, only the four sides of the quadrilateral need another check.
 
 ### Precision near a tie
 
-For integer coordinates spanning at most 4,096 units per axis, the in-circle calculation fits exactly in binary64. Otherwise an error bound settles most cases. Near a tie, the [predicate](src/cdt.js) recovers rounding errors, then uses `BigInt` if the sign is still uncertain. The answer is exact for the stored coordinates, including any rounded intersections.
+When four points almost share a circle, the [in-circle test](src/cdt.js) can fall back to `BigInt`. It uses the stored coordinates, so intersections may already have rounded.
 
 ## Representation and cost
 
-The sweep sorts indices so the caller's coordinates stay in contour order. Vertex 5 comes third in the notch, so `ORDER[2] = 5` and `RANK[5] = 2`.
+The sweep sorts vertex indices, leaving the input in contour order. Up to 128 vertices, [`orderSmall`](src/planar.js) packs a sort key and index into 32 bits. It breaks ties using the original coordinates.
 
-- **Up to 128 vertices.** [`orderSmall`](src/planar.js) packs a sort key and the vertex index into 32 bits. If the coordinates don't fit exactly, it sorts by a height prefix and breaks ties using the original coordinates. Distinct points use fixed rows of byte-sized chain indices. Shared points take the general path.
-- **Larger inputs.** The sweep sorts integer grid positions a byte at a time when the grid fits in 32 bits. Otherwise it groups vertices by height and sorts within each group. Chains are doubly linked lists in typed arrays.
+Larger inputs and shared corners use linked chains. Picture a row of holes. Each one splits a chain at the top and joins it again at the bottom. Relinking the chain saves copying the same vertices over and over.
 
-The links matter for a row of holes. Each hole splits a chain and joins it again. Copying the chain at every split would move the same vertices repeatedly. Instead the sweep duplicates just the vertex at the split and reconnects the chains at the bottom.
-
-The fan check takes linear time. Planar chains use linear space, but walking the active edges can take quadratic time. With crossings, even the number of output vertices can grow quadratically.
+The fan check takes linear time. Planar chains use linear space, but walking the active edges can take quadratic time. With crossings, even the output can grow quadratically.
 
 ## Working with the implementation
 
-To trace the notch, break at the end of `push` in [`fixedWorkspace`](src/planar.js). Compare `chains.subarray(rLo[r], rHi[r])` at vertex 5 with the [chain table](#following-the-boundary).
+To trace [the notch](#following-the-boundary), break at the end of `push` in [`fixedWorkspace`](src/planar.js). At vertex 5, inspect `chains.subarray(rLo[r], rHi[r])` for the two new chains, `[0, 5]` and `[5, 1]`.
 
 Synchronous calls share scratch space. Let each finish before starting another. The [worker pool](README.md#batches-in-nodejs) gives each worker its own instance. Keep contours that share a fill in the same job.
 

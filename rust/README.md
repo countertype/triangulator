@@ -25,6 +25,8 @@ assert!(added.is_empty());
 
 `Polygon` borrows flat coordinates. Each vertex starts with finite x and y, followed by any extra fields up to the stride `dim`. Each entry in `hole_indices` starts another contour at the given vertex index. Contours close automatically.
 
+![The outline starts at vertex 0 and the hole at vertex 4. Eight triangles fill the frame.](https://raw.githubusercontent.com/countertype/triangulator/4231fc341a6c7ae95d2f7c41141589c7229bc441/docs/figures/hole.svg)
+
 ```rust
 use triangulator::{Mesh, Polygon, Triangulator};
 

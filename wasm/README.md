@@ -6,6 +6,8 @@ Triangulate polygons with holes, shared vertices, overlaps and self-intersection
 npm install triangulator-wasm
 ```
 
+![Two triangles share vertex 4 where the bow tie crosses itself.](https://raw.githubusercontent.com/countertype/triangulator/4231fc341a6c7ae95d2f7c41141589c7229bc441/docs/figures/bow-tie.svg)
+
 ```js
 import triangulate from 'triangulator-wasm';
 
