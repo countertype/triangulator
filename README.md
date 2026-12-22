@@ -34,7 +34,7 @@ Each triple indexes `mesh.vertices`. The crossing adds vertex 4 at `(2, 2)`. For
 
 Follow the outline of the *e*. It winds twice around the two orange patches where the crossbar overlaps the curve.
 
-![The same e under two fill rules. Nonzero keeps the crossbar intact. Even-odd cuts a slit on the left and a small triangle on the right.](docs/figures/winding.svg)
+![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right.](docs/figures/winding.svg)
 
 **Nonzero** (the default) fills those patches once. **Even-odd** cuts them out. [See what happens with nested contours](js/DOCS.md#nested-contours).
 
