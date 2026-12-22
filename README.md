@@ -33,7 +33,7 @@ Follow the outline of the *e*. It winds twice around the two orange patches wher
 
 ![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right](docs/figures/winding.svg)
 
-Nonzero, (the default) fills those patches once. Even-odd cuts them out. [See what happens with nested contours](docs/README.md#nested-contours)
+Nonzero (the default) fills those patches once. Even-odd cuts them out. [See what happens with nested contours](docs/README.md#nested-contours)
 
 ## The algorithm
 
