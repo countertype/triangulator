@@ -2,7 +2,7 @@
 
 Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies.
 
-![The bow tie crosses at vertex 4, shared by both triangles.](docs/figures/bow-tie.svg)
+![A lowercase e before and after constrained Delaunay triangulation.](docs/figures/letter-e.svg)
 
 ```sh
 npm install triangulator
@@ -11,15 +11,12 @@ npm install triangulator
 ```js
 import triangulate from 'triangulator';
 
-const mesh = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
-
-if (mesh) {
-    console.log(mesh.triangles); // [0, 3, 4, 2, 4, 1]
-    console.log(mesh.vertices);  // Float64Array [0, 0, 4, 4, 0, 4, 4, 0, 2, 2]
-}
+const square = [0, 0, 4, 0, 4, 4, 0, 4];
+const mesh = triangulate(square);
+if (mesh) console.log(mesh.triangles.length / 3); // 2
 ```
 
-Each triple indexes `mesh.vertices`. The crossing adds vertex 4 at `(2, 2)`. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
+Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](js/DOCS.md#intersections) can add vertices. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -46,7 +43,7 @@ The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and
 
 ## Constrained Delaunay triangulation
 
-Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](js/DOCS.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
+The *e* at the top uses constrained Delaunay triangulation. Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](js/DOCS.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
 
 ## Performance
 

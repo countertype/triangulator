@@ -2,7 +2,9 @@
 
 Each file contains everything you need to turn polygons into triangles. No package manager or build step required.
 
-For most projects, copy [triangulator.js](triangulator.js) and the [MIT license](../LICENSE) into your project.
+![A lowercase e before and after constrained Delaunay triangulation.](../docs/figures/letter-e.svg)
+
+Copy [triangulator.js](triangulator.js) and the [MIT license](../LICENSE) into your project. For the mesh shown above, use [triangulator-cdt.js](triangulator-cdt.js).
 
 ```js
 import triangulate from './triangulator.js';
