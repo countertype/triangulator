@@ -107,7 +107,7 @@ The first batch starts the workers. The default is the available parallelism cap
 
 ## Speed
 
-Compiled TypeScript 0.0.9 triangulated 119,680 map polygons in 113.68 ms with nonzero fill (Node 22.22.1, Apple M2 Max).
+Compiled TypeScript 0.0.10 triangulated 119,680 map polygons in 114.64 ms with nonzero fill (Node 22.22.1, Apple M2 Max).
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order)
 

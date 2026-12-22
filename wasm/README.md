@@ -78,7 +78,7 @@ Bytes for version 0.0.7 with rustc 1.92.0 and default gzip compression. The JS f
 
 ## Speed
 
-WebAssembly 0.0.7 triangulated 119,680 map polygons in 82.964 ms, including input and output copies (Node 22.22.1, Apple M2 Max).
+WebAssembly 0.0.7 triangulated 119,680 map polygons in 81.893 ms, including input and output copies (Node 22.22.1, Apple M2 Max).
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly)
 
