@@ -47,16 +47,15 @@ Use `triangulator/cdt`, `triangulator-ts/cdt`, [`triangulator-wasm/cdt`](wasm/RE
 
 ## Performance
 
-Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max
+Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max, using even-odd fill
 
-| Implementation | Version | Nonzero | Even-odd |
-|---|---|---:|---:|
-| [JavaScript](benchmarks/README.md#javascript-and-typescript) | 0.0.11 | 114.69 ms | 109.94 ms |
-| [TypeScript](benchmarks/README.md#sweep-order) | 0.0.10 | 114.64 ms | — |
-| [Rust](benchmarks/README.md#rust) | 0.0.9 | 47.265 ms | — |
-| [WebAssembly](benchmarks/README.md#webassembly) | 0.0.7 | — | 81.893 ms |
+| Runtime | triangulator | Earcut | Earstrip |
+|---|---:|---:|---:|
+| [JavaScript](benchmarks/README.md#javascript-and-typescript) | 109.94 ms | 449.54 ms | — |
+| [Rust](benchmarks/README.md#rust) | 46.41 ms | 215.97 ms | — |
+| [WebAssembly](benchmarks/README.md#webassembly) | 81.89 ms | — | 194.05 ms |
 
-A dash means no timing is reported. Rust reuses output buffers. The web builds return fresh indices. [Benchmarks and library comparisons](benchmarks/README.md)
+JS and WASM report medians. Rust sums the best times per group. [Full benchmarks](benchmarks/README.md)
 
 ## Development
 

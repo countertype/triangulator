@@ -8,7 +8,7 @@ Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixt
 
 ## JavaScript and TypeScript
 
-On all 119,680 polygons, triangulator took **109.94 ms** (107.91 ms minified) and Earcut took **449.54 ms**. That's **4.09×** the throughput
+On all 119,680 polygons, triangulator took 109.94 ms (107.91 ms minified) and Earcut 3.2.5 took 449.54 ms
 
 | Method | Convex | Other rings | Holes | Large |
 |---|---:|---:|---:|---:|
@@ -36,7 +36,7 @@ JS 0.0.8 and TS 0.0.7 on Node 25.5.0 (`f539506`).
 
 ## Rust
 
-All 119,680 polygons took **47.265 ms** on one thread with reusable buffers
+On all 119,680 polygons, triangulator 0.0.9 took 46.41 ms and the earcut crate 0.4.12 took 215.97 ms. The [Rust comparison](../rust/examples/bench_lean.rs) uses even-odd fill on one thread, reuses buffers and sums the best of 15 passes per polygon group
 
 | Method | Convex | Other rings | Holes (999) | Large (990) |
 |---|---:|---:|---:|---:|
@@ -67,7 +67,7 @@ All 119,680 polygons took **47.265 ms** on one thread with reusable buffers
 
 ## WebAssembly
 
-All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with Earstrip, including copies in and out of WASM
+On all 119,680 polygons, triangulator took 81.89 ms and Earstrip 0.5.0 took 194.05 ms, including copies in and out of WASM
 
 | Method | Convex | Other rings | Holes | Large |
 |---|---:|---:|---:|---:|
@@ -128,6 +128,7 @@ for i in 1 2 3; do npm run bench:peers:rust; done
 
 # Full fixture and startup
 for start in 0 1 2; do node benchmarks/bench-throughput.mjs "$start"; done
+(cd rust && cargo run --release --example bench_lean -- 15)
 npm run bench:wasm
 npm run bench:wasm:startup
 
