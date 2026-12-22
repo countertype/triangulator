@@ -1,8 +1,8 @@
 # Benchmarks
 
-[JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly)
+[JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly) | [Sweep order](#sweep-order) | [Commands](#reproduce-the-benchmarks)
 
-Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixtures/README.md) unless noted. The first three groups have 5–80 vertices, the large group 81–512. Lower is faster.
+Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixtures/README.md) unless noted. The first three groups have 5–80 vertices, the large group 81–512. Standard runs used JS 0.0.11, TS 0.0.10, Rust 0.0.9 and WASM 0.0.7.
 
 <a id="javascript-throughput-on-map-polygons"></a>
 
@@ -20,8 +20,9 @@ On all 119,680 polygons, triangulator took **109.94 ms** (107.91 ms minified) an
 
 Delaunator fills the convex hull, so only the convex sample is comparable.
 
-<details>
-<summary>CDT and refinement</summary>
+### CDT and refinement
+
+JS 0.0.8 and TS 0.0.7 on Node 25.5.0 (`f539506`).
 
 | Method | Convex (962) | Other rings (956) | Holes (826) | Large (409) |
 |---|---:|---:|---:|---:|
@@ -32,8 +33,6 @@ Delaunator fills the convex hull, so only the convex sample is comparable.
 | poly2tri | 1.614 | 5.430 | 13.756 | 29.750 |
 | cdt2d | 7.992 | 37.806 | 114.084 | 303.766 |
 | Delaunator | 1.141 | — | — | — |
-
-</details>
 
 ## Rust
 
@@ -50,8 +49,7 @@ All 119,680 polygons took **47.265 ms** on one thread with reusable buffers.
 | lyon_tessellation | 0.396 | 1.418 | 4.367 | 19.099 |
 | libtess | 0.399 | 1.180 | 3.327 | 13.493 |
 
-<details>
-<summary>CDT and refinement</summary>
+### CDT and refinement
 
 | Method | Convex | Other rings (995) | Holes (935) | Large (897) |
 |---|---:|---:|---:|---:|
@@ -64,8 +62,6 @@ All 119,680 polygons took **47.265 ms** on one thread with reusable buffers.
 | Spade | 2.053 | 5.995 | 13.570 | 60.301 |
 | cdt | 2.705 | 6.346 | 13.225 | 50.904 |
 | ghx_constrained_delaunay | 2.033 | 4.670 | 9.672 | 37.726 |
-
-</details>
 
 <a id="webassembly-comparison"></a>
 
@@ -80,28 +76,22 @@ All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with 
 
 <a id="webassembly-startup"></a>
 
-<details>
-<summary>Startup</summary>
+### Startup
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
 | triangulator WASM | 1.947 | 0.150 | 0.969 | 2.888 |
 | Earstrip WASM 0.5.0 | 2.982 | 0.496 | 1.512 | 4.429 |
 
-</details>
+### CDT
 
-<details>
-<summary>CDT</summary>
-
-The published WASM package does not expose CDT.
+This comparison used the experimental build at `f539506` on Node 25.5.0. The published WASM package does not expose CDT.
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|
 | triangulator WASM CDT | 0.340 | 1.074 | 3.747 | 14.175 |
 | Trueform WASM | 28.352 | 43.623 | 74.580 | 210.978 |
 | Triangle WASM | 2.987 | 7.691 | 19.594 | 81.087 |
-
-</details>
 
 ## Sweep order
 
@@ -119,8 +109,7 @@ Nonzero fill, median of 17 passes after four warmups. The fractional sample scal
 
 <a id="command-line"></a>
 
-<details>
-<summary>Reproduce the benchmarks</summary>
+## Reproduce the benchmarks
 
 Run from the repository root with Node 22.22.1 and rustc 1.92.0.
 
@@ -154,8 +143,6 @@ The [web](peers/web.mjs) and [Rust](../rust/comparisons/examples/bench_peers.rs)
 
 The [full JS fixture](bench-throughput.mjs) uses the same timing schedule. The [WASM fixture](bench-wasm.mjs) uses 15 timed passes. Both use even-odd fill. Startup measures import through the first 1,000 convex polygons in 15 fresh processes per build, repeated three times.
 
-Standard runs used JS 0.0.11, TS 0.0.10, Rust 0.0.9 and WASM 0.0.7. Web CDT used JS 0.0.8, TS 0.0.7 and an experimental WASM build at `f539506` on Node 25.5.0. See the [web lockfile](../package-lock.json), [CDT dependencies](peers/package-lock.json) and [Rust dependencies](../rust/comparisons/Cargo.toml) for versions. The [Earcut fixture](../fixtures/README.md) includes Earcut 3.2.5.
-
-</details>
+See the [web lockfile](../package-lock.json), [CDT dependencies](peers/package-lock.json) and [Rust dependencies](../rust/comparisons/Cargo.toml) for versions. The [Earcut fixture](../fixtures/README.md) includes Earcut 3.2.5.
 
 [Implementation history](history.md) | [Native comparisons](rust.md) | [Skia](skia.md)
