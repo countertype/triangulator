@@ -101,7 +101,7 @@ In `frame`, the top of the hole splits a chain just like the notch did. At the b
 
 ## Choosing a path through the code
 
-[`triangulate`](src/index.js) tries a direct triangulation for a single contour, then a planar sweep. If the edges cross or the fill needs a winding count, the crossing sweep takes over.
+[`triangulate`](src/index.js) tries a direct triangulation for a single contour, then a planar sweep. The crossing sweep takes over if edges cross or if crossing a contour can leave both sides filled, as in the nested squares above.
 
 ### A single contour
 
