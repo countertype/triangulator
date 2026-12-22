@@ -36,6 +36,7 @@ export function triangulate<T extends NumericArray>(
 }
 
 export default triangulate;
+export {default as triangulateIndices} from './indices.js';
 
 // The planar pass either returns indices into the input or declines
 export function adaptive(data: NumericArray, holes: NumericArray | null | undefined, dim: number, nonzero: boolean): number[] | null {

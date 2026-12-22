@@ -15,7 +15,7 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 // Each triple in triangles indexes vertices
 ```
 
-For a standalone ES module, copy the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) and either [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
+For direct browser imports, the [standalone directory](https://github.com/countertype/triangulator/tree/main/standalone) contains readable and minified modules. Include the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) when copying a file. The npm package ships `dist/triangulator.min.js`, `dist/triangulator-indices.min.js` and `dist/triangulator-cdt.min.js`. With a bundler, use the package imports below.
 
 ## API
 
@@ -45,6 +45,21 @@ const bow = triangulate([0, 0, 4, 4, 0, 4, 4, 0]);
 Calls share working memory. Let each call finish before starting another
 
 The ES modules require a runtime with `BigInt` support. When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `null`.
+
+## Index-only triangulation
+
+Use `triangulateIndices` when the triangle indices must refer to an existing vertex buffer.
+
+```js
+import { triangulateIndices } from 'triangulator';
+
+const indices = triangulateIndices([0, 0, 0, 4, 4, 4, 4, 0]);
+if (indices) console.log(indices.length); // 6
+```
+
+`triangulateIndices(data, holeIndices?, dim = 2)` accepts a simple outline and disjoint holes inside it. Either winding works. Omit repeated closing points. The result is a flat array of counterclockwise index triples. Only x and y are used, and the indices count vertices regardless of stride.
+
+Contours close automatically. The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It assumes valid polygon boundaries and does not check hole containment. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
 
 ## Constrained Delaunay triangulation
 
@@ -103,6 +118,8 @@ In the square example, the contours wind in opposite directions, so both rules l
 
 On an Apple M2 Max with Node 22.22.1, triangulator 0.0.10 triangulated 119,680 integer map polygons in 115.94 ms. This is the median of 17 passes after four warmups, using nonzero fill and a fresh output for each polygon.
 
+With even-odd fill on the same fixture, the [JavaScript throughput benchmark](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-throughput-on-map-polygons) measured 109.9 ms for triangulator and 449.2 ms for Earcut 3.2.5.
+
 See the [sweep benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order) for the commands and fractional inputs. The [library comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/peers/README.md) report earlier releases on matched samples, including CDT.
 
 ## Development
@@ -111,7 +128,7 @@ Run these commands from the monorepo root. Importing the JavaScript package requ
 
 ```sh
 npm ci
-npm test -w js                       # check both standalone modules and fill rules
+npm test -w js                       # check readable and minified modules and both fill rules
 npm run build -w js                  # build standalone modules and type declarations
 npm run bench                        # one JavaScript sample run
 node benchmarks/bench-small.mjs      # single rings by vertex count
@@ -119,7 +136,7 @@ npm run bench:crossing               # self-intersections against libtess-ts
 npm run bench:batch -- 8             # serial calls and eight workers
 ```
 
-The build generates `js/src/precise.js` from `ts/src/precise.ts`, refreshes the JS modules in `standalone/` and writes local copies to `js/dist/`. The npm package uses the ES modules in `src/` directly.
+The build generates `js/src/precise.js` from `ts/src/precise.ts`, refreshes the JS modules in `standalone/` and writes local copies to `js/dist/`. Rolldown runs only at build time. The npm entry points still use `src/` directly.
 
 Use `npm run bench -- 5`
 or `npm run bench:crossing -- 5` to change the number of timed passes

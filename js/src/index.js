@@ -30,6 +30,7 @@ export function triangulate(data, holeIndices, dim = 2, rule = 'nonzero') {
 }
 
 export default triangulate;
+export {default as triangulateIndices} from './indices.js';
 
 // The planar pass either returns indices into the input or declines
 export function adaptive(data, holes, dim, nonzero) {

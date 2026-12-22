@@ -1,8 +1,11 @@
-import triangulate, {triangulate as named, type FillRule, type Triangulation} from 'triangulator';
+import triangulate, {triangulateIndices, triangulate as named, type FillRule, type Triangulation} from 'triangulator';
 import cdt, {cdt as constrained} from 'triangulator/cdt';
 import {BatchTriangulator, type Mesh} from 'triangulator/batch';
 
 const points = new Float32Array([0, 0, 2, 0, 0, 2]);
+const faces: number[] | null = triangulateIndices(points, new Uint32Array(), 2);
+// @ts-expect-error The index-only function has no fill-rule argument
+triangulateIndices(points, null, 2, 'nonzero');
 const rule: FillRule = 'evenodd';
 for (const run of [triangulate, named, cdt, constrained]) {
     const mesh: Triangulation<typeof points> | null = run(points, null, 2, rule);

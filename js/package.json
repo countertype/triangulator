@@ -1,6 +1,6 @@
 {
   "name": "triangulator",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "Triangulate polygons with holes that may touch, overlap or cross themselves, by a sweep",
   "license": "MIT",
   "type": "module",
@@ -23,7 +23,11 @@
   "sideEffects": false,
   "files": [
     "src",
+    "dist/triangulator.min.js",
+    "dist/triangulator-indices.min.js",
+    "dist/triangulator-cdt.min.js",
     "dist/types/index.d.ts",
+    "dist/types/indices.d.ts",
     "dist/types/cdt.d.ts",
     "dist/types/batch.d.ts",
     "dist/types/types.d.ts",
@@ -42,10 +46,11 @@
   "scripts": {
     "build": "node scripts/build-single.mjs --update && npm run build:types",
     "build:types": "tsc -p ../ts --emitDeclarationOnly --declarationMap false --outDir dist/types && node ../ts/scripts/copy-batch.mjs --types-only",
-    "prepack": "npm run build:types",
+    "prepack": "node scripts/build-single.mjs && npm run build:types",
     "test": "node test/check-fast.mjs && node test/check-fan.mjs && npm run build:types && tsc --noEmit --strict --target ES2022 --module NodeNext test/types.mts"
   },
   "devDependencies": {
+    "rolldown": "1.5.1",
     "typescript": "5.9.3"
   },
   "repository": {

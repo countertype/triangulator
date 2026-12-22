@@ -288,6 +288,6 @@ To follow the notch example in a debugger, pause at the end of `push` inside `fi
 
 Synchronous calls reuse module-level working memory. Let each call finish before entering the same instance again. The [Node worker pool](README.md#batches-in-nodejs) gives each worker its own instance. Keep contours that contribute to the same fill together in one job
 
-The source for [exact replay](https://github.com/countertype/triangulator/blob/main/ts/src/precise.ts) lives in the TypeScript workspace. Run `npm run build -w js` after editing it. From the repository root, `npm test -w js` checks the generated source and both standalone JS modules. Run `npm test` to compare JavaScript and TypeScript meshes under both fill rules
+The source for [exact replay](https://github.com/countertype/triangulator/blob/main/ts/src/precise.ts) lives in the TypeScript workspace. Run `npm run build -w js` after editing it. From the repository root, `npm test -w js` checks the generated source and the readable and minified standalone JS modules. Run `npm test` to compare JavaScript and TypeScript meshes under both fill rules
 
 The [benchmarks](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md) describe the timing and triangle quality measurements. The [sources and acknowledgments](https://github.com/countertype/triangulator#sources) give the background to the sweep and the treatment of self-intersections

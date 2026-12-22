@@ -1,7 +1,10 @@
-import triangulate, {triangulate as named} from 'triangulator-ts';
+import triangulate, {triangulateIndices, triangulate as named} from 'triangulator-ts';
 import type {FillRule, NumericArray, Triangulation} from 'triangulator-ts';
 
 const points = new Float32Array([0, 0, 1, 0, 0, 1]);
+const faces: number[] | null = triangulateIndices(points, new Uint32Array(), 2);
+// @ts-expect-error The index-only function has no fill-rule argument
+triangulateIndices(points, null, 2, 'nonzero');
 const rule: FillRule = 'evenodd';
 const result: Triangulation<typeof points> | null = named(points, new Uint32Array(), 2, rule);
 if (result) {

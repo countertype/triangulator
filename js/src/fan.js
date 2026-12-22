@@ -13,16 +13,18 @@ const patterns = [];
 /**
  * @param {ArrayLike<number>} data flat vertex coordinates of one contour of at least 3 vertices
  * @param {number} dim number of coordinates per vertex
+ * @param {boolean} [ccw] Emit counterclockwise triangles for the index-only API
  * @returns {number[] | null} triangle vertex indices, or null if the contour needs a sweep
  */
-export default function fan(data, dim) {
+export default function fan(data, dim, ccw = false) {
     const end = data.length, n = end / dim;
 
     // n = 3: a triangle, unless degenerate
     if (n === 3) {
         const x = data[0], y = data[1];
         const t = (data[dim] - x) * (data[2 * dim + 1] - y) - (data[dim + 1] - y) * (data[2 * dim] - x);
-        return t !== 0 && t - t === 0 ? [0, 1, 2] : null; // t - t is zero only for finite t
+        if (!t || !Number.isFinite(t)) return null;
+        return ccw && t < 0 ? [0, 2, 1] : [0, 1, 2];
     }
     // n = 4: decided from the four turn signs alone. All equal is convex (four vertices cannot wind
     // twice). Three against one is a simple quad with one reflex vertex, fanned from that vertex. Two
@@ -35,16 +37,20 @@ export default function fan(data, dim) {
         const lefts = (t0 > 0 ? 1 : 0) + (t1 > 0 ? 1 : 0) + (t2 > 0 ? 1 : 0) + (t3 > 0 ? 1 : 0);
         const rights = (t0 < 0 ? 1 : 0) + (t1 < 0 ? 1 : 0) + (t2 < 0 ? 1 : 0) + (t3 < 0 ? 1 : 0);
         if (lefts + rights !== 4 || lefts === 2) return null;
+        if (ccw && !(Number.isFinite(t0) && Number.isFinite(t1) && Number.isFinite(t2) && Number.isFinite(t3))) return null;
+        let v;
         if (lefts === 4 || rights === 4) {
-            // Both diagonals are interior. Prefer the shorter one
+            // Both diagonals are interior. Prefer the shorter one.
             const a = x2 - x0, b = y2 - y0, c = x3 - x1, d = y3 - y1;
-            return a * a + b * b <= c * c + d * d ? [0, 1, 2, 0, 2, 3] : [1, 2, 3, 1, 3, 0];
+            v = a * a + b * b <= c * c + d * d ? 0 : 1;
+        } else {
+            // The minority turn is the only reflex vertex.
+            const positive = lefts === 1;
+            v = (t0 > 0) === positive ? 0 : (t1 > 0) === positive ? 1 : (t2 > 0) === positive ? 2 : 3;
         }
-        const odd = lefts === 1; // the minority sign is positive
-        if (odd ? t0 > 0 : t0 < 0) return [0, 1, 2, 0, 2, 3];
-        if (odd ? t1 > 0 : t1 < 0) return [1, 2, 3, 1, 3, 0];
-        if (odd ? t2 > 0 : t2 < 0) return [2, 3, 0, 2, 0, 1];
-        return [3, 0, 1, 3, 1, 2];
+        const step = ccw && rights > lefts ? 3 : 1;
+        const next = (v + step) & 3, opposite = v ^ 2;
+        return [v, next, opposite, v, opposite, next ^ 2];
     }
 
     if (!Number.isInteger(n) || n < 5) return null;
@@ -77,10 +83,10 @@ export default function fan(data, dim) {
 
     if (long) {
         const against = area > 0 ? right : left;
-        if (!against) return peaks === 1 ? convexPattern(n) : null;
+        if (!against) return peaks === 1 ? convexPattern(n, ccw && area < 0) : null;
         if (against > 1) return null;
         const j = area > 0 ? lastRight : lastLeft;
-        return arc(data, dim, n, area, j ? j / dim - 1 : n - 1);
+        return arc(data, dim, n, area, !ccw || area > 0, j ? j / dim - 1 : n - 1);
     }
 
     // The first turn was at the last vertex. Rotate it into place and take
@@ -91,12 +97,12 @@ export default function fan(data, dim) {
 
     // With strict turns of one sign, each full turn of the edge directions
     // ends one run of rising edges. A star makes more than one such turn
-    if (!reflex) return peaks === 1 ? convexPattern(n) : null;
+    if (!reflex) return peaks === 1 ? convexPattern(n, ccw && area < 0) : null;
 
     // Clearing the lowest set bit leaves the mask from the second
     // inward corner onward, then the third and fourth
     const second = reflex & (reflex - 1);
-    if (!second) return arc(data, dim, n, area, 31 - Math.clz32(reflex));
+    if (!second) return arc(data, dim, n, area, !ccw || area > 0, 31 - Math.clz32(reflex));
     if (n < 7) return null;
 
     const third = second & (second - 1);
@@ -115,18 +121,17 @@ export default function fan(data, dim) {
         if ((inner & (inner - 1)) | (outer & (outer - 1))) continue;
         if (!separates(data, dim, a, b, sign)) continue;
         const indices = new Array(3 * (n - 2));
-        if (arc(data, dim, n, sign, a, b, inner, reflex, indices, 0) &&
-            arc(data, dim, n, sign, b, a, outer, reflex, indices, 3 * (b - a - 1))) return indices;
+        if (arc(data, dim, n, sign, sign > 0, a, b, inner, reflex, indices, 0) &&
+            arc(data, dim, n, sign, sign > 0, b, a, outer, reflex, indices, 3 * (b - a - 1))) return indices;
     }
     return null;
 }
 
 // Walk the arc from a to b and close it along the diagonal. Fan from the inward
 // corner if there is one, otherwise prefer an endpoint that was inward before the split
-function arc(data, dim, n, sign, a, b = -1, inner = 0, reflex = 0, indices = new Array(3 * (n - 2)), k = 0) {
-    // b = -1 follows the whole contour, with its original winding and
-    // no minimum angle. A split arc closes along b -> a instead.
-    const single = b < 0, forward = single || sign > 0;
+function arc(data, dim, n, sign, forward, a, b = -1, inner = 0, reflex = 0, indices = new Array(3 * (n - 2)), k = 0) {
+    // A whole contour has no minimum angle. A split arc closes along b -> a.
+    const single = b < 0;
     const endpoint = single || (reflex & (1 << a)) || !(reflex & (1 << b)) ? a : b;
     const v = inner ? 31 - Math.clz32(inner) : endpoint;
     const x = data[v * dim], y = data[v * dim + 1];
@@ -163,24 +168,29 @@ function separates(data, dim, a, b, sign) {
     return true;
 }
 
-function convexPattern(n) {
+function convexPattern(n, reverse) {
     /** @type {number[]} */
     const triangles = [];
-    // These are the first four outputs of the stride loop below. V8 can
-    // share a literal's storage until the caller writes to the array
-    if (n === 5) return [0, 1, 2, 2, 3, 4, 0, 2, 4];
-    if (n === 6) return [0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4];
-    if (n === 7) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 4, 4, 6, 0];
-    if (n === 8) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 4, 6, 0];
+    if (!reverse) {
+        // These are the first four outputs of the stride loop below. V8 can
+        // share a literal's storage until the caller writes to the array
+        if (n === 5) return [0, 1, 2, 2, 3, 4, 0, 2, 4];
+        if (n === 6) return [0, 1, 2, 2, 3, 4, 4, 5, 0, 0, 2, 4];
+        if (n === 7) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 4, 4, 6, 0];
+        if (n === 8) return [0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 4, 6, 0];
+    }
+    const key = reverse ? n + CACHE_LIMIT : n;
     // Convex rings of the same size have identical diagonals. Keep the cached array private
-    if (n <= CACHE_LIMIT && patterns[n]) return patterns[n].slice();
+    if (n <= CACHE_LIMIT && patterns[key]) return patterns[key].slice();
 
     // Each round removes every second vertex, doubling the stride of the survivors
     for (let step = 1; 2 * step < n; step *= 2) {
         for (let a = 0; a + step < n; a += 2 * step) {
-            triangles.push(a, a + step, a + 2 * step < n ? a + 2 * step : 0);
+            const c = a + 2 * step < n ? a + 2 * step : 0;
+            if (reverse) triangles.push(a, c, a + step);
+            else triangles.push(a, a + step, c);
         }
     }
-    if (n <= CACHE_LIMIT) patterns[n] = triangles.slice();
+    if (n <= CACHE_LIMIT) patterns[key] = triangles.slice();
     return triangles;
 }
