@@ -5,7 +5,6 @@ import {checkTopology} from '../../fixtures/topology.mjs';
 import test from 'node:test';
 import triangulate, {triangulateIndices, adaptive, triangulate as named, triangulateOneSweep} from 'triangulator-ts';
 import {filledArea, trianglesArea} from '../../fixtures/areas.mjs';
-
 import {checkIndices} from '../../fixtures/check-indices.mjs';
 
 test('index-only output uses original vertices and counterclockwise faces', () => checkIndices(triangulateIndices));

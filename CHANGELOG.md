@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## JavaScript 0.0.11 · TypeScript 0.0.10
 
-- JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified standalone builds omit the crossing sweep.
+- JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified index-only builds omit the crossing sweep.
+- The JS package includes self-contained ES modules in `dist/` for standard, index-only and constrained Delaunay triangulation. Rolldown minifies these files at build time. The existing package imports and return types are unchanged.
 
 ## JavaScript 0.0.10 · TypeScript 0.0.9 · Rust 0.0.9 · WebAssembly 0.0.7
 

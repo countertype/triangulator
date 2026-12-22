@@ -67,7 +67,7 @@ if (indices) console.log(indices.length); // 6
 
 `triangulateIndices(data, holeIndices?, dim = 2)` accepts a simple outline and disjoint holes inside it. Either winding works. Omit repeated closing points. The result is a flat array of counterclockwise index triples. Only x and y are used, and the indices count vertices regardless of stride.
 
-The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
+Contours close automatically. The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It assumes valid polygon boundaries and does not check hole containment. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
 
 ## Constrained Delaunay triangulation
 

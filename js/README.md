@@ -15,9 +15,7 @@ const {triangles, vertices} = triangulate([0, 0, 10, 0, 10, 10, 0, 10, 2, 2, 2, 
 // Each triple in triangles indexes vertices
 ```
 
-For a standalone ES module, copy the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) and either [triangulator.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator.js) or [triangulator-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-cdt.js)
-
-The [standalone directory](https://github.com/countertype/triangulator/tree/main/standalone) also offers `triangulator.min.js` and `triangulator-cdt.min.js`. Both are self-contained ES modules. If your application uses a bundler, keep importing from `triangulator` or `triangulator/cdt`.
+For direct browser imports, the [standalone directory](https://github.com/countertype/triangulator/tree/main/standalone) contains readable and minified modules. Include the [license](https://github.com/countertype/triangulator/blob/main/LICENSE) when copying a file. The npm package ships `dist/triangulator.min.js`, `dist/triangulator-indices.min.js` and `dist/triangulator-cdt.min.js`. With a bundler, use the package imports below.
 
 ## API
 
@@ -61,7 +59,7 @@ if (indices) console.log(indices.length); // 6
 
 `triangulateIndices(data, holeIndices?, dim = 2)` accepts a simple outline and disjoint holes inside it. Either winding works. Omit repeated closing points. The result is a flat array of counterclockwise index triples. Only x and y are used, and the indices count vertices regardless of stride.
 
-The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
+Contours close automatically. The function tries a fan and the planar sweep with even-odd fill. It returns `null` if those paths decline, including when a crossing would require another vertex. It assumes valid polygon boundaries and does not check hole containment. It does not support single-point holes as Steiner points. Use `triangulate` when you need winding rules or added intersections.
 
 ## Constrained Delaunay triangulation
 

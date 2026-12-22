@@ -1,4 +1,4 @@
-// Check all four versions against the public registries before the first upload.
+// Check the selected versions against the public registries before the first upload.
 // A partial release needs explicit recovery, never a blind retry.
 import {readFileSync} from 'node:fs';
 
@@ -20,13 +20,18 @@ async function check(url, name, version, versionsOf) {
     console.log(`${name} ${latest} → ${version}`);
 }
 
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 1 || args[0] !== '--js-ts')) throw Error('Expected --js-ts or no arguments');
+const jsTsOnly = args.length === 1;
 const lock = JSON.parse(read('package-lock.json'));
-for (const dir of ['js', 'ts', 'wasm']) {
+for (const dir of jsTsOnly ? ['js', 'ts'] : ['js', 'ts', 'wasm']) {
     const {name, version} = JSON.parse(read(dir + '/package.json'));
     if (version !== lock.packages[dir].version) throw Error(`Stale lockfile for ${name}`);
     await check('https://registry.npmjs.org/' + name, 'npm/' + name, version, data => Object.keys(data.versions));
 }
 
-const version = read('rust/Cargo.toml').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
-await check('https://crates.io/api/v1/crates/triangulator', 'crates.io/triangulator', version,
-    data => data.versions.map(v => v.num));
+if (!jsTsOnly) {
+    const version = read('rust/Cargo.toml').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+    await check('https://crates.io/api/v1/crates/triangulator', 'crates.io/triangulator', version,
+        data => data.versions.map(v => v.num));
+}
