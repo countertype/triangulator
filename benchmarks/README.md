@@ -1,6 +1,6 @@
 # Benchmarks
 
-[JavaScript and TypeScript](#javascript-and-typescript) · [Rust](#rust) · [WebAssembly](#webassembly) · [Run the benchmarks](#command-line)
+[JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly) | [Run the benchmarks](#command-line)
 
 Times are milliseconds on an Apple M2 Max. Web benchmarks below use Node 22.22.1 (V8 12.4). The full [vector-tile fixture](../fixtures/README.md) contains 119,680 polygons. The four smaller samples exclude repeated coordinates. Convex, other single rings and holes have 5–80 vertices. Large polygons have 81–512.
 
@@ -21,7 +21,7 @@ JavaScript 0.0.10 processed the full fixture at **4.09×** the throughput of Ear
 <details>
 <summary>JavaScript benchmark method and commands</summary>
 
-[Benchmark source](bench-throughput.mjs) · [Sample selection](peers/README.md)
+[Benchmark source](bench-throughput.mjs) | [Sample selection](peers/README.md)
 
 The full fixture runs separately in fixture order, including triangles, quadrilaterals and repeated coordinates.
 
@@ -37,7 +37,7 @@ Add `--indices` after the starting position to compare the JS package’s `trian
 
 Compiled TypeScript 0.0.9 took **113.68 ms** on the full fixture with nonzero fill. The [same workload in JavaScript](#sweep-order) took 115.94 ms.
 
-[Matched library comparisons](peers/README.md#javascript-and-compiled-typescript) · [Worker batches](history.md#node-worker-batches) · [Small polygons](history.md#small-single-rings)
+[Matched library comparisons](peers/README.md#javascript-and-compiled-typescript) | [Worker batches](history.md#node-worker-batches) | [Small polygons](history.md#small-single-rings)
 
 ## Rust
 
@@ -54,7 +54,7 @@ The earlier [Rust library comparison](rust.md#rust-libraries) at `f539506` sums 
 | lyon_tessellation 1.0.23 | 230.16 |
 | iTriangle 0.53.0, validated | 352.19 |
 
-[Native CDT](rust.md#native-cdt) · [C++](rust.md#native-c-comparison) · [Skia](rust.md#skia) · [Crossings](rust.md#input-that-crosses-itself) · [Parallel batches](rust.md#parallel-batches) · [Commands](rust.md#reproducing)
+[Native CDT](rust.md#native-cdt) | [C++](rust.md#native-c-comparison) | [Skia](rust.md#skia) | [Crossings](rust.md#input-that-crosses-itself) | [Parallel batches](rust.md#parallel-batches) | [Commands](rust.md#reproducing)
 
 ## WebAssembly
 
@@ -148,4 +148,4 @@ Run from the repository root after `npm ci`. The comparison libraries are develo
 
 The [Rust benchmark guide](rust.md#reproducing) lists commands for native Rust, C++, batch and self-intersection comparisons. Run `npm test` to compare the JS and compiled TS meshes under both fill rules
 
-[Implementation history and triangle quality](history.md) · [Library selection and versions](peers/README.md#library-selection-and-versions)
+[Implementation history and triangle quality](history.md) | [Library selection and versions](peers/README.md#library-selection-and-versions)

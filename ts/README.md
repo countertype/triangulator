@@ -111,4 +111,4 @@ Compiled TypeScript 0.0.9 triangulated 119,680 map polygons in 113.68 ms with no
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#sweep-order)
 
-[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md) · [MIT license](LICENSE)
+[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md) | [MIT license](LICENSE)

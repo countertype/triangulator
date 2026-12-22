@@ -82,4 +82,4 @@ WebAssembly 0.0.7 triangulated 119,680 map polygons in 82.964 ms, including inpu
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly)
 
-[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md#webassembly) · [MIT license](https://github.com/countertype/triangulator/blob/main/LICENSE)
+[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md#webassembly) | [MIT license](https://github.com/countertype/triangulator/blob/main/LICENSE)

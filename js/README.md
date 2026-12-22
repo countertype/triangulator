@@ -105,4 +105,4 @@ JavaScript 0.0.10 triangulated 119,680 map polygons in 109.9 ms with even-odd fi
 
 [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#javascript-and-typescript)
 
-[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md) · [MIT license](LICENSE)
+[Build and test](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md) | [MIT license](LICENSE)

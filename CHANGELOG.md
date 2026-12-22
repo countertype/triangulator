@@ -1,11 +1,11 @@
 # Changelog
 
-## JavaScript 0.0.11 · TypeScript 0.0.10
+## JavaScript 0.0.11 | TypeScript 0.0.10
 
 - JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified index-only builds omit the crossing sweep.
 - The JS package includes self-contained ES modules in `dist/` for standard, index-only and constrained Delaunay triangulation. Rolldown minifies these files at build time. The existing package imports and return types are unchanged.
 
-## JavaScript 0.0.10 · TypeScript 0.0.9 · Rust 0.0.9 · WebAssembly 0.0.7
+## JavaScript 0.0.10 | TypeScript 0.0.9 | Rust 0.0.9 | WebAssembly 0.0.7
 
 - Ambiguous crossings can trigger a second sweep that orders intersections exactly. This fixes incorrect filled areas on some nearly coincident inputs. When distinct events cannot be represented by a valid binary64 mesh, triangulation can now report failure. Check the return value before reading the mesh.
 - The JS and TS entry points reject invalid contour offsets. Both implementations require `BigInt` support for exact replay.
@@ -13,25 +13,25 @@
 - JS and TS share the replay implementation. The standalone JS files refer to the repository [LICENSE](LICENSE). Include it when copying either module.
 - The WASM module includes the Rust replay code. The raw binary grew from 121,411 to 161,933 bytes.
 
-## Rust 0.0.8 · WebAssembly 0.0.6
+## Rust 0.0.8 | WebAssembly 0.0.6
 
 - The planar sweep can replace a diagonal shared by a thin triangle and its neighbor on inputs above 128 vertices
 - The integer radix sort skips unused high bytes and limits the final pass to reachable buckets
 - WebAssembly inlines the triangle-cutting loop to reduce the cost of checking diagonals on V8. This increases the binary size
 
-## JavaScript 0.0.9 · TypeScript 0.0.8
+## JavaScript 0.0.9 | TypeScript 0.0.8
 
 - Convex rings are verified in one pass. For rings with 7–16 vertices, the fan test uses the positions of inward corners to find a separating diagonal
 - The planar sweep packs both coordinate offsets and the vertex index into one sort key when the offsets fit exactly
 - Above 128 vertices, the planar sweep remembers a diagonal in each filled region. This reduces thin triangles and can change the triangle indices returned by ordinary triangulation
 
-## Rust 0.0.7 · WebAssembly 0.0.5
+## Rust 0.0.7 | WebAssembly 0.0.5
 
 - The planar sweep handles shared corners where one filled region closes and another opens, including constrained Delaunay meshes in Rust
 - The crossing sweep reuses vertex order after removing duplicates and short contours
 - Small fractional inputs use packed height prefixes in native Rust and height bins in WebAssembly. Both resolve ties with the original coordinates
 
-## JavaScript 0.0.7 · WebAssembly 0.0.4
+## JavaScript 0.0.7 | WebAssembly 0.0.4
 
 ### WebAssembly
 
@@ -41,7 +41,7 @@
 
 - The JavaScript package includes TypeScript declarations for `triangulator` and `triangulator/cdt` alongside the existing `triangulator/batch` declarations
 
-## JavaScript, TypeScript and Rust 0.0.6 · WebAssembly 0.0.3
+## JavaScript, TypeScript and Rust 0.0.6 | WebAssembly 0.0.3
 
 ### WebAssembly
 
@@ -62,16 +62,16 @@
 - CDT handles triangles and simple quadrilaterals directly. Triangle order and the chosen diagonal on cocircular points can differ from the sweep
 - The crossing sweep distinguishes nearly coincident edges that diverge from a shared vertex
 
-## JavaScript, TypeScript and Rust 0.0.5 · WebAssembly 0.0.2
+## JavaScript, TypeScript and Rust 0.0.5 | WebAssembly 0.0.2
 
 - Single contours with 7–12 vertices can split into two fans along a shared diagonal. Rust and both WebAssembly builds use this path for packed xy pairs
 - The sweeps keep collinear corners on unfinished chains to prevent T-junctions along aligned boundaries. Triangle counts, diagonals and ordering can change. The API and fill rules are unchanged
 
-## 0.0.1 · WebAssembly
+## 0.0.1 | WebAssembly
 
 - Initial `triangulator-wasm` package with synchronous default and compact ES modules, TypeScript declarations and a separate loader for both raw binaries
 
-## 0.0.4 · JavaScript, TypeScript and Rust
+## 0.0.4 | JavaScript, TypeScript and Rust
 
 ### Rust
 
@@ -84,7 +84,7 @@
 - The crossing sweep reuses split edges to reduce runtime and memory use on self-intersecting contours
 - The optional `triangulator/batch` and `triangulator-ts/batch` entry points process independent polygons in parallel on Node.js. Each batch returns meshes in input order
 
-## 0.0.3 · JavaScript, TypeScript and Rust
+## 0.0.3 | JavaScript, TypeScript and Rust
 
 ### Rust
 
@@ -98,12 +98,12 @@
 - Self-intersecting contours triangulate faster by reusing the event queue and checking neighboring edges directly
 - The public API and triangle ordering are unchanged
 
-## 0.0.2 · JavaScript, TypeScript and Rust
+## 0.0.2 | JavaScript, TypeScript and Rust
 
 - Large polygons with fractional coordinates use height bins to speed up vertex sorting
 - The crossing sweep reuses the planar sweep’s vertex order when both process the same vertices
 - JavaScript and TypeScript choose shorter diagonals for convex quadrilaterals and improve triangle angles with local edge flips in the large planar sweep
 
-## 0.0.1 · JavaScript, TypeScript and Rust
+## 0.0.1 | JavaScript, TypeScript and Rust
 
 - Initial release with support for holes, touching contours, overlaps and self-intersections under nonzero and even-odd fill rules
