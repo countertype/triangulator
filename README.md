@@ -44,7 +44,7 @@ Nonzero fills wherever the winding number is nonzero. Even-odd fills wherever it
 
 Triangulator combines triangle fans and sweeps. For a single contour it first looks for a direct triangulation. The planar sweep handles more complicated outlines and holes.
 
-The crossing sweep splits edges at intersections and tracks winding across the scanline. It keeps a boundary only where the fill changes. Under nonzero fill, two overlapping squares wound the same way can form a single mesh without a seam through the overlap.
+When edges cross, the crossing sweep counts how many times the outline winds around each region. The sweep resolves intersections and overlaps as it triangulates. It splits edges at intersections and keeps a boundary only where the fill changes. Under nonzero fill, two overlapping squares wound the same way can form a single mesh without a seam through the overlap.
 
 [Follow the sweep through a notch](js/DOCS.md#a-polygon-with-a-notch) or see [how intersections are handled](js/DOCS.md#intersections).
 
