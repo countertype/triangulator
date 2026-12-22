@@ -2,7 +2,7 @@
 
 Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies.
 
-![A lowercase e shown as a Bézier outline, a constrained Delaunay mesh and a solid black letter.](docs/figures/letter-e.svg)
+![A lowercase e shown as a Bézier outline, the default triangulation and a solid black letter.](docs/figures/letter-e.svg)
 
 ```sh
 npm install triangulator
@@ -43,7 +43,7 @@ The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and
 
 ## Constrained Delaunay triangulation
 
-The *e* at the top uses constrained Delaunay triangulation. Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](js/DOCS.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
+Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](js/DOCS.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
 
 ## Performance
 
