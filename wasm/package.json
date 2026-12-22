@@ -1,6 +1,6 @@
 {
   "name": "triangulator-wasm",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Polygon triangulation in WebAssembly with holes, self-intersections and nonzero or even-odd fill",
   "license": "MIT",
   "type": "module",
@@ -11,16 +11,24 @@
       "types": "./embedded.d.ts",
       "import": "./dist/triangulator.js"
     },
+    "./cdt": {
+      "types": "./cdt.d.ts",
+      "import": "./dist/triangulator-cdt.js"
+    },
     "./loader": {
       "types": "./index.d.ts",
       "import": "./index.js"
     },
-    "./triangulator.wasm": "./dist/triangulator.wasm"
+    "./triangulator.wasm": "./dist/triangulator.wasm",
+    "./triangulator-cdt.wasm": "./dist/triangulator-cdt.wasm"
   },
   "sideEffects": false,
   "files": [
     "dist/triangulator.js",
     "dist/triangulator.wasm",
+    "dist/triangulator-cdt.js",
+    "dist/triangulator-cdt.wasm",
+    "cdt.d.ts",
     "index.js",
     "index.d.ts",
     "embedded.d.ts",
@@ -29,12 +37,12 @@
   ],
   "scripts": {
     "build": "node build.mjs --compile",
-    "build:cdt-bench": "cargo build --target-dir target/peers --target wasm32-unknown-unknown --features bench-cdt --release",
     "prepack": "npm run build",
     "test": "npm run build && node test.mjs && node test/package.mjs"
   },
   "keywords": [
     "triangulation",
+    "cdt",
     "tessellation",
     "polygon",
     "webassembly",

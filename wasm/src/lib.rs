@@ -23,7 +23,9 @@ thread_local! {
 #[no_mangle]
 pub extern "C" fn prepare(coordinates: usize, holes: usize) -> *const u32 {
     WORK.with(|cell| {
-        let Ok(mut state) = cell.try_borrow_mut() else { return std::ptr::null() };
+        let Ok(mut state) = cell.try_borrow_mut() else {
+            return std::ptr::null();
+        };
         let w = state.get_or_insert_with(|| {
             // The loader reserves the first short ring at startup. Its n - 2
             // triangles fit without reallocating as successive rings grow
@@ -48,13 +50,28 @@ pub extern "C" fn prepare(coordinates: usize, holes: usize) -> *const u32 {
 #[no_mangle]
 pub extern "C" fn run(coordinates: usize, holes: usize, dim: usize, even_odd: bool) -> usize {
     WORK.with(|cell| {
-        let Ok(mut state) = cell.try_borrow_mut() else { return 0 };
+        let Ok(mut state) = cell.try_borrow_mut() else {
+            return 0;
+        };
         let Some(w) = state.as_mut() else { return 0 };
-        let Some(data) = w.coordinates.get(..coordinates) else { return 0 };
-        let Some(starts) = w.holes.get(..holes) else { return 0 };
-        let rule = if even_odd { Rule::EvenOdd } else { Rule::NonZero };
-        let polygon = Polygon { data, hole_indices: starts, dim, rule };
-        let pattern = if cfg!(feature = "bench-cdt") {
+        let Some(data) = w.coordinates.get(..coordinates) else {
+            return 0;
+        };
+        let Some(starts) = w.holes.get(..holes) else {
+            return 0;
+        };
+        let rule = if even_odd {
+            Rule::EvenOdd
+        } else {
+            Rule::NonZero
+        };
+        let polygon = Polygon {
+            data,
+            hole_indices: starts,
+            dim,
+            rule,
+        };
+        let pattern = if cfg!(feature = "cdt") {
             w.engine.cdt_into(polygon, &mut w.mesh).then_some(0)
         } else {
             w.engine.triangulate_wasm(polygon, &mut w.mesh)

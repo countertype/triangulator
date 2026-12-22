@@ -1,4 +1,3 @@
-import {readFileSync} from 'node:fs';
 import {incircle} from 'robust-predicates';
 import Delaunator from 'delaunator';
 import earstrip, {ready} from 'earstrip';
@@ -13,7 +12,6 @@ import tsCdt from 'triangulator-ts/cdt';
 import js from '../../js/src/index.js';
 import ts from '../../ts/dist/index.js';
 import wasm from '../../wasm/dist/triangulator.js';
-import {createTriangulator} from '../../wasm/index.js';
 
 await ready;
 const standardOnly = process.argv.includes('--standard');
@@ -31,11 +29,6 @@ if (!standardOnly) {
     } finally {
         globalThis.fetch = fetch;
     }
-}
-
-function cdtBuild() {
-    const file = '../../wasm/target/peers/wasm32-unknown-unknown/release/triangulator_wasm.wasm';
-    return createTriangulator(readFileSync(new URL(file, import.meta.url)));
 }
 
 function segments({vertices, holes}) {
@@ -149,7 +142,7 @@ const groupsByRuntime = [
         earstrip: d => earstrip(d.vertices, d.holes)
     }],
     ['WebAssembly', true, !standardOnly && {
-        WASM: from(cdtBuild()), trueform, triangle
+        WASM: from((await import('triangulator-wasm/cdt')).default), trueform, triangle
     }]
 ];
 

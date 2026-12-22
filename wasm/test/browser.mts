@@ -1,6 +1,7 @@
 import {createTriangulator} from 'triangulator-wasm/loader';
 
-const response = await fetch('/triangulator.wasm');
-const module = await WebAssembly.compileStreaming(response);
-const run = createTriangulator(module);
-run([0, 0, 1, 0, 0, 1]);
+for (const binary of ['/triangulator.wasm', '/triangulator-cdt.wasm']) {
+    const module = await WebAssembly.compileStreaming(fetch(binary));
+    const run = createTriangulator(module);
+    run([0, 0, 1, 0, 0, 1]);
+}

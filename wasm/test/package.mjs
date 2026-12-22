@@ -22,7 +22,7 @@ try {
     const [pkg] = JSON.parse(npm(root, 'pack', '--json', '--pack-destination', dir));
     assert.equal(pkg.name, 'triangulator-wasm');
     assert.deepEqual(pkg.files.map(f => f.path).sort(), [
-        'LICENSE', 'README.md',
+        'LICENSE', 'README.md', 'cdt.d.ts', 'dist/triangulator-cdt.js', 'dist/triangulator-cdt.wasm',
         'dist/triangulator.js', 'dist/triangulator.wasm', 'embedded.d.ts', 'index.d.ts', 'index.js', 'package.json'
     ]);
     writeFileSync(join(dir, 'package.json'), '{"private":true,"type":"module"}');

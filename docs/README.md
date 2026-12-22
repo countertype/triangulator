@@ -160,7 +160,7 @@ The ordinary sweep checks selected diagonals on larger inputs. It can miss a pai
 
 ### Constrained Delaunay triangulation
 
-The JS, TS and Rust packages offer constrained Delaunay triangulation (CDT). It checks every interior edge and keeps the boundary of the fill fixed. In the [island example](#nested-contours), all three squares are constraints in `island`. Only the outer one remains in `solid`
+Constrained Delaunay triangulation (CDT) checks every interior edge and keeps the boundary of the fill fixed. In the [island example](#nested-contours), all three squares are constraints in `island`. Only the outer one remains in `solid`
 
 The sweep records neighboring triangles as it goes. Flips wait until the chains are finished. After a flip, only the four sides of the quadrilateral need another check
 
@@ -185,6 +185,6 @@ The fan check takes linear time. Planar chains use linear space, but walking the
 | Crossings | [crossing.js](../js/src/crossing.js) | [crossing.ts](../ts/src/crossing.ts) | [crossing](../rust/src/crossing/mod.rs) |
 | Exact replay | [precise.js](../js/src/precise.js) | [precise.ts](../ts/src/precise.ts) | [precise.rs](../rust/src/crossing/precise.rs) |
 
-For CDT, see [cdt.js](../js/src/cdt.js), [cdt.ts](../ts/src/cdt.ts) and [cdt.rs](../rust/src/cdt.rs). The WASM package uses the Rust core and exposes standard triangulation only
+For CDT, see [cdt.js](../js/src/cdt.js), [cdt.ts](../ts/src/cdt.ts) and [cdt.rs](../rust/src/cdt.rs). The [WASM CDT module](../wasm/README.md#constrained-delaunay-triangulation) uses the Rust implementation
 
 [Build and test](../CONTRIBUTING.md) | [Benchmarks](../benchmarks/README.md) | [Sources](../README.md#sources)
