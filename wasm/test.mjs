@@ -1,3 +1,4 @@
+import {checkCdt, checkLegal} from '../fixtures/cdt.mjs';
 import {checkEvents} from '../fixtures/check-events.mjs';
 import assert from 'node:assert/strict';
 import {checkTopology, checkTileEdges} from '../fixtures/topology.mjs';
@@ -9,8 +10,12 @@ import js from '../js/src/index.js';
 import {createTriangulator} from './index.js';
 import triangulate from './dist/triangulator.js';
 import standalone, {triangulate as named} from '../standalone/triangulator-wasm.js';
+import cdt, {cdt as namedCdt} from './dist/triangulator-cdt.js';
+import standaloneCdt, {cdt as standaloneNamedCdt} from '../standalone/triangulator-wasm-cdt.js';
 
 assert.equal(standalone, named);
+assert.equal(cdt, namedCdt);
+assert.equal(standaloneCdt, standaloneNamedCdt);
 
 const bytes = readFileSync(new URL('./dist/triangulator.wasm', import.meta.url));
 const module = new WebAssembly.Module(bytes);
@@ -98,6 +103,12 @@ for (const run of [raw, triangulate, standalone]) {
     assert.deepEqual(wide.sort(), [0, 0, 1, 2, 2, 3]);
 }
 
+const rawCdt = createTriangulator(readFileSync(new URL('./dist/triangulator-cdt.wasm', import.meta.url)));
+for (const run of [cdt, standaloneCdt, rawCdt]) {
+    checkCdt(run);
+    checkEvents(run);
+}
+
 const tiles = readTilesFixture();
 for (const rule of ['nonzero', 'evenodd']) {
     let count = 0;
@@ -115,7 +126,16 @@ for (const rule of ['nonzero', 'evenodd']) {
     }
     for (const d of tiles) {
         const mesh = check(d.vertices, d.holes, polygonArea(d));
-        checkTileEdges(d.vertices, d.holes, mesh.triangles, rule + ' tile ' + (count - 1));
+        const label = rule + ' tile ' + (count - 1);
+        checkTileEdges(d.vertices, d.holes, mesh.triangles, label);
+        const args = [d.vertices, d.holes, 2, rule];
+        const refined = cdt(...args);
+        assert.ok(refined, label);
+        assert.deepEqual(rawCdt(...args), refined, label);
+        assert.deepEqual(standaloneCdt(...args), refined, label);
+        assert.equal(trianglesArea(refined), trianglesArea(mesh), label);
+        checkTileEdges(d.vertices, d.holes, refined.triangles, label);
+        checkLegal(refined, label);
     }
     for (const d of readCases()) {
         const data = xy(d), ref = js(data, d.holes, 2, rule);

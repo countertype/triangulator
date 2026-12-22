@@ -1,5 +1,9 @@
 # Changelog
 
+## WebAssembly 0.0.8
+
+- Added `triangulator-wasm/cdt`, a separate `triangulator-cdt.wasm` binary and a standalone `triangulator-wasm-cdt.js` module. Standard imports load only the original triangulator
+
 ## JavaScript 0.0.11 | TypeScript 0.0.10
 
 - JavaScript and TypeScript export `triangulateIndices` for simple outlines with holes. It returns counterclockwise triples referencing the original vertices, or `null` when the planar paths decline. The readable and minified index-only builds omit the crossing sweep

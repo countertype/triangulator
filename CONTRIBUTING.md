@@ -40,7 +40,7 @@ npm run build:wasm
 npm run test:wasm
 ```
 
-The build writes the embedded module and binary to `wasm/dist/` and refreshes `standalone/triangulator-wasm.js`. Rust toolchains can produce different binaries, so the tests compare meshes. They also install the packed module in a temporary project to check imports and declarations
+The build writes separate standard and CDT modules and binaries to `wasm/dist/` and refreshes both WASM modules in `standalone/`. Rust toolchains can produce different binaries, so the tests compare meshes. They also install the packed module in a temporary project to check imports and declarations
 
 Run `npm run test:all` for all four implementations. See [benchmarks](benchmarks/README.md#command-line) for timing commands
 

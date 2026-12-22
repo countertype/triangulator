@@ -88,7 +88,7 @@ All 119,680 polygons took **81.89 ms** with triangulator and **194.05 ms** with 
 <details>
 <summary>CDT</summary>
 
-This comparison used the experimental build at `f539506` on Node 25.5.0. The published WASM package does not expose CDT.
+This comparison used the experimental build at `f539506` on Node 25.5.0.
 
 | Method | Convex (1,000) | Other rings (998) | Holes (995) | Large (958) |
 |---|---:|---:|---:|---:|

@@ -46,9 +46,22 @@ Calls reuse WASM memory. Each result owns its index array and survives later cal
 
 TypeScript declarations include the default and named `triangulate` exports and the types `FillRule`, `NumericArray`, `Triangulation` and `Triangulator`
 
+## Constrained Delaunay triangulation
+
+```js
+import cdt from 'triangulator-wasm/cdt';
+
+const mesh = cdt([0, 0, 6, 0, 4, 4, 0, 1]);
+// The two triangles share diagonal 1–3
+```
+
+`cdt` takes the same arguments and returns the same mesh type as `triangulate`. It preserves the boundary of the fill and [flips interior edges](https://github.com/countertype/triangulator/blob/main/docs/README.md#constrained-delaunay-triangulation)
+
+Each import loads only its own binary. Importing both creates two independent workspaces. For direct browser use, copy [triangulator-wasm-cdt.js](https://github.com/countertype/triangulator/blob/main/standalone/triangulator-wasm-cdt.js)
+
 ## Load a binary separately
 
-`createTriangulator` accepts bytes or a compiled `WebAssembly.Module`. Each instance has its own workspace
+`createTriangulator` accepts bytes or a compiled `WebAssembly.Module`. Use `triangulator-wasm/triangulator.wasm` for standard triangulation or `triangulator-wasm/triangulator-cdt.wasm` for CDT
 
 In Node.js, read the installed binary
 
@@ -71,12 +84,14 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Bytes for version 0.0.7 with rustc 1.92.0 and default gzip compression. The JS file includes the loader and binary
+Bytes for 0.0.8 with rustc 1.92.0 and default gzip compression. Each JS file includes its loader and binary
 
 | File | Raw | Gzip |
 |---|---:|---:|
 | `triangulator.wasm` | 161,933 | 58,668 |
-| `triangulator.js` | 220,573 | 81,185 |
+| `triangulator.js` | 220,571 | 81,180 |
+| `triangulator-cdt.wasm` | 146,936 | 53,023 |
+| `triangulator-cdt.js` | 200,559 | 73,979 |
 
 ## Speed
 

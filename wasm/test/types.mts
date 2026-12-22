@@ -1,7 +1,10 @@
+import cdt, {cdt as namedCdt} from 'triangulator-wasm/cdt';
 import triangulate, {triangulate as named, type Triangulation, type FillRule} from 'triangulator-wasm';
 import {createTriangulator, type Triangulator} from 'triangulator-wasm/loader';
 
 const coords = new Float32Array([0, 0, 1, 0, 0, 1]);
+const refine: Triangulator = namedCdt;
+const refined: Triangulation<Float32Array> | null = cdt(coords);
 const rule: FillRule = 'evenodd';
 const result: Triangulation<Float32Array> | null = named(coords, new Uint32Array(), 2, rule);
 if (result) {

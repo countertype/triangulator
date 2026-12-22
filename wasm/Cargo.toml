@@ -9,8 +9,8 @@ license = "MIT"
 crate-type = ["cdylib"]
 
 [features]
-# The benchmark builds a separate binary in target/peers
-bench-cdt = []
+# Select the CDT implementation at compile time. Both binaries use the same ABI.
+cdt = []
 
 [dependencies]
 triangulator = { path = "../rust" }

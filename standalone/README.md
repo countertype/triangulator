@@ -23,8 +23,9 @@ Each group of three indices in `mesh.triangles` identifies a triangle in `mesh.v
 | [triangulator.js](triangulator.js) | [minified](triangulator.min.js) | General use, including holes, overlaps and self-intersections |
 | [triangulator-indices.js](triangulator-indices.js) | [minified](triangulator-indices.min.js) | [Indices into an existing vertex buffer](../js/README.md#index-only-triangulation) |
 | [triangulator-cdt.js](triangulator-cdt.js) | [minified](triangulator-cdt.min.js) | [Constrained Delaunay triangulation](../js/README.md#constrained-delaunay-triangulation) |
-| [triangulator-wasm.js](triangulator-wasm.js) | — | [Rust compiled to WebAssembly](../wasm/README.md) with the binary embedded |
+| [triangulator-wasm.js](triangulator-wasm.js) | — | [Standard triangulation in WebAssembly](../wasm/README.md) |
+| [triangulator-wasm-cdt.js](triangulator-wasm-cdt.js) | — | [Constrained Delaunay in WebAssembly](../wasm/README.md#constrained-delaunay-triangulation) |
 
-Minified files have the same exports as the readable versions. Standard JS and CDT require `BigInt`. The index-only module works without it. The WASM module initializes on import and requires SIMD and permission to compile WebAssembly
+Minified files have the same exports as the readable versions. Standard JS and CDT require `BigInt`. The index-only module works without it. Each WASM module embeds its own binary and initializes on import. Both require SIMD and permission to compile WebAssembly
 
 [API](../js/README.md#api) | [How it works](../docs/README.md) | [Regenerate the files](../CONTRIBUTING.md)
