@@ -112,35 +112,31 @@ npm run bench:peers:rust
 
 The extra npm packages and Rust dependencies are confined to the comparison tools. The WASM benchmark feature writes to a separate target directory. The installed web comparison packages have their own licenses, including [Trueform](https://github.com/polydera/trueform/blob/main/LICENSE) and [Triangle](https://www.cs.cmu.edu/~quake/triangle.html)
 
-## Library selection and versions
+## Tested versions
 
-The package READMEs emphasize widely downloaded implementations. This comparison also includes smaller libraries with different algorithms or execution models. Delaunator is a point-set reference. For polygon boundaries we also measure it with Constrainautor. The measurements use JavaScript 0.0.8, TypeScript 0.0.7 and the Rust 0.0.7 and WebAssembly 0.0.5 implementations at `f539506`. The WASM CDT build is for benchmarking only
+At `f539506` we tested JavaScript 0.0.8, TypeScript 0.0.7, Rust 0.0.7 and WebAssembly 0.0.5. The WASM CDT build was experimental.
 
-The [daily counts](downloads.csv) cover December 13–19, 2026 UTC. These are package downloads across all versions, including indirect dependencies and automated builds. They cannot tell us how often a particular operation such as CDT is used. The counts guided selection and have no effect on the times
+| npm | Tested version |
+|---|---|
+| [delaunator](https://www.npmjs.com/package/delaunator) | 5.0.1 |
+| [earcut](https://www.npmjs.com/package/earcut) | 3.2.5 |
+| [cdt2d](https://www.npmjs.com/package/cdt2d) | 1.0.0 |
+| [@kninnug/constrainautor](https://www.npmjs.com/package/@kninnug/constrainautor) | 4.1.0 |
+| [poly2tri](https://www.npmjs.com/package/poly2tri) | 1.5.0 |
+| [earstrip](https://www.npmjs.com/package/earstrip) | 0.5.0 |
+| [libtess-ts](https://www.npmjs.com/package/libtess-ts) | 0.1.0 |
+| [@polydera/trueform](https://www.npmjs.com/package/@polydera/trueform) | 0.10.10 |
+| [triangle-wasm](https://www.npmjs.com/package/triangle-wasm) | 1.0.0 |
 
-| npm | Tested version | Downloads in seven days |
-|---|---|---:|
-| [delaunator](https://www.npmjs.com/package/delaunator) | 5.0.1 | 52,635,116 |
-| [earcut](https://www.npmjs.com/package/earcut) | 3.2.5 | 24,948,175 |
-| [cdt2d](https://www.npmjs.com/package/cdt2d) | 1.0.0 | 105,634 |
-| [@kninnug/constrainautor](https://www.npmjs.com/package/@kninnug/constrainautor) | 4.1.0 | 35,574 |
-| [poly2tri](https://www.npmjs.com/package/poly2tri) | 1.5.0 | 14,575 |
-| [earstrip](https://www.npmjs.com/package/earstrip) | 0.5.0 | 796 |
-| [libtess-ts](https://www.npmjs.com/package/libtess-ts) | 0.1.0 | 638 |
-| [@polydera/trueform](https://www.npmjs.com/package/@polydera/trueform) | 0.10.10 | 319 |
-| [triangle-wasm](https://www.npmjs.com/package/triangle-wasm) | 1.0.0 | 247 |
-
-| crates.io | Tested version | Downloads in seven days |
-|---|---|---:|
-| [spade](https://crates.io/crates/spade) | 2.15.1 | 809,388 |
-| [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 | 494,249 |
-| [earcutr](https://crates.io/crates/earcutr) | 0.5.0 | 306,986 |
-| [earcut](https://crates.io/crates/earcut) | 0.4.12 | 264,437 |
-| [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 | 23,041 |
-| [cdt](https://crates.io/crates/cdt) | 0.1.0 | 3,793 |
-| [tess2-rust](https://crates.io/crates/tess2-rust) | 1.2.2 | 1,033 |
-| [polyclip](https://crates.io/crates/polyclip) | 0.0.7 | 383 |
-| [ghx_constrained_delaunay](https://crates.io/crates/ghx_constrained_delaunay) | 0.3.0 | 8 |
-| [libtess](https://crates.io/crates/libtess) | 0.1.0 | — |
-
-The [npm downloads API](https://github.com/npm/registry/blob/main/docs/download-counts.md) gives one count per day. For [crates.io](https://crates.io/data-access), we summed the daily counts of the listed versions and the aggregate for all remaining versions. The libtess response had no observations for this week
+| crates.io | Tested version |
+|---|---|
+| [spade](https://crates.io/crates/spade) | 2.15.1 |
+| [lyon_tessellation](https://crates.io/crates/lyon_tessellation) | 1.0.23 |
+| [earcutr](https://crates.io/crates/earcutr) | 0.5.0 |
+| [earcut](https://crates.io/crates/earcut) | 0.4.12 |
+| [i_triangle](https://crates.io/crates/i_triangle) | 0.53.0 |
+| [cdt](https://crates.io/crates/cdt) | 0.1.0 |
+| [tess2-rust](https://crates.io/crates/tess2-rust) | 1.2.2 |
+| [polyclip](https://crates.io/crates/polyclip) | 0.0.7 |
+| [ghx_constrained_delaunay](https://crates.io/crates/ghx_constrained_delaunay) | 0.3.0 |
+| [libtess](https://crates.io/crates/libtess) | 0.1.0 |
