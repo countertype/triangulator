@@ -48,6 +48,14 @@ At the right end, a positive result cuts off the triangle. At the left end the s
 
 ## Deciding which intervals to fill
 
+Two clockwise squares wind twice around their overlap, just like the [crossbar of the *e*](../README.md#fill-rules). Nonzero fills it. Even-odd leaves a gap.
+
+![The two squares form a single mesh under nonzero fill. Even-odd leaves the overlap empty.](../docs/figures/overlap.svg)
+
+Reverse one square and the windings cancel. Both rules now leave a gap.
+
+### Nested contours
+
 Think of an island in a lake. Walk toward the center. With even-odd fill, every shoreline switches between land and water.
 
 ![Three clockwise squares. Nonzero fills the whole square. Even-odd leaves an empty band around a filled island.](../docs/figures/nested.svg)
@@ -144,7 +152,7 @@ The ordinary sweep checks selected diagonals on larger inputs. It can miss a pai
 
 ### Constrained Delaunay triangulation
 
-[`cdt`](src/cdt.js) checks every interior edge and keeps the boundary of the fill fixed. In the [island example](#deciding-which-intervals-to-fill), all three squares are constraints in `island`. Only the outer one remains in `solid`.
+[`cdt`](src/cdt.js) checks every interior edge and keeps the boundary of the fill fixed. In the [island example](#nested-contours), all three squares are constraints in `island`. Only the outer one remains in `solid`.
 
 The sweep records neighboring triangles as it goes. Flips wait until the chains are finished. After a flip, only the four sides of the quadrilateral need another check.
 

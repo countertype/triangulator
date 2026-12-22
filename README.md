@@ -32,17 +32,17 @@ Each triple indexes `mesh.vertices`. The crossing adds vertex 4 at `(2, 2)`. For
 
 ## Fill rules
 
-Both squares run clockwise. Nonzero (the default) fills the overlap once. Even-odd cuts it out.
+Follow the outline of the *e*. It winds twice around the two orange patches where the crossbar overlaps the curve.
 
-![Two clockwise squares form a single filled outline under nonzero and leave a square gap under even-odd.](docs/figures/overlap.svg)
+![The same e under two fill rules. Nonzero keeps the crossbar intact. Even-odd cuts a slit on the left and a small triangle on the right.](docs/figures/winding.svg)
 
-Reverse one square and both rules leave a gap. For [nested contours](js/DOCS.md#deciding-which-intervals-to-fill), alternate the winding or use even-odd fill to get an island inside a hole.
+**Nonzero** (the default) fills those patches once. **Even-odd** cuts them out. [See what happens with nested contours](js/DOCS.md#nested-contours).
 
 ## The algorithm
 
 Triangulator combines fans and sweeps. A simple outline can often be cut into [one or two fans](js/DOCS.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](js/DOCS.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes.
 
-The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes. That's why the middle mesh above has no seam around the overlap.
+The [crossing sweep](js/DOCS.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes.
 
 ## Constrained Delaunay triangulation
 
