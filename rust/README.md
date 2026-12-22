@@ -1,6 +1,6 @@
 # triangulator
 
-Triangulate closed contours in Rust with no runtime dependencies. Contours can form holes, touch, overlap or self-intersect
+Triangulate polygons with holes, shared vertices, overlaps and self-intersections in Rust. No runtime dependencies.
 
 ```sh
 cargo add triangulator
@@ -23,7 +23,7 @@ assert!(added.is_empty());
 | Reuse buffers | `worker.triangulate_into(polygon, &mut mesh)` | `worker.cdt_into(polygon, &mut mesh)` |
 | Independent polygons | `batch.triangulate(&polygons)` | `batch.cdt(&polygons)` |
 
-`Polygon` borrows flat coordinates. Each vertex starts with finite x and y coordinates, followed by any extra values up to the stride `dim`. Each entry in `hole_indices` is the first vertex index of an additional contour. Each contour closes automatically
+`Polygon` borrows flat coordinates. Each vertex starts with finite x and y, followed by any extra fields up to the stride `dim`. Each entry in `hole_indices` starts another contour at the given vertex index. Contours close automatically.
 
 ```rust
 use triangulator::{Mesh, Polygon, Triangulator};
@@ -40,29 +40,24 @@ assert!(worker.triangulate_into(bow, &mut mesh));
 assert_eq!(mesh.added, [2., 2.]);
 ```
 
-One-shot calls return `Option<Mesh>`. Both `_into` methods clear the output buffers and return `true` on success. The original `Triangulator::triangulate` method accepts separate index and intersection buffers
+`polygon.triangulate()` and `polygon.cdt()` return `Option<Mesh>`. Both `_into` methods clear the output buffers and return `true` on success. `Triangulator::triangulate` also accepts separate index and intersection buffers.
 
-- `mesh.triangles` contains three vertex indices per triangle
-- `mesh.added` contains new intersections as xy pairs regardless of the input stride. Their indices start at `data.len() / dim`. Both triangles of the bow tie above use vertex 4
+- `mesh.triangles` holds three indices per triangle.
+- `mesh.added` holds new intersections as xy pairs regardless of stride. Their indices start at `data.len() / dim`. Both triangles in the bow tie use vertex 4.
 
-When rounding makes a crossing ambiguous, the sweep can retry with exact event ordering. This costs extra time and memory. Output coordinates are still binary64. If distinct events round to the same position or the retry cannot preserve triangle orientation, the call returns `None` or `false`, depending on the entry point.
+The sweep can retry ambiguous crossings with exact event ordering. The output still uses `f64`. If rounding collapses distinct points or inverts a triangle, the call can fail with `None` or `false`.
 
-### Local diagonal choice
+## Fill rules
 
-On native targets, the planar sweep for more than 128 vertices remembers one thin triangle at a time. If a later triangle shares its diagonal, the sweep can replace that diagonal when the pair is convex and the in-circle test favors the alternative. The input vertices and boundary stay in place. Most diagonals receive no test
+`Rule::NonZero` (default) fills wherever the winding number is nonzero. Wind a hole opposite to its outline. `Rule::EvenOdd` toggles the fill at each crossing, so either direction works.
 
-### Constrained Delaunay triangulation
+## Constrained Delaunay triangulation
 
-`cdt()` preserves the boundary of the region selected by the fill rule. A contour inside a solid region can disappear under nonzero fill. The method adds vertices at crossings as needed and introduces no other points. It accepts polygon contours rather than an arbitrary list of internal constraints
+The ordinary sweep checks selected diagonals on larger inputs. Use `cdt()` to [check all interior edges](https://github.com/countertype/triangulator/blob/main/js/DOCS.md#constrained-delaunay-triangulation). Only the boundary of the fill is constrained. Crossings can add vertices. Cocircular points keep their existing diagonal.
 
-Triangles and simple quadrilaterals need at most one diagonal. For larger inputs, the planar sweep records the neighboring triangle along each unfinished edge. When contours cross, the full sweep resolves the fill first. Grouping triangle corners by vertex then lets the algorithm pair shared edges in linear time
+## Independent polygons
 
-An interior edge flips only when the opposite vertex lies strictly inside the neighboring triangle’s circumcircle. Cocircular points retain their existing diagonal. When the floating-point sign is uncertain, the test uses exact arithmetic on the stored coordinates. Intersection coordinates themselves are still rounded to `f64`
-
-### Independent polygons
-
-`BatchTriangulator` processes independent polygons in parallel and keeps results in input order.
-Pass all contours of a shape together so its holes, overlaps and winding are resolved in one call
+`BatchTriangulator` processes polygons in parallel. Keep all contours of a polygon together.
 
 ```rust
 use triangulator::{BatchTriangulator, Polygon, Rule};
@@ -82,21 +77,9 @@ assert_eq!(results[0].as_ref().unwrap().added, [2., 2.]);
 assert_eq!(results[1].as_ref().unwrap().triangles.len(), 24);
 ```
 
-Each entry is `Some(Mesh)` on success or `None` if that polygon failed. The returned slice borrows
-the batch’s output buffers. Reuse the batch across calls to retain those buffers and each worker’s
-workspace. Threads start and join within each call, so small batches may run faster on one thread
+The returned slice borrows the batch’s buffers. Entries follow input order, with `None` for failed polygons. Reuse the batch to retain worker storage. Threads start and join on each call.
 
-`BatchTriangulator::new()` uses the available parallelism. Use `BatchTriangulator::with_threads(n)`
-to cap the thread count including the caller. Set it to 1 for serial execution
-
-## Fill rules
-
-- `Rule::NonZero` (default) fills regions where the total winding is nonzero. Opposite windings cancel
-- `Rule::EvenOdd` toggles the fill each time a ray crosses a contour, regardless of direction
-
-In the square example, the contours wind in opposite directions, so both rules leave a hole. Reverse the inner contour and only `Rule::EvenOdd` leaves a hole
-
-[Algorithm](https://github.com/countertype/triangulator#the-algorithm) · [Sources](https://github.com/countertype/triangulator#sources)
+`BatchTriangulator::new()` uses the available parallelism. `BatchTriangulator::with_threads(n)` caps the count including the caller. Use 1 for serial execution.
 
 ## Speed
 
@@ -106,19 +89,8 @@ Rust 0.0.9 triangulated 119,680 map polygons in 47.265 ms on one thread with reu
 
 ## Correctness checks
 
-From `rust/`, run
-
-```sh
-cargo test
-node ../fixtures/export-cases.mjs
-cargo run --example check        # check areas with and without CDT under both rules
-cargo run --example check_ring   # check simplicity and area on 2,000,000 rings
-```
-
-The [CDT regression suite](tests/fixtures/README.md) includes polygon and point-set cases adapted from Poly2Tri, cdt2d, Delaunator, Clipper2 and Earcut. Run it separately with `cargo test --test cdt`
-
-Run both examples in a debug build to enable bounds checks in the sweep
+Run `cargo test` from `rust/` or `cargo test --test cdt` for the [CDT fixtures](tests/fixtures/README.md) alone. See [contributing](https://github.com/countertype/triangulator/blob/main/CONTRIBUTING.md#rust) for the larger geometry checks.
 
 ## License
 
-The library uses the [MIT license](LICENSE). The [test fixtures](tests/fixtures/README.md) retain their upstream licenses
+The library uses the [MIT license](LICENSE). The [test fixtures](tests/fixtures/README.md) retain their upstream licenses.
