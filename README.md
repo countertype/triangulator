@@ -2,7 +2,7 @@
 
 Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies.
 
-![A lowercase e before and after constrained Delaunay triangulation.](docs/figures/letter-e.svg)
+![A lowercase e shown as a Bézier outline, a constrained Delaunay mesh and a solid black letter.](docs/figures/letter-e.svg)
 
 ```sh
 npm install triangulator
