@@ -1,8 +1,8 @@
 # triangulator
 
-Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies.
+Triangulate polygons with holes, touching edges, overlaps and self-intersections. No runtime dependencies
 
-![A lowercase e shown as a Bézier outline, the default triangulation and a solid black letter.](docs/figures/letter-e.svg)
+![A lowercase e shown as a Bézier outline, the default triangulation and a solid black letter](docs/figures/letter-e.svg)
 
 ```sh
 npm install triangulator
@@ -16,7 +16,7 @@ const mesh = triangulate(square);
 if (mesh) console.log(mesh.triangles.length / 3); // 2
 ```
 
-Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](docs/README.md#intersections) can add vertices. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS.
+Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](docs/README.md#intersections) can add vertices. For an existing vertex buffer, use [`triangulateIndices`](js/README.md#index-only-triangulation) in JS or TS
 
 | Implementation | Package | Documentation |
 | --- | --- | --- |
@@ -29,25 +29,25 @@ Each triple in `mesh.triangles` indexes `mesh.vertices`. [Crossings](docs/README
 
 ## Fill rules
 
-Follow the outline of the *e*. It winds twice around the two orange patches where the crossbar overlaps the curve.
+Follow the outline of the *e*. It winds twice around the two orange patches where the crossbar overlaps the curve
 
-![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right.](docs/figures/winding.svg)
+![Triangles span the crossbar of the e under nonzero fill. Even-odd leaves a slit on the left and a triangular gap on the right](docs/figures/winding.svg)
 
-**Nonzero** (the default) fills those patches once. **Even-odd** cuts them out. [See what happens with nested contours](docs/README.md#nested-contours).
+Nonzero, (the default) fills those patches once. Even-odd cuts them out. [See what happens with nested contours](docs/README.md#nested-contours)
 
 ## The algorithm
 
-Triangulator combines fans and sweeps. A simple outline can often be cut into [one or two fans](docs/README.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](docs/README.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes.
+`triangulator` combines fans and sweeps. A simple outline can often be cut into [one or two fans](docs/README.md#two-fans-sharing-a-diagonal). For more complex shapes, a [scanline](docs/README.md#a-polygon-with-a-notch) sweeps across the polygon, cutting triangles as it goes
 
-The [crossing sweep](docs/README.md#intersections) splits edges at intersections and tracks winding. It keeps a boundary only where the fill changes.
+When an outline [crosses itself](docs/README.md#intersections), the sweep uses the fill rule to decide which parts to cover. In the middle *e* above, the triangles go straight across the overlap
 
 ## Constrained Delaunay triangulation
 
-Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](docs/README.md#constrained-delaunay-triangulation) while preserving the boundary of the fill.
+Use `triangulator/cdt`, `triangulator-ts/cdt` or Rust’s `polygon.cdt()` to [flip interior edges](docs/README.md#constrained-delaunay-triangulation) while preserving the boundary of the fill
 
 ## Performance
 
-Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max.
+Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max
 
 | Implementation | Version | Nonzero | Even-odd |
 |---|---|---:|---:|
@@ -64,7 +64,7 @@ A dash means no timing is reported. Rust reuses output buffers. The web builds r
 
 ## Sources
 
-Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c) at Silicon Graphics inspired the treatment of self-intersections and winding.
+Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-11.4.4.tgz/Mesa/src/glu/sgi/libtess/sweep.c) at SGI inspired the treatment of self-intersections and winding
 
 <details>
 <summary>References and acknowledgments</summary>
@@ -81,17 +81,17 @@ Eric Veach’s [libtess sweep](https://fossies.org/linux/www/old/amaya-fullsrc-1
 
 ### Triangle quality
 
-[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) on minimizing the largest angle informed our [local diagonal checks](docs/README.md#choosing-diagonals).
+[Edelsbrunner, Tan and Waupotitsch (1992)](https://doi.org/10.1137/0913058) on minimizing the largest angle informed our [local diagonal checks](docs/README.md#choosing-diagonals)
 
 ### Delaunay edge legalization
 
-- [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) on edge flips and [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) on legalization during a sweep.
-- [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) for paired edges and the stack of pending checks.
-- [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) for separating triangulation from legalization and choosing precision from coordinate bounds.
-- [Shewchuk (1997)](https://doi.org/10.1007/PL00009321) for floating-point error bounds and [Trueform](https://github.com/polydera/trueform/blob/9c39e59e9ded5a0c5941026930601a882f99aefe/include/trueform/topology/cdt/build_delaunay_topology.hpp) for predicate selection in Rust.
+- [Lawson (1972)](https://doi.org/10.1016/0012-365X(72)90093-3) on edge flips and [Domiter and Žalik (2008)](https://doi.org/10.1080/13658810701492241) on legalization during a sweep
+- [Delaunator](https://github.com/mapbox/delaunator) and [Earcut’s refinement pass](https://github.com/mapbox/earcut#refinetriangles-vertices-dimensions--2) for paired edges and the stack of pending checks
+- [Fan et al., gCDT (2026)](https://doi.org/10.1145/3799902.3811042) for separating triangulation from legalization and choosing precision from coordinate bounds
+- [Shewchuk (1997)](https://doi.org/10.1007/PL00009321) for floating-point error bounds and [Trueform](https://github.com/polydera/trueform/blob/9c39e59e9ded5a0c5941026930601a882f99aefe/include/trueform/topology/cdt/build_delaunay_topology.hpp) for predicate selection in Rust
 
 </details>
 
 ## License
 
-[MIT](LICENSE). The [Earcut fixtures](fixtures/README.md) retain their [ISC license](LICENSE_THIRD_PARTY).
+[MIT](LICENSE). The [Earcut fixtures](fixtures/README.md) retain their [ISC license](LICENSE_THIRD_PARTY)
