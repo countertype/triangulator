@@ -154,7 +154,6 @@
 <path d="M575 167L651 167" fill="none" stroke="#d64019" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="575" cy="167" r="5.8" fill="#d64019" stroke="#faf9f5" stroke-width="1.5"/>
 <circle cx="651" cy="167" r="5.8" fill="#d64019" stroke="#faf9f5" stroke-width="1.5"/>
-<path d="M346 149L374 149" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M364 140L374 149L364 158" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M347.75 149h24.5m-7.5-7.5 7.5 7.5-7.5 7.5" fill="none" stroke="#18213c" stroke-width="2.2"/>
 </g>
 </svg>

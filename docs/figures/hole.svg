@@ -65,7 +65,6 @@
 <circle cx="593" cy="200" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="593" cy="83" r="4" fill="#18213c" stroke="none" stroke-width="0"/>
 <circle cx="476" cy="83" r="6" fill="#d64019" stroke="#faf9f5" stroke-width="1.4"/>
-<path d="M340 143L380 143" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M370 134L380 143L370 152" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M347.75 143h24.5m-7.5-7.5 7.5 7.5-7.5 7.5" fill="none" stroke="#18213c" stroke-width="2.2"/>
 </g>
 </svg>

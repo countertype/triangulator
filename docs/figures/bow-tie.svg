@@ -50,7 +50,6 @@
 <g fill="#18213c" aria-label="3" transform="translate(647 49.85) scale(0.025 -0.025)">
 <path transform="translate(-282.5 0)" d="M290 -10C430 -10 531 70 531 197C531 314 444 371 381 380V382C431 386 502 448 502 547C502 662 409 734 275 734C134 734 48 656 35 536L122 524C127 605 184 656 275 656C358 656 415 612 415 536C415 468 370 417 293 417H198V342H293C375 342 443 296 443 206C443 118 381 68 289 68C189 68 125 127 116 213L30 192C43 75 140 -10 290 -10Z"/>
 </g>
-<path d="M335.5 139L384.5 139" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M374.5 130L384.5 139L374.5 148" fill="none" stroke="#18213c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M347.75 139h24.5m-7.5-7.5 7.5 7.5-7.5 7.5" fill="none" stroke="#18213c" stroke-width="2.2"/>
 </g>
 </svg>
