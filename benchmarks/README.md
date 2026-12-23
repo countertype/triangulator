@@ -1,6 +1,6 @@
 # Benchmarks
 
-[JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly) | [Sweep order](#sweep-order) | [Commands](#reproduce-the-benchmarks)
+[JavaScript and TypeScript](#javascript-and-typescript) | [Rust](#rust) | [WebAssembly](#webassembly) | [Small polygons](#small-polygons) | [Sweep order](#sweep-order) | [Commands](#reproduce-the-benchmarks)
 
 Milliseconds on an Apple M2 Max. Each column covers 1,000 [map polygons](../fixtures/README.md) unless noted. The first three groups have 5–80 vertices, the large group 81–512. Lower is faster
 
@@ -67,12 +67,12 @@ On all 119,680 polygons, triangulator 0.0.9 took 46.41 ms and the earcut crate 0
 
 ## WebAssembly
 
-On all 119,680 polygons, triangulator took 81.89 ms and Earstrip 0.5.0 took 194.05 ms, including copies in and out of WASM
+On all 119,680 polygons, triangulator took 74.56 ms and Earstrip 0.5.0 took 194.33 ms, including copies in and out of WASM
 
 | Method | Convex | Other rings | Holes | Large |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 0.080 | 0.454 | 1.465 | 7.195 |
-| Earstrip WASM | 0.122 | 0.491 | 2.772 | 14.813 |
+| triangulator WASM | 0.079 | 0.396 | 1.270 | 6.370 |
+| Earstrip WASM | 0.120 | 0.505 | 2.835 | 15.060 |
 
 <a id="webassembly-startup"></a>
 
@@ -80,8 +80,8 @@ On all 119,680 polygons, triangulator took 81.89 ms and Earstrip 0.5.0 took 194.
 
 | Build | Import | First call | First 1,000 after import | Total |
 |---|---:|---:|---:|---:|
-| triangulator WASM | 1.947 | 0.150 | 0.969 | 2.888 |
-| Earstrip WASM 0.5.0 | 2.982 | 0.496 | 1.512 | 4.429 |
+| triangulator WASM | 1.937 | 0.161 | 1.011 | 2.949 |
+| Earstrip WASM 0.5.0 | 2.976 | 0.505 | 1.523 | 4.529 |
 
 ### CDT
 
@@ -95,6 +95,12 @@ This comparison used the experimental build at `f539506` on Node 25.5.0.
 | triangulator WASM CDT | 0.340 | 1.074 | 3.747 | 14.175 |
 | Trueform WASM | 28.352 | 43.623 | 74.580 | 210.978 |
 | Triangle WASM | 2.987 | 7.691 | 19.594 | 81.087 |
+
+## Small polygons
+
+The [README comparison](../README.md#small-polygons) includes every single ring with 3–16 vertices in fixture order. The four groups contain 39,163, 32,290, 17,143 and 8,432 polygons respectively
+
+The [JS and WASM runner](bench-small.mjs) checks indices and area before timing. Each process alternates the libraries over four warmups and 15 measured passes, repeating each group to time at least 16,000 calls per pass. The table reports the median of three process medians. For Rust we divide the [best group times](../rust/examples/bench_lean.rs) over 15 passes by the polygon counts
 
 ## Sweep order
 
@@ -125,6 +131,12 @@ npm run build:wasm
 # Standard comparisons
 for i in 1 2 3; do node benchmarks/peers/web.mjs --standard; done
 for i in 1 2 3; do npm run bench:peers:rust; done
+
+# Small polygons
+for i in 1 2 3; do
+    node benchmarks/bench-small.mjs
+    node benchmarks/bench-small.mjs --wasm
+done
 
 # Full fixture and startup
 for start in 0 1 2; do node benchmarks/bench-throughput.mjs "$start"; done
