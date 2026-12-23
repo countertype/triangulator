@@ -55,18 +55,18 @@ Time to triangulate 119,680 vector-tile polygons on an Apple M2 Max, using even-
 | [Rust](benchmarks/README.md#rust) | 46.41 ms | 215.97 ms | — |
 | [WebAssembly](benchmarks/README.md#webassembly) | 74.56 ms | — | 194.33 ms |
 
-### Small polygons
+### By polygon size
 
-Nanoseconds per polygon without holes, grouped by vertex count
+Nanoseconds per polygon, grouped by vertex count. The first four columns are polygons without holes. The 81–512 column is a sample of 1,000 polygons and the last covers all 192 polygons above 512 vertices
 
-| Runtime | Library | 3–4 | 5–8 | 9–12 | 13–16 |
-|---|---|---:|---:|---:|---:|
-| JavaScript | triangulator | 45.6 | 173.6 | 422.7 | 677.5 |
-| JavaScript | Earcut | 89.9 | 243.4 | 586.7 | 999.2 |
-| Rust | triangulator | 10.5 | 66.0 | 173.8 | 278.7 |
-| Rust | earcut | 27.6 | 89.8 | 245.0 | 466.1 |
-| WebAssembly | triangulator | 55.6 | 148.9 | 331.3 | 492.4 |
-| WebAssembly | Earstrip | 69.0 | 181.4 | 355.8 | 552.1 |
+| Runtime | Library | 3–4 | 5–8 | 9–12 | 13–16 | 5–80 with holes | 81–512 | 513+ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| JavaScript | triangulator | 46 | 174 | 423 | 678 | 1,957 | 12,306 | 162,705 |
+| JavaScript | Earcut | 90 | 243 | 587 | 999 | 5,492 | 32,936 | 1,344,216 |
+| Rust | triangulator | 11 | 66 | 174 | 279 | 952 | 4,673 | 63,030 |
+| Rust | earcut | 28 | 90 | 245 | 466 | 4,210 | 14,649 | 568,106 |
+| WebAssembly | triangulator | 56 | 149 | 331 | 492 | 1,270 | 6,370 | 93,637 |
+| WebAssembly | Earstrip | 69 | 181 | 356 | 552 | 2,835 | 15,060 | 478,477 |
 
 JS and WASM report medians. Rust uses the best time per group. [Full benchmarks](benchmarks/README.md)
 
