@@ -98,7 +98,7 @@ This comparison used the experimental build at `f539506` on Node 25.5.0.
 
 ## Small polygons
 
-The [README comparison](../README.md#small-polygons) includes every single ring with 3–16 vertices in fixture order. The four groups contain 39,163, 32,290, 17,143 and 8,432 polygons respectively
+The [README comparison](../README.md#by-polygon-size) takes its holes and 81–512 columns from the Holes and Large columns above, divided by the polygon count. The 513+ column times all 192 fixture polygons above 512 vertices, which have 514–12,864 vertices and all have holes. Its first four columns include every single ring with 3–16 vertices in fixture order. The four groups contain 39,163, 32,290, 17,143 and 8,432 polygons respectively
 
 The [JS and WASM runner](bench-small.mjs) checks indices and area before timing. Each process alternates the libraries over four warmups and 15 measured passes, repeating each group to time at least 16,000 calls per pass. The table reports the median of three process medians. For Rust we divide the [best group times](../rust/examples/bench_lean.rs) over 15 passes by the polygon counts
 
