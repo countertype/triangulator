@@ -1,5 +1,11 @@
 # Changelog
 
+## WebAssembly 0.0.9
+
+- Faster on rings without holes up to 32 vertices. Loading the coordinates and ordering short rings use SIMD
+- Rings of 13–32 vertices with one inward corner now go through the planar sweep, which can change their triangle indices. Convex rings keep the same triangles
+- `triangulator.wasm` grew from 161,933 to 162,833 bytes
+
 ## WebAssembly 0.0.8
 
 - Added `triangulator-wasm/cdt`, a separate `triangulator-cdt.wasm` binary and a standalone `triangulator-wasm-cdt.js` module. Standard imports load only the original triangulator
