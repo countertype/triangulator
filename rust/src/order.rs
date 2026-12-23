@@ -35,6 +35,34 @@ fn resolve_ties(rank: &mut [u32]) {
 
 /// By counting over a row of one number for each vertex, the less the earlier the vertex comes. The row is
 /// filled up after the n vertices, to a whole number of sixteens, with numbers greater than any
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub(crate) fn by_counting_keys(keys: &[i32], n: usize, rank: &mut [u32]) {
+    use core::arch::wasm32::{i32x4_lt, i32x4_shl, i32x4_splat, i32x4_sub, v128, v128_load, v128_store};
+    let m = (n + 15) & !15;
+    let (blocks, _) = keys[..m].as_chunks::<16>();
+    let (ranks, _) = rank[..m].as_chunks_mut::<16>();
+    // Hold sixteen counts in registers and compare them with each key in
+    // turn. The compiler would instead sum across a vector for every vertex
+    for (block, ranks) in blocks.iter().zip(ranks) {
+        // SAFETY: each load and store covers four of the sixteen lanes
+        let lanes: [v128; 4] = std::array::from_fn(|i| unsafe { v128_load(block.as_ptr().add(4 * i).cast()) });
+        let mut before = [i32x4_splat(0); 4];
+        for &key in &keys[..n] {
+            let key = i32x4_splat(key);
+            for i in 0..4 {
+                before[i] = i32x4_sub(before[i], i32x4_lt(key, lanes[i]));
+            }
+        }
+        for i in 0..4 {
+            unsafe { v128_store(ranks.as_mut_ptr().add(4 * i).cast(), i32x4_shl(before[i], 1)) };
+        }
+    }
+    let sum = rank[..n].iter().sum::<u32>() / 2;
+    finish_counts(sum, &mut rank[..n]);
+}
+
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
 #[inline(always)]
 pub(crate) fn by_counting_keys(keys: &[i32], n: usize, rank: &mut [u32]) {
     let m = (n + 15) & !15;

@@ -154,6 +154,9 @@ fn finish(at: &impl Fn(usize) -> (f64, f64), n: usize, v: usize, against: u32, a
     true
 }
 
+/// The most vertices for a fan around a reflex vertex or a split into two fans
+pub(crate) const SPLIT: usize = 12;
+
 // A WASM word holds the turn directions for up to 32 vertices. Using the
 // same routine across these sizes leaves both sweeps uncompiled on convex input
 pub(crate) const SHORT: std::ops::RangeInclusive<usize> =
@@ -195,8 +198,10 @@ pub(crate) fn short_ring(data: &[f64], out: &mut Vec<u32>, convex: &mut bool) ->
             *convex = finish(&at, n, 0, 0, area, out);
             return *convex;
         }
+        // Longer rings come here only to be checked for convexity
+        _ if n > SPLIT => return false,
         1 => return finish(&at, n, bits.trailing_zeros() as usize, 1, area, out),
-        2..=4 if (7..=12).contains(&n) => (),
+        2..=4 if n >= 7 => (),
         _ => return false,
     }
 

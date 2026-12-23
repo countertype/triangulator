@@ -390,6 +390,13 @@ fn turn(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
     (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
 }
 
+// Above the split sizes only a convex ring can take the short path. Keeping
+// this test out of line leaves the first call on a short ring no larger
+#[inline(never)]
+fn long_convex(data: &[f64]) -> bool {
+    convex_prefix(data.as_chunks::<2>().0)
+}
+
 // Reject most nonconvex rings with seven independent sign tests before scanning the ring
 #[inline(always)]
 fn convex_prefix(p: &[[f64; 2]]) -> bool {
@@ -482,25 +489,55 @@ impl Planar {
     #[inline(always)]
     fn load<const FIXED: bool>(&mut self, data: &[f64], dim: usize, n: usize) -> ([f64; 2], [f64; 2], bool, bool) {
         const ROUND: f64 = 6755399441055744.0;
-        let (mut min, mut max, mut whole) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2], [true; 2]);
-        for v in 0..n {
-            let c = [*at!(data, v * dim), *at!(data, v * dim + 1)];
-            *at_mut!(self.pts, v) = c;
-            let mut ints = [0i16; 2];
-            for j in 0..2 {
-                let rounded = c[j] + ROUND;
-                whole[j] &= rounded - ROUND == c[j];
-                ints[j] = rounded.to_bits() as i16;
-                min[j] = min[j].min(c[j]);
-                max[j] = max[j].max(c[j]);
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        {
+            use core::arch::wasm32::*;
+            // Take x and y together. The compiler keeps them in separate scalars
+            let round = f64x2_splat(ROUND);
+            let (mut lo, mut hi) = (f64x2_splat(f64::INFINITY), f64x2_splat(f64::NEG_INFINITY));
+            let mut exact = i64x2_splat(-1);
+            for v in 0..n {
+                // SAFETY: vertex v has two coordinates in `data` and a slot in `pts`
+                let c = unsafe { v128_load(data.as_ptr().add(v * dim).cast()) };
+                unsafe { v128_store(self.pts.as_mut_ptr().add(v).cast(), c) };
+                let rounded = f64x2_add(c, round);
+                exact = v128_and(exact, f64x2_eq(f64x2_sub(rounded, round), c));
+                lo = f64x2_pmin(lo, c);
+                hi = f64x2_pmax(hi, c);
+                if FIXED {
+                    let (x, y) = (i16x8_extract_lane::<0>(rounded) as i32, i16x8_extract_lane::<4>(rounded) as i32);
+                    *at_mut!(self.keys, v) = (y << 16) + (x + 32768);
+                }
             }
-            if FIXED {
-                *at_mut!(self.keys, v) = ((ints[1] as i32) << 16) + (ints[0] as i32 + 32768);
-            }
+            let min = [f64x2_extract_lane::<0>(lo), f64x2_extract_lane::<1>(lo)];
+            let max = [f64x2_extract_lane::<0>(hi), f64x2_extract_lane::<1>(hi)];
+            let whole = i64x2_all_true(exact);
+            let small = whole & (min[0] >= -32768.0) & (min[1] >= -32768.0) & (max[0] < 32767.0) & (max[1] < 32767.0);
+            return (min, max, small, whole);
         }
-        let whole = whole[0] & whole[1];
-        let small = whole & (min[0] >= -32768.0) & (min[1] >= -32768.0) & (max[0] < 32767.0) & (max[1] < 32767.0);
-        (min, max, small, whole)
+        #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+        {
+            let (mut min, mut max, mut whole) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2], [true; 2]);
+            for v in 0..n {
+                let c = [*at!(data, v * dim), *at!(data, v * dim + 1)];
+                *at_mut!(self.pts, v) = c;
+                let mut ints = [0i16; 2];
+                for j in 0..2 {
+                    let rounded = c[j] + ROUND;
+                    whole[j] &= rounded - ROUND == c[j];
+                    ints[j] = rounded.to_bits() as i16;
+                    // f64::min and max become library calls in WASM
+                    if c[j] < min[j] { min[j] = c[j]; }
+                    if c[j] > max[j] { max[j] = c[j]; }
+                }
+                if FIXED {
+                    *at_mut!(self.keys, v) = ((ints[1] as i32) << 16) + (ints[0] as i32 + 32768);
+                }
+            }
+            let whole = whole[0] & whole[1];
+            let small = whole & (min[0] >= -32768.0) & (min[1] >= -32768.0) & (max[0] < 32767.0) & (max[1] < 32767.0);
+            (min, max, small, whole)
+        }
     }
 
     /// Triangulate the contours in `data` into `out`, leaving it untouched on a decline
@@ -521,7 +558,7 @@ impl Planar {
         }
         self.shared = false;
         if holes.is_empty() && dim == 2 && fan::SHORT.contains(&n) {
-            if fan::short_ring(data, out, &mut self.convex) {
+            if (n <= fan::SPLIT || long_convex(data)) && fan::short_ring(data, out, &mut self.convex) {
                 return Ok(());
             }
         } else if holes.is_empty() && n <= FAN_SIZE && fan::single::<false>(data, dim, n, out) {
