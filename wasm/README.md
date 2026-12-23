@@ -84,18 +84,18 @@ const triangulate = createTriangulator(module);
 
 ## Size
 
-Bytes for 0.0.8 with rustc 1.92.0 and default gzip compression. Each JS file includes its loader and binary
+Bytes for 0.0.9 with rustc 1.92.0 and default gzip compression. Each JS file includes its loader and binary
 
 | File | Raw | Gzip |
 |---|---:|---:|
-| `triangulator.wasm` | 161,933 | 58,668 |
-| `triangulator.js` | 220,571 | 81,180 |
-| `triangulator-cdt.wasm` | 146,936 | 53,023 |
-| `triangulator-cdt.js` | 200,559 | 73,979 |
+| `triangulator.wasm` | 162,833 | 59,422 |
+| `triangulator.js` | 222,126 | 82,183 |
+| `triangulator-cdt.wasm` | 147,184 | 53,357 |
+| `triangulator-cdt.js` | 201,246 | 74,390 |
 
 ## Speed
 
-WebAssembly 0.0.7 triangulated 119,680 map polygons in 81.893 ms, including input and output copies (Node 22.22.1, Apple M2 Max)
+WebAssembly 0.0.9 triangulated 119,680 map polygons in 74.56 ms, including input and output copies (Node 22.22.1, Apple M2 Max)
 
 [Illustrated guide](https://github.com/countertype/triangulator/blob/main/docs/README.md) | [Benchmarks and comparisons](https://github.com/countertype/triangulator/blob/main/benchmarks/README.md#webassembly)
 
